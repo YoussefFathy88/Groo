@@ -1,6 +1,6 @@
 # Groo: Progress (read first, every session)
 
-Last updated: 2026-11-09 · Branch: `claude/keen-ride-3fn08i` · Keep this file under ~80 lines.
+Last updated: 2026-11-22 · Branch: `claude/keen-ride-3fn08i` · Keep this file under ~80 lines.
 
 ## Where we are
 Plan: `docs/roadmap.md` (vertical slices, decided 2026-10-10).
@@ -24,7 +24,7 @@ Now: **Slice 1: personal core loop**, "Before" items. Phase 0 done.
 - Tools ready 2026-11-11: Claude CLI (logged in), `/mcp` cloudflare + supabase authenticated (load in new sessions), GitHub CLI logged in as YoussefFathy88 (Claude handles PRs). Dev-tool installs pre-approved (ecosystem.md).
 
 ## Next steps
-1. Slice 1 steps 1-3 DONE: app frame, email-link sign-in, **add habit** (2026-11-09: 8 templates 1-tap, custom name + 12 icons + 1-10 times, Today grid + "+" tile, TanStack Query, 70 unit tests, browser-tested AR/EN 390/1280 on local Supabase). **Live verified 2026-11-11**: Joee signed in on live Supabase (URL config: Site URL + redirect `http://localhost:8081/**`), profile auto-created, 4 habits saved. Next: step 4 one-tap logging (tap = +1, ring, undo, day switcher).
+1. Slice 1 steps 1-3 DONE: app frame, email-link sign-in, **add habit** (2026-11-09: 8 templates 1-tap, custom name + 12 icons + 1-10 times, Today grid + "+" tile, TanStack Query, 70 unit tests, browser-tested AR/EN 390/1280 on local Supabase). **Live verified 2026-11-11**: Joee signed in on live Supabase (URL config: Site URL + redirect `http://localhost:8081/**`), profile auto-created, 4 habits saved. **Step 4 one-tap logging DONE 2026-11-22**: tap +1, bar 3/5, undo, long-press −/+ sheet, full-tap hint, day switcher (late logs), optimistic UI with rollback, phone timezone synced to profile. 89 unit tests, 20 pgTAP, local e2e AR/EN 390/1280, console clean. Next: step 5 check-in feedback (rotating messages, pop, milestone celebration).
 2. Gate before first audience test (roadmap): domain, Brevo (300/day free), 6-digit code, Google sign-in.
 3. Before Slice 1 goes live: create `main`, switch Supabase production branch to `main`, work via PRs.
 4. Build Slice 1 (sign-in, add habit, logging, feedback, AR/EN) and deploy to Cloudflare Workers.
@@ -37,7 +37,7 @@ Other screens are designed at the start of the slice that needs them (see roadma
 
 ## Key links
 - Design canvas (Claude Design artifact): https://claude.ai/artifact/RdTWiwykazLZjU2uBXpUh7
-  Pages: Options, Prototype (home), Add habit, Group view, Sign in, Design journey (12-step story), Video storyboard (daily tracker: brief → 3 options → 3 edits → AR/EN → phone/desktop, with Joee's Arabic script lines).
+  Pages: Options, Prototype (home), Logging (step 4), Add habit, Group view, Sign in, Design journey (12-step story), Video storyboard (daily tracker: brief → 3 options → 3 edits → AR/EN → phone/desktop, with Joee's Arabic script lines).
   Local working copy is temporary; to edit, `read` the artifact first.
 
 ## Still `PROPOSED` (ask before building)

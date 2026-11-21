@@ -79,7 +79,7 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-10-10 | Build approach | Vertical slices (see docs/roadmap.md). Each slice: design → approve → data → code → tests → live deploy. |
 | 2026-10-09 | Late logs on leaderboard | Count only if logged within 2 days of the day. |
 | 2026-10-09 | Leaderboard period | Weekly, inside each group, resets Saturday. Plus a lifetime "weeks won" count per member since joining the group. |
-| 2026-10-09 | Multi-count tap | Each tap adds +1 and fills a ring (e.g. 3/5). Long-press to correct. |
+| 2026-10-09 | Multi-count tap | Each tap adds +1 and fills a ~~ring~~ progress bar (e.g. 3/5, changed 2026-11-22). Long-press to correct. |
 | 2026-10-09 | Daily target | Fixed categories have a set target (Prayer = 5, Quran = 1, Sport = 1). Custom habits pick 1-10 at creation. Fixed categories will power a global leaderboard later. |
 | 2026-10-09 | Personal history (M1) | Private, per habit: calendar of done days, monthly consistency %, best streak. Advanced filters and comparisons later (M2). |
 | 2026-11-09 | Add habit entry | "+" tile at the end of the Today grid; on empty Today it becomes a big "Add your first habit" button. |
@@ -90,6 +90,11 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-09 | Add habit details | Brand green #15A655 (not canvas #1E9E57). Name max 30 chars in UI (DB allows 40). Habit color comes from its icon (no color column). Already-added templates show disabled. |
 | 2026-11-11 | CI | Skip GitHub Actions for now (billing lock, solo developer). Local testing is the gate: typecheck + lint + unit tests + `npx supabase test db` + `local-e2e` skill before every push. Workflow files stay for later. |
 | 2026-11-09 | Working mode | Joee = product owner. Claude splits work into subagents, returns only labeled DECISION / BLOCKER / ACCESS items, and always asks for missing access (MCPs, logins). Rule in `.claude/rules/collaboration.md`. |
+| 2026-11-22 | Multi-count progress | Progress bar in the habit color + "3/5" (as the approved style guide), not a ring. |
+| 2026-11-22 | Long-press fix | Long-press a multi-count card opens a small −/+ sheet (bottom sheet on phone, dialog on desktop). Each change saves at once. |
+| 2026-11-22 | Full multi-count tap | Tapping a full habit (5/5) changes nothing and shows "All done! Long-press to change it". Single-count habits still undo on a second tap. |
+| 2026-11-22 | Timezone sync | The app saves the phone's timezone to the profile on start and on return, so the DB marks late logs and blocks future dates in the right timezone. |
+| 2026-11-22 | Day switcher look | Back / date / forward buttons under the title; forward disabled on today; past days show an amber "It still counts!" banner with "Back to today". No limit on how far back. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)

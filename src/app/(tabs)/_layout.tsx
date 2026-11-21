@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/icons';
 import { Logo } from '@/components/Logo';
+import { useTimezoneSync } from '@/lib/useTimezoneSync';
 
 const DESKTOP_MIN_WIDTH = 768;
 const GREEN_DARK = '#157A42';
@@ -46,6 +47,7 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= DESKTOP_MIN_WIDTH;
+  useTimezoneSync();
 
   const list = (
     <TabList style={wide ? styles.sideNav : [styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>

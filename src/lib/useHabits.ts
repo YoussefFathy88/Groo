@@ -55,6 +55,8 @@ export type SaveErrorKey = 'addHabit.errors.offline' | 'addHabit.errors.generic'
 
 /** Friendly i18n key for a failed save. Never shows raw server text. */
 export function saveErrorKey(error: unknown): SaveErrorKey {
-  const msg = error instanceof Error ? error.message : '';
+  // Supabase errors are plain objects with a message, not Error instances.
+  const msg =
+    typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
   return /fetch|network/i.test(msg) ? 'addHabit.errors.offline' : 'addHabit.errors.generic';
 }

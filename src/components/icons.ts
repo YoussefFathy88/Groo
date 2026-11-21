@@ -25,6 +25,9 @@ export const ICONS = {
   close: 'M6 6l12 12M18 6L6 18',
   // Points to the start side in LTR; flip with scaleX(-1) in RTL.
   back: 'M15 5l-7 7 7 7',
+  forward: 'M9 5l7 7-7 7',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  clock: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18',
 } as const;
 
 export type IconName = keyof typeof ICONS;

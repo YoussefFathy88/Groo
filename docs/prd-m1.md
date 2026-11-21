@@ -35,7 +35,7 @@ Web first (Expo web). Code must also run on Android and iOS without UI rewrites.
 - After adding a habit: optional one-tap "share with groups". `DECIDED`
 - Habit frequency: daily only in M1. `DECIDED`
 - Daily target: Prayer = 5, Quran = 1, Sport = 1. Custom habits pick 1-10. `DECIDED`
-- Multi-count logging: each tap +1 with a progress ring (3/5); long-press to correct. `DECIDED`
+- Multi-count logging: each tap +1 with a progress bar (3/5); long-press opens a −/+ fix sheet. Tapping a full habit only shows a hint. `DECIDED` 2026-11-22
 
 Acceptance:
 - Adding a habit takes 1 screen, no more than 3 inputs.

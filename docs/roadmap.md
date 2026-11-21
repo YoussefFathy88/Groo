@@ -19,9 +19,9 @@ Current position: see `docs/progress.md`.
 Goal: Joee signs in, adds habits, logs them in 1 tap, sees streaks. Live on the web.
 - Before: ~~Supabase account~~ · ~~i18n library (i18next)~~ · ~~data model~~ · ~~first migration~~ live 2026-10-10
 - [x] Sign-in: email link (code + Google at the Gate below)
-- [ ] Add habit: templates (1 tap) + custom (name, icon, times per day)
-- [ ] Logging grid: 1 tap, multi-count (3/5), done badge, optimistic UI
-- [ ] Day switcher on Today: Yesterday and older days, same 1 tap (late mark). Design first.
+- [x] Add habit: templates (1 tap) + custom (name, icon, times per day)
+- [x] Logging grid: 1 tap, multi-count (3/5), done badge, optimistic UI
+- [x] Day switcher on Today: Yesterday and older days, same 1 tap (late mark). Design first.
 - [ ] Check-in feedback: rotating messages, pop animation, milestone celebration
 - [ ] Streak banner + points (uses `src/lib/`)
 - [ ] Arabic + English, RTL/LTR, language follows phone
