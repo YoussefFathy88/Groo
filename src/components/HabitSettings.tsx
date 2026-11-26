@@ -12,12 +12,16 @@ type Props = {
   habit: Habit;
   onSave: (patch: HabitPatch) => void;
   onArchive: () => void;
+  /** Lowest daily target allowed (highest count already logged, min 1). */
+  minTarget: number;
+  /** The archive save is running: buttons wait. */
+  archiving?: boolean;
 };
 
 const REST_OPTIONS = [0, 1, 2, 3] as const;
 
 /** Rest days (segmented), rename, daily target (custom habits only), archive with a one-step confirm. */
-export function HabitSettings({ habit, onSave, onArchive }: Props) {
+export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const n = (v: number) => formatNumber(v, lang);
@@ -25,6 +29,8 @@ export function HabitSettings({ habit, onSave, onArchive }: Props) {
   const [confirming, setConfirming] = useState(false);
   const custom = habit.category_key === null;
   const saving = habit.id.startsWith('temp-');
+  const lowest = Math.max(TARGET_MIN, minTarget);
+  const atLowest = habit.daily_target <= lowest;
 
   const cleaned = cleanName(name);
   const tooLong = [...name.trim()].length > NAME_MAX;
@@ -93,14 +99,15 @@ export function HabitSettings({ habit, onSave, onArchive }: Props) {
       <View className="gap-2">
         <Text className="text-start font-extrabold text-base text-ink">{t('habit.dailyTarget')}</Text>
         {custom ? (
+          <>
           <View className="flex-row items-center gap-5 self-start">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('habit.targetLess')}
-              accessibilityState={{ disabled: habit.daily_target <= TARGET_MIN || saving }}
-              disabled={habit.daily_target <= TARGET_MIN || saving}
+              accessibilityState={{ disabled: atLowest || saving }}
+              disabled={atLowest || saving}
               onPress={() => onSave({ daily_target: habit.daily_target - 1 })}
-              className={`h-12 w-12 items-center justify-center rounded-full border-2 border-b-[5px] border-line bg-white active:translate-y-0.5 ${habit.daily_target <= TARGET_MIN ? 'opacity-35' : ''}`}
+              className={`h-12 w-12 items-center justify-center rounded-full border-2 border-b-[5px] border-line bg-white active:translate-y-0.5 ${atLowest ? 'opacity-35' : ''}`}
             >
               <Icon name="minus" color="#1F2A24" size={24} strokeWidth={3} />
             </Pressable>
@@ -121,6 +128,12 @@ export function HabitSettings({ habit, onSave, onArchive }: Props) {
               <Icon name="plus" color="#FFFFFF" size={24} strokeWidth={3} />
             </Pressable>
           </View>
+          {lowest > TARGET_MIN && atLowest && (
+            <Text className="text-start font-semibold text-sm text-muted">
+              {t('habit.targetMinHint', { n: n(lowest) })}
+            </Text>
+          )}
+          </>
         ) : (
           <Text className="text-start font-semibold text-sm text-muted">
             {n(habit.daily_target)} · {t('habit.dailyTargetFixed')}
@@ -140,6 +153,7 @@ export function HabitSettings({ habit, onSave, onArchive }: Props) {
           <View className="flex-row gap-2">
             <Pressable
               accessibilityRole="button"
+              disabled={archiving}
               onPress={() => setConfirming(false)}
               className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5"
             >
@@ -147,6 +161,8 @@ export function HabitSettings({ habit, onSave, onArchive }: Props) {
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              disabled={archiving}
+              accessibilityState={{ disabled: archiving }}
               onPress={onArchive}
               className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#E8C77A] bg-white active:translate-y-0.5"
             >

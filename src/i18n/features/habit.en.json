@@ -37,6 +37,7 @@
     "dailyTarget": "Times per day",
     "dailyTargetFixed": "This one has a fixed daily goal.",
     "targetLess": "One less",
+    "targetMinHint": "Lowest is {{n}}: you already logged that many in a day.",
     "targetMore": "One more",
     "archive": "Archive this habit",
     "archiveAsk": "Archive \"{{name}}\"?",

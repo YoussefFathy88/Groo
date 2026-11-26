@@ -5,9 +5,11 @@ import {
   doneDays,
   doneInMonth,
   firstMonth,
+  highestCount,
+  minDailyTarget,
   monthConsistency,
   monthGrid,
-  nextCalendarCount,
+  oldestMonth,
   totals,
   weekdayHeaderDates,
 } from './habitStats';
@@ -131,15 +133,22 @@ describe('monthConsistency', () => {
   });
 });
 
-describe('firstMonth / nextCalendarCount', () => {
+describe('firstMonth / oldestMonth', () => {
   it('goes back to the start month, or an earlier logged day', () => {
     expect(firstMonth('2026-09-15', new Map())).toBe('2026-09');
     expect(firstMonth('2026-09-15', doneDays([row('2026-07-30')], 'h1'))).toBe('2026-07');
   });
-  it('cycles +1 then back to 0 at the target', () => {
-    expect(nextCalendarCount(0, 1)).toBe(1);
-    expect(nextCalendarCount(1, 1)).toBe(0);
-    expect(nextCalendarCount(2, 5)).toBe(3);
-    expect(nextCalendarCount(5, 5)).toBe(0);
+  it('never goes before the loaded 400-day window', () => {
+    // today 2026-11-26: window starts 2025-10-23
+    expect(oldestMonth('2020-01-01', new Map(), '2026-11-26')).toBe('2025-10');
+    expect(oldestMonth('2026-09-15', new Map(), '2026-11-26')).toBe('2026-09');
+  });
+});
+
+describe('minDailyTarget', () => {
+  it('is 1 with no logs, else the highest count logged', () => {
+    expect(minDailyTarget(new Map())).toBe(1);
+    expect(minDailyTarget(doneDays([row('2026-11-01', 3), row('2026-11-02', 5)], 'h1'))).toBe(5);
+    expect(highestCount(doneDays([row('2026-11-01', 2)], 'h1'))).toBe(2);
   });
 });

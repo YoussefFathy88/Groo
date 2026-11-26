@@ -104,6 +104,15 @@ export function HabitCard({
       : freshStart
         ? t('today.freshStart')
         : t('today.tapMe');
+  // Desktop web: right-click opens the same sheet as long-press (and not the browser menu).
+  const contextMenu = onFix
+    ? ({
+        onContextMenu: (e: { preventDefault?: () => void }) => {
+          e.preventDefault?.();
+          onFix();
+        },
+      } as object)
+    : {};
   const streakText = streak > 0 ? t('today.streakLabel', { count: streak, n: n(streak) }) : '';
 
   return (
@@ -130,6 +139,7 @@ export function HabitCard({
         disabled={saving}
         onPress={onTap}
         onLongPress={onFix}
+        {...contextMenu}
         delayLongPress={450}
         className="min-h-[124px] flex-1 justify-between gap-3 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4 active:translate-y-0.5"
         style={{ userSelect: 'none' }}

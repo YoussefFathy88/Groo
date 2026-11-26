@@ -14,13 +14,15 @@ type Props = {
   onClose: () => void;
   /** Opens the habit detail screen. Single-count habits show only this button. */
   onDetails?: () => void;
+  /** Replaces "Fix the count" under the name, e.g. the date being fixed. */
+  subtitle?: string;
 };
 
 /**
  * Long-press sheet. Multi-count habits: − / count / + (each change saves at once) and a
  * "Habit details" button. Single-count habits: just the "Habit details" button.
  */
-export function FixCountSheet({ habit, count, onChange, onClose, onDetails }: Props) {
+export function FixCountSheet({ habit, count, onChange, onClose, onDetails, subtitle }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const { width } = useWindowDimensions();
@@ -64,7 +66,7 @@ export function FixCountSheet({ habit, count, onChange, onClose, onDetails }: Pr
                 </Text>
                 {multi && (
                   <Text className="text-start font-bold text-sm text-muted">
-                    {t('today.fixTitle')}
+                    {subtitle ?? t('today.fixTitle')}
                   </Text>
                 )}
               </View>

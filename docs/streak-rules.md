@@ -37,3 +37,6 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - "Logged today" uses each member's own local day (their timezone), not the viewer's.
 - "n of m logged" and "everyone logged" count only members who share at least one habit.
 - Nudge: a friend who has not logged today, once per friend per day (sender's day). Cheer: a friend who logged today, once per friend per day.
+
+## Habit detail (`src/lib/habitStats.ts`)
+- "This month" consistency = done days / days so far this month (from the habit start day). Rest days are not excluded: a rest day counts as a miss here, although it does not break the streak. Today is only counted once it is done.

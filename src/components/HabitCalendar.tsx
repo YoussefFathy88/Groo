@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
@@ -15,8 +16,10 @@ type Props = {
   canPrev: boolean;
   canNext: boolean;
   onMonth: (delta: -1 | 1) => void;
-  /** Tap on a day (today or past). Future days are disabled. */
+  /** Tap on a day (today or past). Future days are disabled. Keep this callback stable. */
   onDay: (date: LocalDate) => void;
+  /** Long-press / right-click on a day: open the fix sheet. */
+  onDayFix: (date: LocalDate) => void;
 };
 
 const utcFormat = (lang: Language, options: Intl.DateTimeFormatOptions, date: LocalDate) => {
@@ -28,7 +31,7 @@ const utcFormat = (lang: Language, options: Intl.DateTimeFormatOptions, date: Lo
 };
 
 /** Month calendar of done days. Week starts Saturday. Green = done, outlined = today, amber dot = late. */
-export function HabitCalendar({ month, today, done, target, canPrev, canNext, onMonth, onDay }: Props) {
+export function HabitCalendar({ month, today, done, target, canPrev, canNext, onMonth, onDay, onDayFix }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   // Arrows point along the reading direction.
@@ -97,7 +100,8 @@ export function HabitCalendar({ month, today, done, target, canPrev, canNext, on
                   today={today}
                   info={done.get(date)}
                   target={target}
-                  onPress={() => onDay(date)}
+                  onDay={onDay}
+                  onDayFix={onDayFix}
                 />
               ),
             )}
@@ -116,18 +120,20 @@ export function HabitCalendar({ month, today, done, target, canPrev, canNext, on
   );
 }
 
-function DayCell({
+const DayCell = memo(function DayCell({
   date,
   today,
   info,
   target,
-  onPress,
+  onDay,
+  onDayFix,
 }: {
   date: LocalDate;
   today: LocalDate;
   info: DayInfo | undefined;
   target: number;
-  onPress: () => void;
+  onDay: (date: LocalDate) => void;
+  onDayFix: (date: LocalDate) => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
@@ -159,7 +165,10 @@ function DayCell({
       accessibilityLabel={a11y}
       accessibilityState={{ checked: count > 0, disabled: future }}
       disabled={future}
-      onPress={onPress}
+      onPress={() => onDay(date)}
+      onLongPress={() => onDayFix(date)}
+      delayLongPress={450}
+      {...{ onContextMenu: (e: { preventDefault?: () => void }) => { e.preventDefault?.(); onDayFix(date); } }}
       className={`h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 active:translate-y-0.5 ${fill} ${border} ${future ? 'opacity-30' : ''}`}
       style={{ userSelect: 'none' }}
     >
@@ -169,4 +178,4 @@ function DayCell({
       )}
     </Pressable>
   );
-}
+});

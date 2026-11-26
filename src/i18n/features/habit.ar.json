@@ -45,6 +45,7 @@
     "dailyTarget": "كام مرة في اليوم",
     "dailyTargetFixed": "العادة دي هدفها اليومي ثابت.",
     "targetLess": "واحد أقل",
+    "targetMinHint": "أقل رقم {{n}}: إنت سجلت العدد ده قبل كده في يوم.",
     "targetMore": "واحد زيادة",
     "archive": "أرشفة العادة",
     "archiveAsk": "نرشّف \"{{name}}\"؟",

@@ -2,7 +2,7 @@
 // No React, no network. Rules: docs/decisions.md (Personal history), docs/streak-rules.md.
 
 import { addDays, daysBetween, type LocalDate, monthKey, weekStart } from './dates';
-import type { HistoryRow } from './history';
+import { historyStart, type HistoryRow } from './history';
 
 /** 'YYYY-MM'. */
 export type MonthKey = string;
@@ -101,9 +101,32 @@ export function firstMonth(startDate: LocalDate, done: ReadonlyMap<LocalDate, Da
   return monthKey(first);
 }
 
-/** What a tap on a calendar day sets: +1 up to the target, then back to 0. */
-export function nextCalendarCount(count: number, target: number): number {
-  return count >= target ? 0 : count + 1;
+/**
+ * Oldest month the calendar shows: the habit's start month (or an earlier logged day), but never
+ * before the loaded history window (`historyStart(today)`, 400 days). Older days are not loaded,
+ * so showing them would hide real logs and a tap could overwrite them.
+ * Note: "total days" and "best streak" on the detail screen also only see this 400-day window.
+ */
+export function oldestMonth(
+  startDate: LocalDate,
+  done: ReadonlyMap<LocalDate, DayInfo>,
+  today: LocalDate,
+): MonthKey {
+  const first = firstMonth(startDate, done);
+  const window = monthKey(historyStart(today));
+  return first > window ? first : window;
+}
+
+/** Highest count logged for a habit in the loaded history (0 when none). */
+export function highestCount(done: ReadonlyMap<LocalDate, DayInfo>): number {
+  let max = 0;
+  for (const info of done.values()) max = Math.max(max, info.count);
+  return max;
+}
+
+/** The lowest daily target allowed: never below a count already logged (so points never drop), min 1. */
+export function minDailyTarget(done: ReadonlyMap<LocalDate, DayInfo>): number {
+  return Math.max(1, highestCount(done));
 }
 
 /** One reference week, Saturday first, for the weekday header (2026-11-21 is a Saturday). */

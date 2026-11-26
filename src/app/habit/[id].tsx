@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
+import { FixCountSheet } from '@/components/FixCountSheet';
 import { Flame } from '@/components/Flame';
 import { HabitCalendar } from '@/components/HabitCalendar';
 import { HabitSettings } from '@/components/HabitSettings';
@@ -10,16 +11,16 @@ import { Icon } from '@/components/Icon';
 import { IconBox } from '@/components/IconBox';
 import { Screen } from '@/components/Screen';
 import { formatNumber, isRTL, type Language } from '@/i18n/language';
-import { monthKey } from '@/lib/dates';
+import { type LocalDate, monthKey } from '@/lib/dates';
 import {
   addMonths,
   doneDays,
-  firstMonth,
+  minDailyTarget,
   monthConsistency,
-  nextCalendarCount,
+  oldestMonth,
   totals,
 } from '@/lib/habitStats';
-import { clampCount } from '@/lib/logging';
+import { clampCount, formatDay, tapResult } from '@/lib/logging';
 import { habitStartDate, streaksByHabit } from '@/lib/history';
 import { useHistory, useSetCount } from '@/lib/useCheckIns';
 import { useArchiveHabit, useUpdateHabit } from '@/lib/useHabitSettings';
@@ -46,14 +47,13 @@ export default function HabitDetail() {
   const [message, setMessage] = useState<{ text: string; id: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const showError = (e: unknown) => {
+  const show = useCallback((text: string) => {
     clearTimeout(timer.current);
-    setMessage({
-      text: t(saveErrorKey(e) === 'addHabit.errors.offline' ? 'habit.saveOffline' : 'habit.saveError'),
-      id: Date.now(),
-    });
+    setMessage({ text, id: Date.now() });
     timer.current = setTimeout(() => setMessage(null), 3000);
-  };
+  }, []);
+  const showError = (e: unknown) =>
+    show(t(saveErrorKey(e) === 'addHabit.errors.offline' ? 'habit.saveOffline' : 'habit.saveError'));
   const setCount = useSetCount({ onError: showError });
   const update = useUpdateHabit({ onError: showError });
   const archive = useArchiveHabit({ onError: showError });
@@ -66,9 +66,36 @@ export default function HabitDetail() {
     [rows, habit, today, timeZone],
   );
 
+  // Day taps. Stable (memo'd calendar cells): reads the habit through id/target/done only.
+  const habitId = habit?.id;
+  const target = habit?.daily_target ?? 1;
+  const setCountMutate = setCount.mutate;
+  const onDay = useCallback(
+    (date: LocalDate) => {
+      if (!habitId || habitId.startsWith('temp-') || !done) return;
+      const result = tapResult(done.get(date)?.count ?? 0, target);
+      // Same as Today: +1 up to the target; single-count undoes; a full multi-count day only hints.
+      if (result.kind === 'full') show(t('today.fullHint'));
+      else
+        setCountMutate({
+          habitId,
+          date,
+          count: result.kind === 'add' ? result.next : 0,
+        });
+    },
+    [habitId, target, done, show, setCountMutate, t],
+  );
+  const [fixDate, setFixDate] = useState<LocalDate | null>(null);
+  const onDayFix = useCallback(
+    (date: LocalDate) => {
+      if (target > 1 && date <= today) setFixDate(date);
+    },
+    [target, today, setFixDate],
+  );
+
   const [month, setMonth] = useState(monthKey(today));
   const current = monthKey(today);
-  const oldest = done ? firstMonth(startDate, done) : current;
+  const oldest = done ? oldestMonth(startDate, done, today) : current;
   const shown = month > current ? current : month;
 
   const header = (
@@ -172,15 +199,8 @@ export default function HabitDetail() {
       canPrev={shown > oldest}
       canNext={shown < current}
       onMonth={(d) => setMonth(addMonths(shown, d))}
-      onDay={(date) => {
-        if (habit.id.startsWith('temp-')) return;
-        const count = done.get(date)?.count ?? 0;
-        setCount.mutate({
-          habitId: habit.id,
-          date,
-          count: clampCount(nextCalendarCount(count, habit.daily_target), habit.daily_target),
-        });
-      }}
+      onDay={onDay}
+      onDayFix={onDayFix}
     />
   );
 
@@ -190,11 +210,10 @@ export default function HabitDetail() {
       key={habit.name}
       habit={habit}
       onSave={(patch) => update.mutate({ id: habit.id, patch })}
-      onArchive={() => {
-        archive.mutate(habit.id);
-        // Leave right away: the optimistic update has already removed it from the list.
-        close();
-      }}
+      minTarget={minDailyTarget(done)}
+      archiving={archive.isPending}
+      // Wait for the save: on failure we stay here and show the error.
+      onArchive={() => archive.mutate(habit.id, { onSuccess: close })}
     />
   );
 
@@ -227,6 +246,20 @@ export default function HabitDetail() {
           </>
         )}
       </Screen>
+      <FixCountSheet
+        habit={fixDate ? habit : null}
+        count={fixDate ? Math.min(done.get(fixDate)?.count ?? 0, habit.daily_target) : 0}
+        subtitle={fixDate ? formatDay(fixDate, lang) : undefined}
+        onChange={(c) =>
+          fixDate &&
+          setCount.mutate({
+            habitId: habit.id,
+            date: fixDate,
+            count: clampCount(c, habit.daily_target),
+          })
+        }
+        onClose={() => setFixDate(null)}
+      />
     </View>
   );
 }
