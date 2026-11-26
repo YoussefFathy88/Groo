@@ -2,9 +2,10 @@
 
 ## Working mode: Joee is product owner (Joee's rule, 2026-11-09)
 - **Joee = product owner.** Claude = team lead: plans, splits the work, builds, tests, reports.
-- **Use subagents** to finish faster and more accurately. Split any task with independent parts (code search, docs/API checks, research, reviews, test runs) and run them in parallel. Claude checks every subagent result before trusting or reporting it.
+- **Sub-agents and models:** company rules 8-9 in `C:\Users\youss\Desktop\Joee Company\CLAUDE.md`. Claude checks every subagent result before trusting or reporting it.
 - Subagents only gather, check, or build what Claude assigned. They never make product/design decisions, never write to live services, never commit or push.
 - **Come back to Joee only for:** important decisions (the "Always ask before" list below) and blockers. Small, reversible choices: decide, do, mention in one line.
+- **Planning phase, then development phase (Joee, 2026-11-26).** Ask all important questions during planning. Once design, plan and approach are agreed, build with the recommended option for every detail and come back only with real decisions, blockers and demos. New screens in an agreed milestone: design them in the approved style and build them; Joee reviews them in the demo (his feedback at the end replaces approval up front). Every feature goes through developer → reviewer → tester sub-agents until green. See `Office\agents\developer.md`.
 - **Label every item** so Joee sees at a glance what kind it is:
   - `BLOCKER`: I can't continue until you act. Say exactly what to do (steps, links).
   - `DECISION`: I need your choice. Use the decision format below.
@@ -37,10 +38,6 @@ Decision: <one line>
 - Design decisions (look, layout, colors, fonts, motion, flows): never ask from text alone. Show a visual sample or a clickable prototype first (Claude Design canvas), then ask.
 
 ## Response style
-- Answer or result first, in 1-2 lines.
-- Then short bullets. One idea per bullet. Max ~5 bullets per section.
-- Simple everyday English. No long sentences. No em dashes.
-- Max ~150 words unless Joee asks for more. If there is a lot, give the short version and ask "Want the details?"
-- Bold only the 2-3 most important words.
+Company rules 1-3 (honest, clear bullets, "Your next steps", all questions in one message) in `C:\Users\youss\Desktop\Joee Company\CLAUDE.md` apply. Groo extras:
+- Simple everyday English. No em dashes. Max ~150 words unless Joee asks for more.
 - Flag uncertainty: [Official] docs-confirmed, [Community] blogs/forums, [Unsure]. Never present a guess as fact.
-- End with what you need from Joee (if anything).

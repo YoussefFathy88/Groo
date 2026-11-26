@@ -95,6 +95,13 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-22 | Full multi-count tap | Tapping a full habit (5/5) changes nothing and shows "All done! Long-press to change it". Single-count habits still undo on a second tap. |
 | 2026-11-22 | Timezone sync | The app saves the phone's timezone to the profile on start and on return, so the DB marks late logs and blocks future dates in the right timezone. |
 | 2026-11-22 | Day switcher look | Back / date / forward buttons under the title; forward disabled on today; past days show an amber "It still counts!" banner with "Back to today". No limit on how far back. |
+| 2026-11-25 | App icon | App icon and favicon are based on the existing logo (`assets/brand/`). No new icon design needed. |
+| 2026-11-25 | Domain | Not needed now. Still postponed; picked before the audience test gate. |
+| 2026-11-26 | Check-in feedback | Approved as prototyped (canvas page "Check-in feedback (step 5)"): card pop + sparkle + bottom toast with a random message, never the same twice in a row. |
+| 2026-11-26 | Milestone celebration | Full-screen overlay: big flame with the day count, confetti, habit name, milestone message, one "Keep going" button (1A). Desktop: same as a centered dialog. |
+| 2026-11-26 | Multi-count messages | A message on every tap, with the count ("Nice one! 3/5"); "All 5 done!" when full (2A). |
+| 2026-11-26 | Welcome back | After a break: warm amber card "Welcome back! Every day is a fresh start" + "log what you remember", closable; first log shows "Day 1 of your comeback!". Never red. |
+| 2026-11-26 | Streak on cards | Each habit card shows a small amber flame + current streak number (bottom end). |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)
