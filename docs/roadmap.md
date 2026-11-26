@@ -37,6 +37,7 @@ Nobody outside the team tests until these are done. All free except the domain (
 - [ ] Switch email sign-in from link to 6-digit code (edit Magic Link + Confirm signup templates)
 - [ ] Google sign-in (Google Cloud OAuth, free) so most users need no email at all
 - [ ] Site URL + redirect URLs set to the real domain
+- [ ] Waitlist abuse protection: Cloudflare Turnstile (or WAF rate rule) on the waitlist form + double opt-in through Brevo before emailing anyone (review 2026-11-26)
 - Done when: 10 friends can sign up in the same hour without hitting a limit.
 
 ## Slice 2: Groups (the core differentiator)

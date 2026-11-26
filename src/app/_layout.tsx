@@ -54,6 +54,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="habit/[id]" />
           <Stack.Screen name="add-habit" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

@@ -30,7 +30,7 @@ type Props = {
   /** The last tap logged something (+1): add the sparkle burst. Not on undo or a full tap. */
   sparkle?: boolean;
   onTap: () => void;
-  /** Multi-count only: open the −/+ fix sheet. */
+  /** Long-press / right-click: open the sheet (−/+ fix for multi-count, "Habit details"). */
   onFix?: () => void;
 };
 
@@ -104,6 +104,15 @@ export function HabitCard({
       : freshStart
         ? t('today.freshStart')
         : t('today.tapMe');
+  // Desktop web: right-click opens the same sheet as long-press (and not the browser menu).
+  const contextMenu = onFix
+    ? ({
+        onContextMenu: (e: { preventDefault?: () => void }) => {
+          e.preventDefault?.();
+          onFix();
+        },
+      } as object)
+    : {};
   const streakText = streak > 0 ? t('today.streakLabel', { count: streak, n: n(streak) }) : '';
 
   return (
@@ -120,14 +129,17 @@ export function HabitCard({
         accessibilityHint={done && !multi ? t('today.cardHintUndo') : t('today.cardHintAdd')}
         accessibilityState={{ checked: done, disabled: saving }}
         accessibilityActions={
-          multi && onFix ? [{ name: 'longpress', label: t('today.fixAction') }] : undefined
+          onFix
+            ? [{ name: 'longpress', label: multi ? t('today.fixAction') : t('habit.details') }]
+            : undefined
         }
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'longpress') onFix?.();
         }}
         disabled={saving}
         onPress={onTap}
-        onLongPress={multi ? onFix : undefined}
+        onLongPress={onFix}
+        {...contextMenu}
         delayLongPress={450}
         className="min-h-[124px] flex-1 justify-between gap-3 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4 active:translate-y-0.5"
         style={{ userSelect: 'none' }}
