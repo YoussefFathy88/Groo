@@ -5,6 +5,14 @@ import { I18nManager, Platform } from 'react-native';
 
 import ar from './ar.json';
 import en from './en.json';
+import groupsAr from './features/groups.ar.json';
+import groupsEn from './features/groups.en.json';
+import habitAr from './features/habit.ar.json';
+import habitEn from './features/habit.en.json';
+import landingAr from './features/landing.ar.json';
+import landingEn from './features/landing.en.json';
+import profileAr from './features/profile.ar.json';
+import profileEn from './features/profile.en.json';
 import { isRTL, pickLanguage, type Language } from './language';
 
 export { formatNumber, type Language } from './language';
@@ -28,12 +36,16 @@ export function applyDirection(language: Language) {
   I18nManager.allowRTL(true);
 }
 
+// Each feature keeps its own strings file (top-level keys must not clash with ar.json / en.json).
+const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...profileAr };
+const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...profileEn };
+
 const language = phoneLanguage();
 
 const i18n = createInstance();
 
 void i18n.use(initReactI18next).init({
-  resources: { ar: { translation: ar }, en: { translation: en } },
+  resources: { ar: { translation: arAll }, en: { translation: enAll } },
   lng: language,
   fallbackLng: 'ar',
   interpolation: { escapeValue: false }, // React already escapes.
