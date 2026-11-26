@@ -1,1 +1,36 @@
-{}
+{
+  "landing": {
+    "metaTitle": "Groo: small steps, real growth",
+    "metaDescription": "Build habits with your friends. Log in one tap, keep shared streaks, cheer each other on. Free to start.",
+    "langToggle": "عربي",
+    "hero": {
+      "title": "Small steps, real growth.",
+      "sub": "Build a habit together. Check in with one tap and keep a streak going with your friends."
+    },
+    "cta": "Start now, it's free",
+    "ctaNote": "No password. We email you a sign-in link.",
+    "features": {
+      "tap": { "title": "One tap, done", "body": "Pray, read, work out. Tap once and it's logged. No forms, no fuss." },
+      "streak": { "title": "Streaks that cheer you on", "body": "Watch your streak grow. Miss a day? No shame, just a friendly nudge. Big days get confetti." },
+      "squad": { "title": "Your squad", "body": "Make a group with your friends. Cheer them, nudge them, and see who's winning the week." }
+    },
+    "waitlist": {
+      "title": "Get notified when the Android & iPhone apps launch",
+      "sub": "Leave your email and we'll tell you the day they're ready. Nothing else.",
+      "label": "Your email",
+      "placeholder": "name@email.com",
+      "button": "Notify me",
+      "sending": "Sending...",
+      "doneTitle": "You're on the list!",
+      "doneBody": "We'll email you when the apps are ready.",
+      "errors": {
+        "invalid": "That email looks incomplete. Check it again.",
+        "offline": "Looks like you're offline. Try again in a moment.",
+        "generic": "Something went wrong on our side. Try again in a bit."
+      }
+    },
+    "footer": {
+      "privacy": "We only use your email to sign you in and to tell you about the apps. No spam, never sold."
+    }
+  }
+}

@@ -1,1 +1,26 @@
-{}
+{
+  "profile": {
+    "title": "Me",
+    "avatarLabel": "Change your avatar",
+    "nameLabel": "Your name",
+    "namePlaceholder": "What should friends call you?",
+    "edit": "Edit name",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved!",
+    "nameEmpty": "Add a name first.",
+    "nameTooLong": "30 characters max.",
+    "saveFailed": "Could not save. Check your connection and try again.",
+    "signedInAs": "Signed in as",
+    "pickTitle": "Pick your avatar",
+    "pickHint": "Tap one to use it.",
+    "avatarItem": "Avatar {{n}}",
+    "close": "Close",
+    "language": "Language",
+    "languageAr": "عربي",
+    "languageEn": "English",
+    "reloadHint": "Almost there! Close and reopen Groo to flip the layout.",
+    "signOut": "Sign out",
+    "about": "Groo · Small steps, real growth · v{{version}}"
+  }
+}

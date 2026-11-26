@@ -234,6 +234,11 @@ export default function Today() {
           count={fixHabit ? Math.min(counts[fixHabit.id] ?? 0, fixHabit.daily_target) : 0}
           onChange={(n) => fixHabit && save(fixHabit, n)}
           onClose={() => setFixId(null)}
+          onDetails={() => {
+            const id = fixId;
+            setFixId(null);
+            if (id) router.push({ pathname: '/habit/[id]', params: { id } });
+          }}
         />
       </Screen>
       <LogMessage text={message} />

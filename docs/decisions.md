@@ -105,6 +105,8 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-26 | Streak on cards | Each habit card shows a small amber flame + current streak number (bottom end). |
 | 2026-11-26 | Groups data (Developer default, review at demo) | Tables: groups, group_members (role = owner/member is the only owner record; owner leaving or deleting the account hands the group to the longest member; last one out deletes it), group_habits (habit_id + owner), reactions (cheer/nudge per local_date instead of checkin_id; 1 cheer + 1 nudge per friend per day), revives (new table, 3/month, only for logs >2 days late). Invite code 8 chars (no 0/O/1/I), shown XXXX-XXXX. |
 | 2026-11-26 | Leaderboard scope (Developer default, review at demo) | Weekly boards only for fixed categories (Prayer, Quran, Sport); custom habits are shared but not ranked. A member appears on a board only if they share a habit in that category; points count from their join day. "n of m logged" counts members who share at least one habit. |
+| 2026-11-26 | Daily target change (Developer default) | Raise any time; lower only down to the highest count already logged, so past points never drop. |
+| 2026-11-26 | Habit detail calendar tap | +1 per tap up to the target, same as Today. Tapping a full day does nothing and shows "All done! Long-press to change it". Long-press a day opens the -/+ fix sheet for that date. Single-count: tapping a done day undoes it. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)
