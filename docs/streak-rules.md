@@ -29,3 +29,9 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - Weekly, resets Saturday. Only check-ins logged within 2 days count.
 - "Weeks won": lifetime count of finished weeks won since joining the group.
 - A member competes from the week they joined. Ties all win. A week where nobody scored has no winner.
+- Leaderboards exist only for fixed categories (Prayer, Quran, Sport). Custom habits are shared but not ranked.
+
+## Group today (`src/lib/groups.ts`)
+- "Logged today" uses each member's own local day (their timezone), not the viewer's.
+- "n of m logged" and "everyone logged" count only members who share at least one habit.
+- Nudge: a friend who has not logged today, once per friend per day (sender's day). Cheer: a friend who logged today, once per friend per day.
