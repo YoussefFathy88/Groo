@@ -2,7 +2,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -13,7 +19,15 @@ import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import { showAddedToast } from '@/lib/addedToast';
 import { askToShare } from '@/lib/groupPrompts';
 import { HABIT_ICONS, type HabitIcon, habitColor, habitTint } from '@/lib/habitIcons';
-import { clampTarget, cleanName, isTemplateAdded, NAME_MAX, TARGET_MAX, TARGET_MIN, templateToInsert } from '@/lib/habits';
+import {
+  clampTarget,
+  cleanName,
+  isTemplateAdded,
+  NAME_MAX,
+  TARGET_MAX,
+  TARGET_MIN,
+  templateToInsert,
+} from '@/lib/habits';
 import { saveErrorKey, type SaveErrorKey, useAddHabit, useHabits } from '@/lib/useHabits';
 
 function close() {
@@ -34,7 +48,12 @@ export default function AddHabit() {
   if (desktop) {
     return (
       <View className="flex-1 items-center justify-center bg-black/40 p-6">
-        <Pressable accessibilityElementsHidden importantForAccessibility="no" onPress={close} className="absolute inset-0" />
+        <Pressable
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          onPress={close}
+          className="absolute inset-0"
+        />
         <View className="max-h-full w-full max-w-[1040px] overflow-hidden rounded-[28px] border-2 border-b-8 border-line bg-white">
           <Header />
           <View className="flex-1 flex-row">
@@ -42,7 +61,10 @@ export default function AddHabit() {
               <PickHint />
               <TemplateGrid columns={3} />
             </ScrollView>
-            <ScrollView className="w-[400px] grow-0 border-s-2 border-line bg-[#FAFBFA]" contentContainerClassName="gap-4 p-6">
+            <ScrollView
+              className="w-[400px] grow-0 border-s-2 border-line bg-[#FAFBFA]"
+              contentContainerClassName="gap-4 p-6"
+            >
               <CustomForm />
             </ScrollView>
           </View>
@@ -74,7 +96,10 @@ export default function AddHabit() {
       ) : (
         <>
           <Header onBack={() => setView('pick')} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-6">
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="gap-4 px-4 pb-6"
+          >
             <CustomForm />
           </ScrollView>
         </>
@@ -89,16 +114,29 @@ function Header({ onBack }: { onBack?: () => void }) {
   return (
     <View className="flex-row items-center gap-2 px-4 py-3">
       {onBack && (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('addHabit.back')} onPress={onBack} className="h-12 w-12 items-center justify-center rounded-full active:bg-line">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('addHabit.back')}
+          onPress={onBack}
+          className="h-12 w-12 items-center justify-center rounded-full active:bg-line"
+        >
           <View style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
             <Icon name="back" color="#1F2A24" size={26} strokeWidth={2.6} />
           </View>
         </Pressable>
       )}
-      <Text accessibilityRole="header" className="flex-1 text-start font-extrabold text-2xl text-ink">
+      <Text
+        accessibilityRole="header"
+        className="flex-1 text-start font-extrabold text-2xl text-ink"
+      >
         {onBack ? t('addHabit.customTitle') : t('addHabit.title')}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('addHabit.close')} onPress={close} className="h-12 w-12 items-center justify-center rounded-full active:bg-line">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('addHabit.close')}
+        onPress={close}
+        className="h-12 w-12 items-center justify-center rounded-full active:bg-line"
+      >
         <Icon name="close" color="#1F2A24" size={24} strokeWidth={2.6} />
       </Pressable>
     </View>
@@ -107,14 +145,19 @@ function Header({ onBack }: { onBack?: () => void }) {
 
 function PickHint() {
   const { t } = useTranslation();
-  return <Text className="text-start font-semibold text-base text-muted">{t('addHabit.pickHint')}</Text>;
+  return (
+    <Text className="text-start font-semibold text-base text-muted">{t('addHabit.pickHint')}</Text>
+  );
 }
 
 function ErrorNote({ errorKey }: { errorKey: SaveErrorKey | null }) {
   const { t } = useTranslation();
   if (!errorKey) return null;
   return (
-    <View accessibilityLiveRegion="polite" className="rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3">
+    <View
+      accessibilityLiveRegion="polite"
+      className="rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3"
+    >
       <Text className="text-start font-bold text-base text-[#7A5A12]">{t(errorKey)}</Text>
     </View>
   );
@@ -150,7 +193,13 @@ function TemplateGrid({ columns }: { columns: number }) {
         <View key={r} className="flex-row gap-3">
           {row.map((tpl, c) =>
             tpl ? (
-              <TemplateCard key={tpl.id} template={tpl} added={isTemplateAdded(tpl, list)} disabled={habits.isPending} onAdd={onAdd} />
+              <TemplateCard
+                key={tpl.id}
+                template={tpl}
+                added={isTemplateAdded(tpl, list)}
+                disabled={habits.isPending}
+                onAdd={onAdd}
+              />
             ) : (
               <View key={`s${c}`} className="min-w-0 flex-1 basis-0" />
             ),
@@ -161,17 +210,38 @@ function TemplateGrid({ columns }: { columns: number }) {
   );
 }
 
-function TemplateCard({ template, added, disabled, onAdd }: { template: HabitTemplate; added: boolean; disabled: boolean; onAdd: (t: HabitTemplate) => void }) {
+function TemplateCard({
+  template,
+  added,
+  disabled,
+  onAdd,
+}: {
+  template: HabitTemplate;
+  added: boolean;
+  disabled: boolean;
+  onAdd: (t: HabitTemplate) => void;
+}) {
   const { t } = useTranslation();
   const lang = useLang();
   const scale = useSharedValue(1);
   const rotate = useSharedValue(0);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }, { rotate: `${rotate.get()}deg` }] }));
-  const times = t('addHabit.times', { count: template.dailyTarget, n: formatNumber(template.dailyTarget, lang) });
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }, { rotate: `${rotate.get()}deg` }],
+  }));
+  const times = t('addHabit.times', {
+    count: template.dailyTarget,
+    n: formatNumber(template.dailyTarget, lang),
+  });
 
   const press = () => {
     scale.set(withSequence(withTiming(1.08, { duration: 130 }), withSpring(1, { damping: 8 })));
-    rotate.set(withSequence(withTiming(-1.5, { duration: 90 }), withTiming(1.5, { duration: 130 }), withTiming(0, { duration: 120 })));
+    rotate.set(
+      withSequence(
+        withTiming(-1.5, { duration: 90 }),
+        withTiming(1.5, { duration: 130 }),
+        withTiming(0, { duration: 120 }),
+      ),
+    );
     onAdd(template);
   };
 
@@ -188,7 +258,10 @@ function TemplateCard({ template, added, disabled, onAdd }: { template: HabitTem
         <View className="flex-row items-start justify-between">
           <IconBox icon={template.icon} solid={added} />
           {added && (
-            <View accessibilityLabel={t('addHabit.alreadyAdded')} className="h-7 w-7 items-center justify-center rounded-full border-2 border-green-dark bg-green">
+            <View
+              accessibilityLabel={t('addHabit.alreadyAdded')}
+              className="h-7 w-7 items-center justify-center rounded-full border-2 border-green-dark bg-green"
+            >
               <Icon name="check" color="#FFFFFF" size={16} strokeWidth={3.2} />
             </View>
           )}
@@ -197,8 +270,14 @@ function TemplateCard({ template, added, disabled, onAdd }: { template: HabitTem
           {template.name[lang]}
         </Text>
         <View className="flex-row flex-wrap gap-1.5">
-          <Text className="rounded-lg bg-[#F2F4F2] px-2 py-0.5 font-bold text-xs text-muted">{times}</Text>
-          {template.categoryKey && <Text className="rounded-lg bg-banner px-2 py-0.5 font-bold text-xs text-[#8A5A00]">{t('addHabit.leaderboard')}</Text>}
+          <Text className="rounded-lg bg-[#F2F4F2] px-2 py-0.5 font-bold text-xs text-muted">
+            {times}
+          </Text>
+          {template.categoryKey && (
+            <Text className="rounded-lg bg-banner px-2 py-0.5 font-bold text-xs text-[#8A5A00]">
+              {t('addHabit.leaderboard')}
+            </Text>
+          )}
         </View>
       </Pressable>
     </Animated.View>
@@ -238,16 +317,24 @@ function CustomForm() {
       <View className="flex-row items-center gap-3 rounded-[20px] border-2 border-dashed border-line bg-white p-3.5">
         <IconBox icon={icon} size={48} />
         <View className="flex-1">
-          <Text numberOfLines={1} className={`text-start font-extrabold text-lg ${clean ? 'text-ink' : 'text-muted'}`}>
+          <Text
+            numberOfLines={1}
+            className={`text-start font-extrabold text-lg ${clean ? 'text-ink' : 'text-muted'}`}
+          >
             {clean ?? t('addHabit.previewName')}
           </Text>
           <Text className="text-start font-bold text-sm text-muted">{times}</Text>
         </View>
-        <Text className="rounded-lg bg-[#F2F4F2] px-2 py-0.5 font-bold text-xs text-muted">{t('addHabit.preview')}</Text>
+        <Text className="rounded-lg bg-[#F2F4F2] px-2 py-0.5 font-bold text-xs text-muted">
+          {t('addHabit.preview')}
+        </Text>
       </View>
 
       <View className="gap-2">
-        <Text nativeID="habit-name-label" className="text-start font-extrabold text-[15px] text-ink">
+        <Text
+          nativeID="habit-name-label"
+          className="text-start font-extrabold text-[15px] text-ink"
+        >
           {t('addHabit.nameLabel')}
         </Text>
         <TextInput
@@ -265,7 +352,9 @@ function CustomForm() {
       </View>
 
       <View className="gap-2">
-        <Text className="text-start font-extrabold text-[15px] text-ink">{t('addHabit.iconLabel')}</Text>
+        <Text className="text-start font-extrabold text-[15px] text-ink">
+          {t('addHabit.iconLabel')}
+        </Text>
         <View className="flex-row flex-wrap gap-2">
           {HABIT_ICONS.map((h) => {
             const selected = h.icon === icon;
@@ -277,7 +366,10 @@ function CustomForm() {
                 accessibilityState={{ selected }}
                 onPress={() => setIcon(h.icon)}
                 className="h-12 w-12 items-center justify-center rounded-xl border-2"
-                style={{ borderColor: selected ? habitColor(h.icon) : '#E5E5E5', backgroundColor: selected ? habitTint(h.icon) : '#FFFFFF' }}
+                style={{
+                  borderColor: selected ? habitColor(h.icon) : '#E5E5E5',
+                  backgroundColor: selected ? habitTint(h.icon) : '#FFFFFF',
+                }}
               >
                 <Icon name={h.icon} color={habitColor(h.icon)} size={26} />
               </Pressable>
@@ -287,19 +379,38 @@ function CustomForm() {
       </View>
 
       <View className="gap-2">
-        <Text className="text-start font-extrabold text-[15px] text-ink">{t('addHabit.timesLabel')}</Text>
+        <Text className="text-start font-extrabold text-[15px] text-ink">
+          {t('addHabit.timesLabel')}
+        </Text>
         <View className="flex-row items-center gap-3">
-          <StepButton icon="minus" label={t('addHabit.less')} disabled={target <= TARGET_MIN} onPress={() => setTarget((n) => clampTarget(n - 1))} />
-          <Text accessibilityLiveRegion="polite" className="min-w-12 text-center font-extrabold text-3xl text-ink">
+          <StepButton
+            icon="minus"
+            label={t('addHabit.less')}
+            disabled={target <= TARGET_MIN}
+            onPress={() => setTarget((n) => clampTarget(n - 1))}
+          />
+          <Text
+            accessibilityLiveRegion="polite"
+            className="min-w-12 text-center font-extrabold text-3xl text-ink"
+          >
             {formatNumber(target, lang)}
           </Text>
-          <StepButton icon="plus" label={t('addHabit.more')} disabled={target >= TARGET_MAX} onPress={() => setTarget((n) => clampTarget(n + 1))} />
+          <StepButton
+            icon="plus"
+            label={t('addHabit.more')}
+            disabled={target >= TARGET_MAX}
+            onPress={() => setTarget((n) => clampTarget(n + 1))}
+          />
         </View>
-        <Text className="text-start font-semibold text-sm text-muted">{t('addHabit.timesHint')}</Text>
+        <Text className="text-start font-semibold text-sm text-muted">
+          {t('addHabit.timesHint')}
+        </Text>
       </View>
 
       <ErrorNote errorKey={errorKey} />
-      {!clean && <Text className="text-center font-bold text-sm text-muted">{t('addHabit.nameHint')}</Text>}
+      {!clean && (
+        <Text className="text-center font-bold text-sm text-muted">{t('addHabit.nameHint')}</Text>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !clean || add.isPending, busy: add.isPending }}
@@ -309,13 +420,25 @@ function CustomForm() {
           clean ? 'border-green-dark bg-green' : 'border-[#C9CFCB] bg-[#E3E7E4]'
         }`}
       >
-        <Text className={`font-extrabold text-lg ${clean ? 'text-white' : 'text-muted'}`}>{add.isPending ? t('addHabit.adding') : t('addHabit.add')}</Text>
+        <Text className={`font-extrabold text-lg ${clean ? 'text-white' : 'text-muted'}`}>
+          {add.isPending ? t('addHabit.adding') : t('addHabit.add')}
+        </Text>
       </Pressable>
     </>
   );
 }
 
-function StepButton({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void }) {
+function StepButton({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: 'plus' | 'minus';
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"

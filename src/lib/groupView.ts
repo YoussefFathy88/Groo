@@ -2,7 +2,7 @@
 // cheers/nudges, share changes and the revive candidate. No React, no network.
 // Rules live in groups.ts / streaks.ts / scoring.ts; this file only shapes data for the UI.
 
-import { daysBetween, type LocalDate, toLocalDate } from './dates';
+import { addDays, daysBetween, type LocalDate, toLocalDate, weekStart } from './dates';
 import {
   canCheer,
   canNudge,
@@ -15,7 +15,7 @@ import {
 } from './groups';
 import type { Habit } from './habits';
 import { checkInsByHabit, habitStartDate, type HistoryRow } from './history';
-import { GROUP_WINDOW_DAYS, groupStreak, type Revive, revivesLeft } from './streaks';
+import { GROUP_WINDOW_DAYS, groupStreak, type Revive } from './streaks';
 
 // Invite codes -----------------------------------------------------------------------------
 
@@ -43,6 +43,52 @@ export function formatInviteCode(code: string): string {
 /** <origin>/join/<CODE> */
 export function inviteLink(origin: string, code: string): string {
   return `${origin.replace(/\/+$/, '')}/join/${code}`;
+}
+
+/**
+ * The public web link for an invite: the site URL (EXPO_PUBLIC_SITE_URL) if set, else the web
+ * page's own origin. Only http(s) links: never an app scheme (groo://, exp://). null when none
+ * is known (native app before the domain is set): then the invite shares the code only.
+ */
+export function publicInviteLink(
+  siteUrl: string | null | undefined,
+  webOrigin: string | null | undefined,
+  code: string,
+): string | null {
+  for (const base of [siteUrl, webOrigin]) {
+    const b = base?.trim();
+    if (b && /^https?:\/\/[^/]/i.test(b)) return inviteLink(b, code);
+  }
+  return null;
+}
+
+// Group data window --------------------------------------------------------------------------
+
+/**
+ * Friends' check-ins load for the last 90 days only (decided 2026-11-27, Developer default);
+ * my own history keeps 400 days. A friend's group streak that reaches the window start shows "90+".
+ */
+export const GROUP_DATA_DAYS = 90;
+
+/** First local day of friends' check-ins in the group query. */
+export function groupDataStart(today: LocalDate): LocalDate {
+  return addDays(today, -(GROUP_DATA_DAYS - 1));
+}
+
+/**
+ * First leaderboard week fully inside the data window (a Saturday). Weeks before it are not
+ * counted for "weeks won" in M1 (friends' older check-ins are not loaded).
+ */
+export function boardStart(today: LocalDate): LocalDate {
+  const start = groupDataStart(today);
+  const week = weekStart(start);
+  return week < start ? addDays(week, 7) : week;
+}
+
+/** Members as the leaderboard should see them: nobody competes before boardStart. */
+export function withinBoardWindow(members: GroupMember[], today: LocalDate): GroupMember[] {
+  const from = boardStart(today);
+  return members.map((m) => (m.joinedOn < from ? { ...m, joinedOn: from } : m));
 }
 
 // Group data as the app reads it ---------------------------------------------------------
@@ -134,6 +180,8 @@ export type MemberCard = {
   habits: { habitId: string; icon: string; done: boolean }[];
   /** Best current group streak across their shared habits (2-day window + revives). */
   streak: number;
+  /** The streak reaches the start of the loaded window: show it as "90+". */
+  streakCapped: boolean;
   action: MemberAction;
 };
 
@@ -146,7 +194,11 @@ function actionFor(
   if (member.userId === me || member.habits.length === 0) return null;
   const sent = (kind: Reaction['kind']) =>
     reactions.some(
-      (r) => r.fromUser === me && r.toUser === member.userId && r.kind === kind && r.localDate === myToday,
+      (r) =>
+        r.fromUser === me &&
+        r.toUser === member.userId &&
+        r.kind === kind &&
+        r.localDate === myToday,
     );
   if (loggedToday(member)) {
     if (canCheer(me, member, reactions, myToday)) return 'cheer';
@@ -170,19 +222,32 @@ export function memberCards(
     const profile = data.profiles.find((p) => p.id === m.userId);
     const tz = timeZoneOf(data, m.userId);
     const habits = data.habits.filter((h) => h.user_id === m.userId);
-    const streak = habits.reduce((best, h) => {
+    // Friends' data starts at the window; my own is complete (400 days).
+    const windowStart = m.userId === me ? null : groupDataStart(myToday);
+    let streak = 0;
+    let streakCapped = false;
+    for (const h of habits) {
       const shared = m.habits.find((s) => s.habitId === h.id);
       const revives: Revive[] = data.revives
         .filter((r) => r.habit_id === h.id)
         .map((r) => ({ date: r.local_date, usedOn: r.used_on }));
+      const habitStart = habitStartDate(h.created_at, tz);
+      const cut = !!windowStart && habitStart < windowStart;
       const s = groupStreak(
         shared?.checkIns ?? [],
         revives,
-        { startDate: habitStartDate(h.created_at, tz), restDaysPerWeek: h.rest_days_per_week },
+        { startDate: cut ? windowStart : habitStart, restDaysPerWeek: h.rest_days_per_week },
         m.today,
       );
-      return Math.max(best, s.current);
-    }, 0);
+      // A run that starts in the window's first week may go on before it (rest days allow
+      // a few missed days), so we can't know its real length.
+      const capped =
+        cut && !!s.currentStartDate && daysBetween(windowStart, s.currentStartDate) < 7;
+      if (s.current > streak || (s.current === streak && capped)) {
+        streak = s.current;
+        streakCapped = capped;
+      }
+    }
     return {
       userId: m.userId,
       name: profile?.display_name.trim() ?? '',
@@ -196,6 +261,7 @@ export function memberCards(
         done: s.checkIns.some((c) => c.date === m.today && c.count >= 1),
       })),
       streak,
+      streakCapped,
       action: actionFor(me, m, reactions, myToday),
     };
   });
@@ -276,17 +342,18 @@ export function reviveCandidate(input: {
   const checkIn = checkIns.find((c) => c.date === date && c.count >= 1);
   if (!checkIn) return null;
   const toRevive = (r: ReviveRow): Revive => ({ date: r.local_date, usedOn: r.used_on });
-  // The monthly allowance counts all my revives; the streak only this habit's.
-  const left = revivesLeft(revives.map(toRevive), today);
-  if (left === 0) return null;
   const offer = reviveOffer(
     checkIn,
     checkIns,
     revives.filter((r) => r.habit_id === habit.id).map(toRevive),
-    { startDate: habitStartDate(habit.created_at, timeZone), restDaysPerWeek: habit.rest_days_per_week },
+    revives.map(toRevive),
+    {
+      startDate: habitStartDate(habit.created_at, timeZone),
+      restDaysPerWeek: habit.rest_days_per_week,
+    },
     today,
   );
-  return offer.offer ? { offer: true, left } : null;
+  return offer.offer ? offer : null;
 }
 
 // Errors -------------------------------------------------------------------------------------

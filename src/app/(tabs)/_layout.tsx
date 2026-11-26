@@ -31,12 +31,17 @@ function NavItem({ icon, label, wide, isFocused, ...props }: NavItemProps) {
       accessibilityState={{ selected: isFocused }}
       className={[
         'min-h-12 items-center rounded-2xl border-2',
-        wide ? 'flex-row justify-start gap-3 px-3.5 py-2.5' : 'flex-1 justify-center gap-0.5 py-1.5',
+        wide
+          ? 'flex-row justify-start gap-3 px-3.5 py-2.5'
+          : 'flex-1 justify-center gap-0.5 py-1.5',
         isFocused ? 'border-green-line bg-green-tint' : 'border-transparent',
       ].join(' ')}
     >
       <Icon name={icon} color={color} />
-      <Text className={`${wide ? 'text-lg' : 'text-sm'} ${isFocused ? 'font-extrabold text-green-dark' : 'font-bold'}`} style={isFocused ? undefined : { color }}>
+      <Text
+        className={`${wide ? 'text-lg' : 'text-sm'} ${isFocused ? 'font-extrabold text-green-dark' : 'font-bold'}`}
+        style={isFocused ? undefined : { color }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -53,7 +58,11 @@ export default function TabsLayout() {
   usePendingJoin();
 
   const list = (
-    <TabList style={wide ? styles.sideNav : [styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <TabList
+      style={
+        wide ? styles.sideNav : [styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]
+      }
+    >
       {wide && (
         <View className="items-start px-3 pb-4">
           <Logo height={34} />

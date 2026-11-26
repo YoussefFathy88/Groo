@@ -52,7 +52,10 @@ function CreateForm({ onClose, onDone }: { onClose: () => void; onDone: (id: str
     <>
       <SheetHeader title={t('groups.create.title')} onClose={onClose} />
       <View className="gap-2">
-        <Text nativeID="group-name-label" className="text-start font-extrabold text-[15px] text-ink">
+        <Text
+          nativeID="group-name-label"
+          className="text-start font-extrabold text-[15px] text-ink"
+        >
           {t('groups.create.nameLabel')}
         </Text>
         <TextInput

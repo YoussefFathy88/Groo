@@ -1,7 +1,14 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 
 import { CreateJoinSheet, type CreateJoinMode } from '@/components/groups/CreateJoinSheet';
@@ -18,8 +25,14 @@ import { Screen } from '@/components/Screen';
 import { formatNumber, type Language } from '@/i18n/language';
 import type { LocalDate } from '@/lib/dates';
 import { readMarker, writeMarker } from '@/lib/groupPrompts';
-import { groupErrorKey, type MemberCard } from '@/lib/groupView';
-import { type Group, useGroups, useLeaveGroup, useReact, useSetLeaderboardOptIn } from '@/lib/useGroups';
+import { groupErrorKey, type GroupErrorKey, type MemberCard } from '@/lib/groupView';
+import {
+  type Group,
+  useGroups,
+  useLeaveGroup,
+  useReact,
+  useSetLeaderboardOptIn,
+} from '@/lib/useGroups';
 import { useGroupView } from '@/lib/useGroupView';
 import { useToday } from '@/lib/useToday';
 
@@ -90,8 +103,13 @@ export default function Groups() {
 function LoadError({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <View accessibilityLiveRegion="polite" className="items-center gap-3 rounded-3xl border-2 border-banner-line bg-banner px-5 py-6">
-      <Text className="text-center font-bold text-base text-[#7A5A12]">{t('groups.loadError')}</Text>
+    <View
+      accessibilityLiveRegion="polite"
+      className="items-center gap-3 rounded-3xl border-2 border-banner-line bg-banner px-5 py-6"
+    >
+      <Text className="text-center font-bold text-base text-[#7A5A12]">
+        {t('groups.loadError')}
+      </Text>
       <Btn kind="secondary" label={t('groups.retry')} onPress={onRetry} />
     </View>
   );
@@ -104,8 +122,12 @@ function EmptyGroups({ onPick }: { onPick: (m: CreateJoinMode) => void }) {
       <View className="h-16 w-16 items-center justify-center rounded-2xl bg-green">
         <Icon name="squad" color="#FFFFFF" size={36} />
       </View>
-      <Text className="text-center font-extrabold text-2xl text-ink">{t('groups.empty.title')}</Text>
-      <Text className="max-w-md text-center font-semibold text-base text-muted">{t('groups.empty.body')}</Text>
+      <Text className="text-center font-extrabold text-2xl text-ink">
+        {t('groups.empty.title')}
+      </Text>
+      <Text className="max-w-md text-center font-semibold text-base text-muted">
+        {t('groups.empty.body')}
+      </Text>
       <View className="mt-3 w-full max-w-[360px] gap-2.5">
         <Pressable
           accessibilityRole="button"
@@ -144,7 +166,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   const n = (v: number) => formatNumber(v, lang);
   const wide = useWindowDimensions().width >= DESKTOP_MIN_WIDTH;
   const [tab, setTab] = useState<'today' | 'rank'>('today');
-  const [category, setCategory] = useState('prayer');
+  const [category, setCategory] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
@@ -186,14 +208,23 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
     showToast(t(kind === 'cheer' ? 'groups.cheerToast' : 'groups.nudgeToast', { name }));
     react.mutate(
       { groupId: group.id, toUser: m.userId, kind },
-      { onError: (e) => showToast(t(groupErrorKey(e) === 'groups.errors.offline' ? 'groups.errors.offline' : 'groups.sendError')) },
+      {
+        onError: (e) =>
+          showToast(
+            t(
+              groupErrorKey(e) === 'groups.errors.offline'
+                ? 'groups.errors.offline'
+                : 'groups.sendError',
+            ),
+          ),
+      },
     );
   };
 
   const board = view && (
     <Leaderboard
       titled={wide}
-      category={category}
+      category={view.category}
       onCategory={setCategory}
       rows={view.board}
       weeksWon={view.weeksWon}
@@ -206,13 +237,20 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   );
 
   const summary = view?.summary;
-  const members = view && <MemberList members={view.cards} nameOf={nameOf} onAct={act} wide={wide} />;
+  const members = view && (
+    <MemberList members={view.cards} nameOf={nameOf} onAct={act} wide={wide} />
+  );
 
   return (
     <>
       {/* Group switcher + invite */}
       <View className="flex-row items-center justify-between gap-2.5">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5" className="shrink">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-1.5"
+          className="shrink"
+        >
           {groups.map((g) => {
             const on = g.id === group.id;
             return (
@@ -223,7 +261,10 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
                 onPress={() => onPick(g.id)}
                 className={`min-h-12 justify-center rounded-xl border-2 px-3.5 ${on ? 'border-ink bg-ink' : 'border-line bg-white'}`}
               >
-                <Text numberOfLines={1} className={`max-w-[180px] font-extrabold text-[17px] ${on ? 'text-white' : 'text-[#4A554F]'}`}>
+                <Text
+                  numberOfLines={1}
+                  className={`max-w-[180px] font-extrabold text-[17px] ${on ? 'text-white' : 'text-[#4A554F]'}`}
+                >
                   {g.name}
                 </Text>
               </Pressable>
@@ -238,7 +279,12 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
             <Icon name="plus" color="#157A42" size={20} strokeWidth={2.8} />
           </Pressable>
         </ScrollView>
-        <Btn kind="secondary" icon="invite" label={t('groups.invite.button')} onPress={() => setInviting(true)} />
+        <Btn
+          kind="secondary"
+          icon="invite"
+          label={t('groups.invite.button')}
+          onPress={() => setInviting(true)}
+        />
       </View>
 
       <ReactionsBanner today={today} />
@@ -253,12 +299,17 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
           <View className="gap-2.5 rounded-[20px] border-2 border-b-[5px] border-banner-line bg-banner px-4 py-3.5">
             <View className="flex-row items-center justify-between gap-2">
               <View className="min-w-0 flex-1">
-                <Text className={`text-start font-extrabold text-ink ${wide ? 'text-2xl' : 'text-xl'}`}>
+                <Text
+                  className={`text-start font-extrabold text-ink ${wide ? 'text-2xl' : 'text-xl'}`}
+                >
                   {summary.total === 0
                     ? t('groups.summary.nobody')
                     : summary.everyone
                       ? t('groups.summary.everyone')
-                      : t('groups.summary.title', { logged: n(summary.logged), total: n(summary.total) })}
+                      : t('groups.summary.title', {
+                          logged: n(summary.logged),
+                          total: n(summary.total),
+                        })}
                 </Text>
                 <Text className="text-start font-semibold text-sm text-[#7A5A12]">
                   {summary.total === 0
@@ -276,7 +327,10 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
             </View>
             {summary.total > 0 && (
               <View className="h-3.5 overflow-hidden rounded-full border-2 border-banner-line bg-white">
-                <View className="h-full rounded-full bg-amber" style={{ width: `${(100 * summary.logged) / summary.total}%` }} />
+                <View
+                  className="h-full rounded-full bg-amber"
+                  style={{ width: `${(100 * summary.logged) / summary.total}%` }}
+                />
               </View>
             )}
           </View>
@@ -284,12 +338,17 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
           {wide ? (
             <View className="flex-row items-start gap-5">
               <View className="min-w-0 flex-[3] gap-2.5">
-                <Text accessibilityRole="header" className="text-start font-extrabold text-xl text-ink">
+                <Text
+                  accessibilityRole="header"
+                  className="text-start font-extrabold text-xl text-ink"
+                >
                   {t('groups.tabs.today')}
                 </Text>
                 {members}
               </View>
-              <View className="min-w-0 flex-[2] rounded-[20px] border-2 border-b-[5px] border-line p-4">{board}</View>
+              <View className="min-w-0 flex-[2] rounded-[20px] border-2 border-b-[5px] border-line p-4">
+                {board}
+              </View>
             </View>
           ) : (
             <>
@@ -303,7 +362,11 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
                     className={`min-h-12 flex-1 items-center justify-center rounded-xl ${tab === k ? 'bg-white' : ''}`}
                     style={tab === k ? { boxShadow: '0 2px 0 #DDE2DE' } : undefined}
                   >
-                    <Text className={`font-extrabold text-base ${tab === k ? 'text-ink' : 'text-muted'}`}>{t(`groups.tabs.${k}`)}</Text>
+                    <Text
+                      className={`font-extrabold text-base ${tab === k ? 'text-ink' : 'text-muted'}`}
+                    >
+                      {t(`groups.tabs.${k}`)}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -312,7 +375,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
           )}
 
           <SharedHabits habits={view.myHabits} onEdit={() => setEditing(true)} />
-          <LeaveGroup groupId={group.id} onJoin={onJoin} />
+          <LeaveGroup groupId={group.id} onJoin={onJoin} onError={(key) => showToast(t(key))} />
         </>
       )}
 
@@ -320,29 +383,45 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
       <EditSharesSheet group={editing ? group : null} onClose={() => setEditing(false)} />
       <EveryoneCelebration
         visible={celebrate}
-        members={(view?.cards ?? []).filter((c) => c.habits.length > 0).map((c) => ({ userId: c.userId, name: nameOf(c), avatar: c.avatar }))}
+        members={(view?.cards ?? [])
+          .filter((c) => c.habits.length > 0)
+          .map((c) => ({ userId: c.userId, name: nameOf(c), avatar: c.avatar }))}
         onClose={() => setCelebrate(false)}
       />
     </>
   );
 }
 
-function SharedHabits({ habits, onEdit }: { habits: { id: string; name: string; icon: string }[]; onEdit: () => void }) {
+function SharedHabits({
+  habits,
+  onEdit,
+}: {
+  habits: { id: string; name: string; icon: string }[];
+  onEdit: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <View className="gap-3 rounded-[20px] border-2 border-b-[5px] border-line bg-white p-4">
       <View className="flex-row items-center justify-between gap-2">
-        <Text accessibilityRole="header" className="flex-1 text-start font-extrabold text-lg text-ink">
+        <Text
+          accessibilityRole="header"
+          className="flex-1 text-start font-extrabold text-lg text-ink"
+        >
           {t('groups.shared.title')}
         </Text>
         <Btn kind="secondary" label={t('groups.shared.edit')} onPress={onEdit} />
       </View>
       {habits.length === 0 ? (
-        <Text className="text-start font-semibold text-base text-muted">{t('groups.shared.none')}</Text>
+        <Text className="text-start font-semibold text-base text-muted">
+          {t('groups.shared.none')}
+        </Text>
       ) : (
         <View className="flex-row flex-wrap gap-2">
           {habits.map((h) => (
-            <View key={h.id} className="flex-row items-center gap-2 rounded-xl border-2 border-line px-2 py-1.5">
+            <View
+              key={h.id}
+              className="flex-row items-center gap-2 rounded-xl border-2 border-line px-2 py-1.5"
+            >
               <IconBox icon={h.icon} size={28} />
               <Text numberOfLines={1} className="max-w-[160px] font-bold text-sm text-ink">
                 {h.name}
@@ -356,7 +435,15 @@ function SharedHabits({ habits, onEdit }: { habits: { id: string; name: string; 
 }
 
 /** Leave (two taps: the button asks once more). */
-function LeaveGroup({ groupId, onJoin }: { groupId: string; onJoin: () => void }) {
+function LeaveGroup({
+  groupId,
+  onJoin,
+  onError,
+}: {
+  groupId: string;
+  onJoin: () => void;
+  onError: (key: GroupErrorKey) => void;
+}) {
   const { t } = useTranslation();
   const leave = useLeaveGroup();
   const [confirm, setConfirm] = useState(false);
@@ -371,9 +458,24 @@ function LeaveGroup({ groupId, onJoin }: { groupId: string; onJoin: () => void }
       <Btn
         kind="quiet"
         icon="logout"
-        label={leave.isPending ? t('groups.leaving') : confirm ? t('groups.leaveConfirm') : t('groups.leave')}
+        label={
+          leave.isPending
+            ? t('groups.leaving')
+            : confirm
+              ? t('groups.leaveConfirm')
+              : t('groups.leave')
+        }
         busy={leave.isPending}
-        onPress={() => (confirm ? leave.mutate(groupId) : setConfirm(true))}
+        onPress={() =>
+          confirm
+            ? leave.mutate(groupId, {
+                onError: (e) => {
+                  setConfirm(false);
+                  onError(groupErrorKey(e));
+                },
+              })
+            : setConfirm(true)
+        }
       />
     </View>
   );

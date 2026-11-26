@@ -9,9 +9,23 @@ import type { IconName } from '../icons';
 export const DESKTOP_MIN_WIDTH = 768;
 
 /** A member's avatar (shared Avatar: picked picture, else initial). `ring` = white border for stacks. */
-export function Avatar({ avatarKey, name, size = 42, ring = false }: { avatarKey?: string; name: string; size?: number; ring?: boolean }) {
+export function Avatar({
+  avatarKey,
+  name,
+  size = 42,
+  ring = false,
+}: {
+  avatarKey?: string;
+  name: string;
+  size?: number;
+  ring?: boolean;
+}) {
   return (
-    <View aria-hidden className="rounded-full" style={ring ? { borderWidth: 3, borderColor: '#FFFFFF' } : undefined}>
+    <View
+      aria-hidden
+      className="rounded-full"
+      style={ring ? { borderWidth: 3, borderColor: '#FFFFFF' } : undefined}
+    >
       <UserAvatar avatarKey={avatarKey} name={name} size={size} />
     </View>
   );
@@ -36,7 +50,16 @@ const KIND = {
 } as const;
 
 /** Chunky button (3D bottom edge), min 48px high. */
-export function Btn({ label, onPress, kind = 'primary', icon, disabled, busy, accessibilityLabel, grow }: BtnProps) {
+export function Btn({
+  label,
+  onPress,
+  kind = 'primary',
+  icon,
+  disabled,
+  busy,
+  accessibilityLabel,
+  grow,
+}: BtnProps) {
   const k = KIND[kind];
   const off = disabled || busy;
   return (
@@ -55,13 +78,33 @@ export function Btn({ label, onPress, kind = 'primary', icon, disabled, busy, ac
 }
 
 /** Bottom sheet on phone, centered dialog on desktop (same pattern as FixCountSheet). */
-export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const wide = useWindowDimensions().width >= DESKTOP_MIN_WIDTH;
   return (
-    <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <View className={`flex-1 bg-[rgba(20,30,24,0.45)] ${wide ? 'items-center justify-center p-6' : 'justify-end'}`}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('groups.close')} onPress={onClose} className="absolute inset-0" />
+    <Modal
+      visible={visible}
+      transparent
+      animationType={wide ? 'fade' : 'slide'}
+      onRequestClose={onClose}
+    >
+      <View
+        className={`flex-1 bg-[rgba(20,30,24,0.45)] ${wide ? 'items-center justify-center p-6' : 'justify-end'}`}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('groups.close')}
+          onPress={onClose}
+          className="absolute inset-0"
+        />
         <View
           accessibilityViewIsModal
           className={`max-h-full gap-4 bg-white px-5 pb-7 pt-4 ${wide ? 'w-full max-w-[440px] rounded-[28px]' : 'rounded-t-[28px]'}`}
@@ -78,7 +121,10 @@ export function SheetHeader({ title, onClose }: { title: string; onClose: () => 
   const { t } = useTranslation();
   return (
     <View className="flex-row items-center gap-2">
-      <Text accessibilityRole="header" className="flex-1 text-start font-extrabold text-2xl text-ink">
+      <Text
+        accessibilityRole="header"
+        className="flex-1 text-start font-extrabold text-2xl text-ink"
+      >
         {title}
       </Text>
       <Pressable
@@ -97,14 +143,27 @@ export function SheetHeader({ title, onClose }: { title: string; onClose: () => 
 export function Note({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <View accessibilityLiveRegion="polite" className="rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3">
+    <View
+      accessibilityLiveRegion="polite"
+      className="rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3"
+    >
       <Text className="text-start font-bold text-base text-[#7A5A12]">{text}</Text>
     </View>
   );
 }
 
 /** A row with a checkbox (≥48px), for picking groups or habits. */
-export function CheckRow({ label, checked, onToggle, leading }: { label: string; checked: boolean; onToggle: () => void; leading?: ReactNode }) {
+export function CheckRow({
+  label,
+  checked,
+  onToggle,
+  leading,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+  leading?: ReactNode;
+}) {
   return (
     <Pressable
       accessibilityRole="checkbox"

@@ -18,7 +18,7 @@ export function SquadPanel({ today }: { today: LocalDate }) {
   const n = (v: number) => formatNumber(v, lang);
   const groups = useGroups();
   const group = groups.data?.[0] ?? null;
-  const { view } = useGroupView(group?.id ?? null, today, 'prayer');
+  const { view } = useGroupView(group?.id ?? null, today, null);
   if (!group || !view) return null;
   const { summary } = view;
   const sharing = view.cards.filter((c) => c.habits.length > 0);
@@ -28,7 +28,11 @@ export function SquadPanel({ today }: { today: LocalDate }) {
   return (
     <View className="gap-4">
       <View className="gap-2.5 rounded-[20px] border-2 border-b-[5px] border-banner-line bg-banner p-4">
-        <Text accessibilityRole="header" numberOfLines={1} className="text-start font-extrabold text-xl text-ink">
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="text-start font-extrabold text-xl text-ink"
+        >
           {t('groups.panel.title')}
         </Text>
         <Text className="text-start font-semibold text-[15px] text-[#8A6A1F]">
@@ -52,7 +56,7 @@ export function SquadPanel({ today }: { today: LocalDate }) {
       {view.board.length > 0 && (
         <View className="gap-2.5 rounded-[20px] border-2 border-b-[5px] border-line bg-white p-4">
           <Text className="text-start font-extrabold text-xl text-ink">
-            {t('groups.panel.board', { category: t('groups.categories.prayer') })}
+            {t('groups.panel.board', { category: t(`groups.categories.${view.category}`) })}
           </Text>
           {view.board.slice(0, BOARD_ROWS).map((r) => (
             <View key={r.userId} className="flex-row items-center gap-2.5">

@@ -112,6 +112,8 @@ export function revivesLeft(revives: Revive[], today: LocalDate): number {
 /**
  * Whether to offer "Revive?" for a late check-in: it missed the group window,
  * a revive is left this month, and reviving actually raises the group streak.
+ * `checkIns` and `revives` are this habit's only; `left` is the user's monthly allowance
+ * across all habits (revivesLeft over all their revives).
  */
 export function canRevive(
   checkIn: CheckIn,
@@ -119,10 +121,11 @@ export function canRevive(
   revives: Revive[],
   rules: StreakRules,
   today: LocalDate,
+  left: number,
 ): boolean {
   if (checkIn.count < 1 || isOnTimeForGroup(checkIn)) return false;
   if (revives.some((r) => r.date === checkIn.date)) return false;
-  if (revivesLeft(revives, today) === 0) return false;
+  if (left <= 0) return false;
 
   const before = groupStreak(checkIns, revives, rules, today).current;
   const after = groupStreak(

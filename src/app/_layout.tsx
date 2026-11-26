@@ -14,7 +14,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
-import { saveNextPath, takeNextPath } from '@/lib/nextPath';
+import { clearPendingJoin } from '@/lib/groupPrompts';
+import { clearNextPath, saveNextPath, takeNextPath } from '@/lib/nextPath';
 import { queryClient } from '@/lib/queryClient';
 import { useSession } from '@/lib/useSession';
 
@@ -23,7 +24,8 @@ void SplashScreen.preventAutoHideAsync();
 const IS_WEB = Platform.OS === 'web';
 const ENTRY_PATH = IS_WEB && typeof window !== 'undefined' ? window.location.pathname : '/';
 /** Web only: a signed-out visit to the site root shows the landing page. Deep links (/join/...) still go to sign-in. Computed once. */
-const LANDS_ON_WELCOME = IS_WEB && (typeof window === 'undefined' || ENTRY_PATH === '/' || ENTRY_PATH === '');
+const LANDS_ON_WELCOME =
+  IS_WEB && (typeof window === 'undefined' || ENTRY_PATH === '/' || ENTRY_PATH === '');
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -39,9 +41,14 @@ export default function RootLayout() {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
 
-  // Never show one user's cached data to the next user on this device.
+  // Never show one user's cached data (or a saved invite) to the next user on this device.
+  const hadSession = useRef(false);
   useEffect(() => {
-    if (session.status === 'signedOut') queryClient.clear();
+    if (session.status === 'signedOut') {
+      queryClient.clear();
+      if (hadSession.current) void clearPendingJoin();
+      hadSession.current = false;
+    } else if (session.status === 'signedIn') hadSession.current = true;
   }, [session.status]);
 
   // Web: remember a deep link across sign-in and return to it after. Signing out returns to the landing page.
@@ -49,11 +56,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (!IS_WEB) return;
     if (session.status === 'signedOut') {
-      saveNextPath(ENTRY_PATH);
       if (wasSignedIn.current) {
+        // Signing out forgets any saved link, so the next person doesn't land in it.
         wasSignedIn.current = false;
+        clearNextPath();
         router.replace('/welcome');
-      }
+      } else saveNextPath(ENTRY_PATH);
     } else if (session.status === 'signedIn') {
       wasSignedIn.current = true;
       const next = takeNextPath();
@@ -71,7 +79,10 @@ export default function RootLayout() {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="habit/[id]" />
-          <Stack.Screen name="add-habit" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+          <Stack.Screen
+            name="add-habit"
+            options={{ presentation: 'transparentModal', animation: 'fade' }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           {/* First screen of this group is where signed-out users land: the landing page on web "/", sign-in for deep links and native. */}

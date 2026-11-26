@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Btn, Note } from '@/components/groups/parts';
@@ -13,7 +13,7 @@ import { useSession } from '@/lib/useSession';
 
 /**
  * Invite link: /join/<CODE>. Signed in: join, then open the group.
- * Signed out: keep the code, sign in first; the tabs layout finishes the join after sign-in.
+ * Signed out: sign in first, then this screen opens again and joins (exactly one join call).
  */
 export default function JoinByLink() {
   const { t } = useTranslation();
@@ -29,7 +29,10 @@ export default function JoinByLink() {
     started.current = true;
     if (!code) return;
     if (session.status === 'signedOut') {
-      void savePendingJoin(code).then(() => router.replace('/sign-in'));
+      // Web: the root layout already saved this path and returns here after sign-in.
+      // Native: keep the code; the tabs layout reopens this screen after sign-in.
+      if (Platform.OS === 'web') router.replace('/sign-in');
+      else void savePendingJoin(code).then(() => router.replace('/sign-in'));
       return;
     }
     join.mutate(code, {
@@ -41,7 +44,10 @@ export default function JoinByLink() {
   const signedIn = session.status === 'signedIn';
   const message = code ? error : t('groups.errors.notFound');
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 items-center justify-center bg-white px-6">
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      className="flex-1 items-center justify-center bg-white px-6"
+    >
       <View className="w-full max-w-[400px] items-center gap-4">
         <Logo height={34} />
         {message ? (
@@ -55,7 +61,10 @@ export default function JoinByLink() {
         ) : (
           <>
             <ActivityIndicator color="#15A655" />
-            <Text accessibilityLiveRegion="polite" className="text-center font-bold text-base text-muted">
+            <Text
+              accessibilityLiveRegion="polite"
+              className="text-center font-bold text-base text-muted"
+            >
               {t('groups.join.opening')}
             </Text>
           </>

@@ -1,5 +1,8 @@
 // Web only: remember the page a signed-out visitor wanted (e.g. /join/<code>) across sign-in.
 // localStorage, not sessionStorage: the email link usually opens in a new tab.
+// Saved as {value, savedAt}: ignored after an hour, cleared after use and on sign-out.
+
+import { packSaved, unpackSaved } from './savedValue';
 
 const KEY = 'groo.next';
 const SKIP = ['/', '/welcome', '/sign-in'];
@@ -13,16 +16,25 @@ export function isSafeNextPath(path: string | null | undefined): path is string 
 export function saveNextPath(path: string): void {
   if (!isSafeNextPath(path)) return;
   try {
-    window.localStorage.setItem(KEY, path);
+    window.localStorage.setItem(KEY, packSaved(path));
   } catch {
     // Storage blocked: the user just lands on Today after sign-in.
   }
 }
 
-/** Read and clear the saved path. */
+/** Forget the saved path (sign-out). */
+export function clearNextPath(): void {
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: nothing saved anyway.
+  }
+}
+
+/** Read and clear the saved path (null when missing or older than an hour). */
 export function takeNextPath(): string | null {
   try {
-    const path = window.localStorage.getItem(KEY);
+    const path = unpackSaved(window.localStorage.getItem(KEY));
     window.localStorage.removeItem(KEY);
     return isSafeNextPath(path) ? path : null;
   } catch {

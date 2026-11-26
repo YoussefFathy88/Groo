@@ -34,7 +34,9 @@ describe('invite codes', () => {
   it('formats as XXXX-XXXX and builds the link', () => {
     expect(formatInviteCode('ABCDEFGH')).toBe('ABCD-EFGH');
     expect(formatInviteCode('ABC')).toBe('ABC');
-    expect(inviteLink('http://localhost:8081/', 'ABCDEFGH')).toBe('http://localhost:8081/join/ABCDEFGH');
+    expect(inviteLink('http://localhost:8081/', 'ABCDEFGH')).toBe(
+      'http://localhost:8081/join/ABCDEFGH',
+    );
   });
 });
 
@@ -44,10 +46,30 @@ const TODAY = '2026-11-26';
 function data(): GroupData {
   return {
     members: [
-      { user_id: 'me', role: 'owner', joined_at: '2026-11-01T10:00:00Z', show_on_leaderboard: true },
-      { user_id: 'ali', role: 'member', joined_at: '2026-11-02T10:00:00Z', show_on_leaderboard: true },
-      { user_id: 'sara', role: 'member', joined_at: '2026-11-03T10:00:00Z', show_on_leaderboard: false },
-      { user_id: 'new', role: 'member', joined_at: '2026-11-25T10:00:00Z', show_on_leaderboard: false },
+      {
+        user_id: 'me',
+        role: 'owner',
+        joined_at: '2026-11-01T10:00:00Z',
+        show_on_leaderboard: true,
+      },
+      {
+        user_id: 'ali',
+        role: 'member',
+        joined_at: '2026-11-02T10:00:00Z',
+        show_on_leaderboard: true,
+      },
+      {
+        user_id: 'sara',
+        role: 'member',
+        joined_at: '2026-11-03T10:00:00Z',
+        show_on_leaderboard: false,
+      },
+      {
+        user_id: 'new',
+        role: 'member',
+        joined_at: '2026-11-25T10:00:00Z',
+        show_on_leaderboard: false,
+      },
     ],
     profiles: [
       { id: 'me', display_name: 'Joee', avatar: '', timezone: 'UTC' },
@@ -56,9 +78,36 @@ function data(): GroupData {
       { id: 'new', display_name: 'New', avatar: '', timezone: 'UTC' },
     ],
     habits: [
-      { id: 'h-me', user_id: 'me', name: 'Quran', icon: 'book', daily_target: 1, category_key: 'quran', rest_days_per_week: 0, created_at: '2026-11-20T08:00:00Z' },
-      { id: 'h-ali', user_id: 'ali', name: 'Prayer', icon: 'mosque', daily_target: 5, category_key: 'prayer', rest_days_per_week: 0, created_at: '2026-11-20T08:00:00Z' },
-      { id: 'h-sara', user_id: 'sara', name: 'Walk', icon: 'walk', daily_target: 1, category_key: null, rest_days_per_week: 0, created_at: '2026-11-20T08:00:00Z' },
+      {
+        id: 'h-me',
+        user_id: 'me',
+        name: 'Quran',
+        icon: 'book',
+        daily_target: 1,
+        category_key: 'quran',
+        rest_days_per_week: 0,
+        created_at: '2026-11-20T08:00:00Z',
+      },
+      {
+        id: 'h-ali',
+        user_id: 'ali',
+        name: 'Prayer',
+        icon: 'mosque',
+        daily_target: 5,
+        category_key: 'prayer',
+        rest_days_per_week: 0,
+        created_at: '2026-11-20T08:00:00Z',
+      },
+      {
+        id: 'h-sara',
+        user_id: 'sara',
+        name: 'Walk',
+        icon: 'walk',
+        daily_target: 1,
+        category_key: null,
+        rest_days_per_week: 0,
+        created_at: '2026-11-20T08:00:00Z',
+      },
     ],
     checkIns: [
       { habit_id: 'h-ali', local_date: '2026-11-24', count: 5, logged_on: '2026-11-24' },
@@ -86,8 +135,22 @@ describe('memberCards', () => {
 
   it('shows sent states for today and allows them again tomorrow', () => {
     const rows: ReactionRow[] = [
-      { group_id: 'g', from_user: 'me', to_user: 'ali', kind: 'cheer', local_date: TODAY, created_at: 'x' },
-      { group_id: 'g', from_user: 'me', to_user: 'sara', kind: 'nudge', local_date: TODAY, created_at: 'x' },
+      {
+        group_id: 'g',
+        from_user: 'me',
+        to_user: 'ali',
+        kind: 'cheer',
+        local_date: TODAY,
+        created_at: 'x',
+      },
+      {
+        group_id: 'g',
+        from_user: 'me',
+        to_user: 'sara',
+        kind: 'nudge',
+        local_date: TODAY,
+        created_at: 'x',
+      },
     ];
     const cards = memberCards(data(), 'me', rows.map(toReaction), TODAY, NOW);
     expect(cards[1].action).toBe('cheered');
@@ -100,7 +163,12 @@ describe('memberCards', () => {
 
   it('counts a revived late day for the group streak', () => {
     const d = data();
-    d.checkIns.push({ habit_id: 'h-sara', local_date: '2026-11-22', count: 1, logged_on: '2026-11-22' });
+    d.checkIns.push({
+      habit_id: 'h-sara',
+      local_date: '2026-11-22',
+      count: 1,
+      logged_on: '2026-11-22',
+    });
     const before = memberCards(d, 'me', [], TODAY, NOW)[2].streak;
     d.revives.push({ habit_id: 'h-sara', local_date: '2026-11-21', used_on: '2026-11-25' });
     const after = memberCards(d, 'me', [], TODAY, NOW)[2].streak;
@@ -110,13 +178,25 @@ describe('memberCards', () => {
 
 describe('receivedToday', () => {
   const row = (from: string, kind: 'cheer' | 'nudge', at: string, day = TODAY): ReactionRow => ({
-    group_id: 'g', from_user: from, to_user: 'me', kind, local_date: day, created_at: at,
+    group_id: 'g',
+    from_user: from,
+    to_user: 'me',
+    kind,
+    local_date: day,
+    created_at: at,
   });
 
   it('groups by kind, cheers first, newest sender first, each once', () => {
     const out = receivedToday(
-      [row('ali', 'nudge', '2026-11-26T09:00:00Z'), row('sara', 'cheer', '2026-11-26T08:00:00Z'), row('ali', 'cheer', '2026-11-26T10:00:00Z'), row('sara', 'cheer', '2026-11-26T07:00:00Z')],
-      'me', TODAY, null,
+      [
+        row('ali', 'nudge', '2026-11-26T09:00:00Z'),
+        row('sara', 'cheer', '2026-11-26T08:00:00Z'),
+        row('ali', 'cheer', '2026-11-26T10:00:00Z'),
+        row('sara', 'cheer', '2026-11-26T07:00:00Z'),
+      ],
+      'me',
+      TODAY,
+      null,
     );
     expect(out).toEqual([
       { kind: 'cheer', from: ['ali', 'sara'], latest: '2026-11-26T10:00:00Z' },
@@ -127,8 +207,14 @@ describe('receivedToday', () => {
   it('skips seen, old and sent-by-me reactions', () => {
     const mine: ReactionRow = { ...row('me', 'cheer', '2026-11-26T11:00:00Z'), to_user: 'ali' };
     const out = receivedToday(
-      [row('ali', 'cheer', '2026-11-26T08:00:00Z'), row('sara', 'cheer', '2026-11-24T08:00:00Z', '2026-11-24'), mine],
-      'me', TODAY, '2026-11-26T08:00:00Z',
+      [
+        row('ali', 'cheer', '2026-11-26T08:00:00Z'),
+        row('sara', 'cheer', '2026-11-24T08:00:00Z', '2026-11-24'),
+        mine,
+      ],
+      'me',
+      TODAY,
+      '2026-11-26T08:00:00Z',
     );
     expect(out).toEqual([]);
   });
@@ -142,11 +228,42 @@ describe('shareChanges', () => {
 });
 
 describe('reviveCandidate', () => {
-  const habit: Habit = { id: 'h', name: 'Quran', icon: 'book', daily_target: 1, category_key: 'quran', rest_days_per_week: 0, created_at: '2026-11-15T08:00:00Z' };
-  const done = (d: string, loggedOn = d): HistoryRow => ({ habit_id: 'h', local_date: d, count: 1, logged_on: loggedOn });
+  const habit: Habit = {
+    id: 'h',
+    name: 'Quran',
+    icon: 'book',
+    daily_target: 1,
+    category_key: 'quran',
+    rest_days_per_week: 0,
+    created_at: '2026-11-15T08:00:00Z',
+  };
+  const done = (d: string, loggedOn = d): HistoryRow => ({
+    habit_id: 'h',
+    local_date: d,
+    count: 1,
+    logged_on: loggedOn,
+  });
   // Run 11-19..11-26 with 11-22 logged today (4 days late).
-  const rows = ['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-23', '2026-11-24', '2026-11-25', TODAY].map((d) => done(d)).concat(done('2026-11-22', TODAY));
-  const base = { habit, date: '2026-11-22', rows, revives: [], shared: true, today: TODAY, timeZone: 'UTC' };
+  const rows = [
+    '2026-11-19',
+    '2026-11-20',
+    '2026-11-21',
+    '2026-11-23',
+    '2026-11-24',
+    '2026-11-25',
+    TODAY,
+  ]
+    .map((d) => done(d))
+    .concat(done('2026-11-22', TODAY));
+  const base = {
+    habit,
+    date: '2026-11-22',
+    rows,
+    revives: [],
+    shared: true,
+    today: TODAY,
+    timeZone: 'UTC',
+  };
 
   it('offers a revive that saves the group streak', () => {
     expect(reviveCandidate(base)).toEqual({ offer: true, left: 3 });
@@ -154,7 +271,11 @@ describe('reviveCandidate', () => {
   it('no offer for a private habit, a log within 2 days, or no revives left', () => {
     expect(reviveCandidate({ ...base, shared: false })).toBeNull();
     expect(reviveCandidate({ ...base, date: '2026-11-25' })).toBeNull();
-    const used = [1, 2, 3].map((i) => ({ habit_id: `other${i}`, local_date: `2026-11-0${i}`, used_on: '2026-11-10' }));
+    const used = [1, 2, 3].map((i) => ({
+      habit_id: `other${i}`,
+      local_date: `2026-11-0${i}`,
+      used_on: '2026-11-10',
+    }));
     expect(reviveCandidate({ ...base, revives: used })).toBeNull();
   });
   it('counts other habits toward the allowance only', () => {

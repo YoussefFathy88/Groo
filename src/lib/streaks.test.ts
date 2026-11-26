@@ -224,16 +224,16 @@ describe('revives', () => {
     const target = checkIns[1];
 
     test('offered for a late log that would save the group streak', () => {
-      expect(canRevive(target, checkIns, [], rules(0), '2026-10-07')).toBe(true);
+      expect(canRevive(target, checkIns, [], rules(0), '2026-10-07', 3)).toBe(true);
     });
 
     test('not offered for an on-time log', () => {
-      expect(canRevive(checkIns[0], checkIns, [], rules(0), '2026-10-07')).toBe(false);
+      expect(canRevive(checkIns[0], checkIns, [], rules(0), '2026-10-07', 3)).toBe(false);
     });
 
     test('not offered when the day is already revived', () => {
       const revives: Revive[] = [{ date: '2026-10-04', usedOn: '2026-10-07' }];
-      expect(canRevive(target, checkIns, revives, rules(0), '2026-10-07')).toBe(false);
+      expect(canRevive(target, checkIns, revives, rules(0), '2026-10-07', 3)).toBe(false);
     });
 
     test('not offered when none are left this month', () => {
@@ -241,13 +241,27 @@ describe('revives', () => {
         date: d,
         usedOn: '2026-10-23',
       }));
-      expect(canRevive(target, checkIns, revives, rules(0), '2026-10-25')).toBe(false);
+      expect(
+        canRevive(
+          target,
+          checkIns,
+          revives,
+          rules(0),
+          '2026-10-25',
+          revivesLeft(revives, '2026-10-25'),
+        ),
+      ).toBe(false);
+      expect(revivesLeft(revives, '2026-10-25')).toBe(0);
+    });
+
+    test('not offered when the monthly allowance is 0, whatever this habit used', () => {
+      expect(canRevive(target, checkIns, [], rules(0), '2026-10-07', 0)).toBe(false);
     });
 
     test('not offered when it would not raise the current group streak', () => {
       // The run broke later anyway (two misses with 0 rest days after 10-05).
       const longAgo = [...checkIns, done('2026-10-08')];
-      expect(canRevive(target, longAgo, [], rules(0), '2026-10-08')).toBe(false);
+      expect(canRevive(target, longAgo, [], rules(0), '2026-10-08', 3)).toBe(false);
     });
   });
 });

@@ -1,24 +1,22 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { takePendingJoin } from './groupPrompts';
-import { useJoinGroup } from './useGroups';
 
-/** After sign-in: finish an invite link that was opened while signed out, then open the group. */
+/**
+ * Native only: after sign-in, reopen an invite link that was opened while signed out.
+ * The join screen does the one join_group call and shows any error. Web uses nextPath.ts.
+ */
 export function usePendingJoin() {
-  const { mutate } = useJoinGroup();
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     let alive = true;
     void takePendingJoin().then((code) => {
-      if (!alive || !code) return;
-      mutate(code, {
-        onSuccess: (id) => router.navigate({ pathname: '/groups', params: { group: id } }),
-        // A wrong or full code: open Squad, where joining by code shows a friendly message.
-        onError: () => router.navigate('/groups'),
-      });
+      if (alive && code) router.navigate({ pathname: '/join/[code]', params: { code } });
     });
     return () => {
       alive = false;
     };
-  }, [mutate]);
+  }, []);
 }

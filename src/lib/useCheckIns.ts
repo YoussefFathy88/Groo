@@ -129,6 +129,8 @@ export function useSetCount({ onError }: { onError?: (error: unknown) => void } 
       if (qc.isMutating({ mutationKey: ['setCount'] }) <= 1) {
         void qc.invalidateQueries({ queryKey: checkInsKey(input.date) });
         void qc.invalidateQueries({ queryKey: HISTORY_KEY });
+        // Shared habits show in group views (unified logging).
+        void qc.invalidateQueries({ queryKey: ['group'] });
       }
     },
   });

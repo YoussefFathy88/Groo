@@ -183,16 +183,16 @@ export type ReviveOffer = { offer: boolean; left: number };
 /**
  * After a late log: offer "Revive? (N left)" when the log missed the 2-day group window,
  * a revive is left this month, and it raises the group streak (rule in streaks.ts).
+ * `habitRevives` (this habit) drive the streak; `allRevives` (all my habits) the monthly allowance.
  */
 export function reviveOffer(
   checkIn: CheckIn,
   checkIns: CheckIn[],
-  revives: Revive[],
+  habitRevives: Revive[],
+  allRevives: Revive[],
   rules: StreakRules,
   today: LocalDate,
 ): ReviveOffer {
-  return {
-    offer: canRevive(checkIn, checkIns, revives, rules, today),
-    left: revivesLeft(revives, today),
-  };
+  const left = revivesLeft(allRevives, today);
+  return { offer: canRevive(checkIn, checkIns, habitRevives, rules, today, left), left };
 }

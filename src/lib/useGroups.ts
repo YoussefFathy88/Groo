@@ -4,14 +4,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { addDays, type LocalDate } from './dates';
-import type {
-  GroupCheckInRow,
-  GroupData,
-  MemberRow,
-  ProfileRow,
-  ReactionRow,
-  ReviveRow,
-  SharedHabitRow,
+import {
+  type GroupCheckInRow,
+  type GroupData,
+  groupDataStart,
+  type MemberRow,
+  type ProfileRow,
+  type ReactionRow,
+  type ReviveRow,
+  type SharedHabitRow,
 } from './groupView';
 import { historyStart } from './history';
 import { supabase } from './supabase';
@@ -57,8 +58,8 @@ export function useGroups() {
 }
 
 /**
- * One group's members, profiles, shared habits and their check-ins (last 400 days) + revives.
- * Check-ins are read in pages of 1000 (the PostgREST default limit).
+ * One group's members, profiles, shared habits and their check-ins + revives. My own check-ins
+ * cover 400 days, friends' the last 90 (GROUP_DATA_DAYS). Read in pages of 1000 (PostgREST limit).
  */
 export function useGroupData(groupId: string | null, today: LocalDate) {
   return useQuery({
@@ -89,7 +90,9 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
         habitIds.length
           ? supabase
               .from('habits')
-              .select('id, user_id, name, icon, daily_target, category_key, rest_days_per_week, created_at')
+              .select(
+                'id, user_id, name, icon, daily_target, category_key, rest_days_per_week, created_at',
+              )
               .in('id', habitIds)
               .is('archived_at', null)
               .order('created_at', { ascending: true })
@@ -107,24 +110,18 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
       if (habits.error) throw habits.error;
       if (revives.error) throw revives.error;
 
-      const checkIns: GroupCheckInRow[] = [];
-      // A day or two of slack: friends in other timezones may be a day ahead of me.
-      const from = historyStart(today);
-      for (let offset = 0; habitIds.length > 0; offset += PAGE) {
-        const { data, error } = await supabase
-          .from('check_ins')
-          .select('habit_id, local_date, count, logged_on')
-          .in('habit_id', habitIds)
-          .gte('local_date', from)
-          .lte('local_date', addDays(today, 2))
-          .order('local_date', { ascending: true })
-          .order('id', { ascending: true })
-          .range(offset, offset + PAGE - 1)
-          .abortSignal(signal);
-        if (error) throw error;
-        checkIns.push(...data);
-        if (data.length < PAGE) break;
-      }
+      // My own shared habits: the full 400 days (as Today). Friends': the last 90 days only.
+      const me = await myId();
+      const rows = habits.data as SharedHabitRow[];
+      const mine = rows.filter((h) => h.user_id === me).map((h) => h.id);
+      const theirs = rows.filter((h) => h.user_id !== me).map((h) => h.id);
+      // Up to 2 days ahead: friends in other timezones may already be on tomorrow.
+      const to = addDays(today, 2);
+      const [own, friends] = await Promise.all([
+        pagedCheckIns(mine, historyStart(today), to, signal),
+        pagedCheckIns(theirs, groupDataStart(today), to, signal),
+      ]);
+      const checkIns = [...own, ...friends];
 
       return {
         members: members.data as MemberRow[],
@@ -135,6 +132,32 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
       };
     },
   });
+}
+
+/** Check-ins of some habits between two local days, read in pages of 1000. */
+async function pagedCheckIns(
+  habitIds: string[],
+  from: LocalDate,
+  to: LocalDate,
+  signal: AbortSignal,
+): Promise<GroupCheckInRow[]> {
+  const out: GroupCheckInRow[] = [];
+  for (let offset = 0; habitIds.length > 0; offset += PAGE) {
+    const { data, error } = await supabase
+      .from('check_ins')
+      .select('habit_id, local_date, count, logged_on')
+      .in('habit_id', habitIds)
+      .gte('local_date', from)
+      .lte('local_date', to)
+      .order('local_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + PAGE - 1)
+      .abortSignal(signal);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return out;
 }
 
 /** Cheers and nudges I sent or received since yesterday (RLS: sender and receiver only). */
@@ -312,12 +335,10 @@ export function useSetShares() {
   return useMutation({
     mutationFn: async (input: { groupId: string; add: string[]; remove: string[] }) => {
       if (input.add.length) {
-        const { error } = await supabase
-          .from('group_habits')
-          .upsert(
-            input.add.map((habit_id) => ({ group_id: input.groupId, habit_id })),
-            { onConflict: 'group_id,habit_id', ignoreDuplicates: true },
-          );
+        const { error } = await supabase.from('group_habits').upsert(
+          input.add.map((habit_id) => ({ group_id: input.groupId, habit_id })),
+          { onConflict: 'group_id,habit_id', ignoreDuplicates: true },
+        );
         if (error) throw error;
       }
       if (input.remove.length) {
@@ -339,12 +360,10 @@ export function useShareHabit() {
   return useMutation({
     mutationFn: async (input: { habitId: string; groupIds: string[] }) => {
       if (!input.groupIds.length) return;
-      const { error } = await supabase
-        .from('group_habits')
-        .upsert(
-          input.groupIds.map((group_id) => ({ group_id, habit_id: input.habitId })),
-          { onConflict: 'group_id,habit_id', ignoreDuplicates: true },
-        );
+      const { error } = await supabase.from('group_habits').upsert(
+        input.groupIds.map((group_id) => ({ group_id, habit_id: input.habitId })),
+        { onConflict: 'group_id,habit_id', ignoreDuplicates: true },
+      );
       if (error) throw error;
     },
     onSettled: invalidate,

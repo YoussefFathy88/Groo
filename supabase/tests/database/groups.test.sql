@@ -1,7 +1,7 @@
 -- RLS and rules for Slice 2 (groups). Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(65);
 
 -- Scratch table to pass ids between roles (rolled back at the end).
 create schema scratch;
@@ -47,6 +47,12 @@ select throws_ok($$ select public.create_group(repeat('x', 41)) $$, '23514', nul
 select lives_ok(
   $$ insert into public.group_habits (group_id, habit_id) select v::uuid, 'aaaaaaaa-0000-0000-0000-000000000001' from scratch.ids where k = 'g' $$,
   'A shares own habit with the group');
+-- The app shares with upsert(ignoreDuplicates): PostgREST sends ON CONFLICT DO NOTHING.
+select lives_ok(
+  $$ insert into public.group_habits (group_id, habit_id) select v::uuid, 'aaaaaaaa-0000-0000-0000-000000000001' from scratch.ids where k = 'g'
+     on conflict (group_id, habit_id) do nothing $$,
+  'sharing the same habit again (on conflict do nothing) passes for a member');
+select is((select count(*)::int from public.group_habits), 1, 'the duplicate share adds no row');
 select throws_ok(
   $$ insert into public.group_habits (group_id, habit_id) select v::uuid, 'bbbbbbbb-0000-0000-0000-000000000001' from scratch.ids where k = 'g' $$,
   '42501', null, 'A cannot share someone else''s habit');

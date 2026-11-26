@@ -6,9 +6,7 @@ import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 
 import { DaySwitcher } from '@/components/DaySwitcher';
 import { FixCountSheet } from '@/components/FixCountSheet';
-import { ReactionsBanner } from '@/components/groups/ReactionsBanner';
-import { ReviveOffer } from '@/components/groups/ReviveOffer';
-import { ShareAskCard } from '@/components/groups/Sharing';
+import { GroupBanners } from '@/components/groups/GroupBanners';
 import { SquadPanel } from '@/components/groups/SquadPanel';
 import { HabitCard } from '@/components/HabitCard';
 import { Icon } from '@/components/Icon';
@@ -161,73 +159,71 @@ export default function Today() {
     <View className="flex-1">
       <Screen>
         <View className={side ? 'flex-row items-start gap-6' : 'gap-5'}>
-        <View className="min-w-0 flex-1 gap-5">
-        <View className="flex-row items-center justify-between">
-          <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
-            {t('today.title')}
-          </Text>
-          <View className="flex-row items-center gap-2.5">
-            {stats && habits.data && habits.data.length > 0 && (
-              <StatChips
-                bestStreak={bestCurrentStreak(stats.streaks)}
-                points={stats.points}
-                wide={!showLogo}
-              />
+          <View className="min-w-0 flex-1 gap-5">
+            <View className="flex-row items-center justify-between">
+              <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
+                {t('today.title')}
+              </Text>
+              <View className="flex-row items-center gap-2.5">
+                {stats && habits.data && habits.data.length > 0 && (
+                  <StatChips
+                    bestStreak={bestCurrentStreak(stats.streaks)}
+                    points={stats.points}
+                    wide={!showLogo}
+                  />
+                )}
+                {showLogo && <Logo height={26} />}
+              </View>
+            </View>
+            {showWelcome && <WelcomeBack onClose={() => welcome.dismiss(today)} />}
+            <AddedToast />
+            <GroupBanners today={today} timeZone={timeZone} />
+            {habits.isPending ? (
+              <ActivityIndicator color="#15A655" className="py-10" />
+            ) : habits.isError ? (
+              <View
+                accessibilityLiveRegion="polite"
+                className="items-center gap-3 rounded-3xl border-2 border-banner-line bg-banner px-5 py-6"
+              >
+                <Text className="text-center font-bold text-base text-[#7A5A12]">
+                  {t('today.loadError')}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void habits.refetch()}
+                  className="min-h-12 justify-center rounded-2xl border-2 border-b-[5px] border-line bg-white px-5 active:translate-y-0.5"
+                >
+                  <Text className="font-extrabold text-base text-ink">{t('today.retry')}</Text>
+                </Pressable>
+              </View>
+            ) : habits.data.length === 0 ? (
+              <EmptyToday />
+            ) : (
+              <>
+                <DaySwitcher
+                  date={date}
+                  today={today}
+                  onChange={(delta) => setPicked(stepDay(date, today, delta))}
+                  onToday={() => setPicked(null)}
+                />
+                <HabitGrid
+                  habits={habits.data}
+                  columns={columns}
+                  counts={counts}
+                  streaks={streaks}
+                  isToday={date === today}
+                  pop={pop}
+                  onTap={tap}
+                  onFix={(h) => setFixId(h.id)}
+                />
+              </>
             )}
-            {showLogo && <Logo height={26} />}
           </View>
-        </View>
-        {showWelcome && <WelcomeBack onClose={() => welcome.dismiss(today)} />}
-        <AddedToast />
-        <ShareAskCard place="today" />
-        <ReactionsBanner today={today} />
-        <ReviveOffer today={today} timeZone={timeZone} />
-        {habits.isPending ? (
-          <ActivityIndicator color="#15A655" className="py-10" />
-        ) : habits.isError ? (
-          <View
-            accessibilityLiveRegion="polite"
-            className="items-center gap-3 rounded-3xl border-2 border-banner-line bg-banner px-5 py-6"
-          >
-            <Text className="text-center font-bold text-base text-[#7A5A12]">
-              {t('today.loadError')}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void habits.refetch()}
-              className="min-h-12 justify-center rounded-2xl border-2 border-b-[5px] border-line bg-white px-5 active:translate-y-0.5"
-            >
-              <Text className="font-extrabold text-base text-ink">{t('today.retry')}</Text>
-            </Pressable>
-          </View>
-        ) : habits.data.length === 0 ? (
-          <EmptyToday />
-        ) : (
-          <>
-            <DaySwitcher
-              date={date}
-              today={today}
-              onChange={(delta) => setPicked(stepDay(date, today, delta))}
-              onToday={() => setPicked(null)}
-            />
-            <HabitGrid
-              habits={habits.data}
-              columns={columns}
-              counts={counts}
-              streaks={streaks}
-              isToday={date === today}
-              pop={pop}
-              onTap={tap}
-              onFix={(h) => setFixId(h.id)}
-            />
-          </>
-        )}
-        </View>
-        {side && (
-          <View className="w-[300px]">
-            <SquadPanel today={today} />
-          </View>
-        )}
+          {side && (
+            <View className="w-[300px]">
+              <SquadPanel today={today} />
+            </View>
+          )}
         </View>
         <FixCountSheet
           habit={fixHabit}

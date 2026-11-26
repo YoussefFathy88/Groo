@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { LocalDate } from './dates';
 import type { Habit } from './habits';
+import { packSaved, unpackSaved } from './savedValue';
 
 // Tiny stores (same idea as addedToast.ts) so Today and Add habit can show the groups offers
 // without route params: "Share with your groups?" and "Revive? (N left)".
@@ -48,22 +49,55 @@ export const askToRevive = (habit: Habit, date: LocalDate) =>
 export const clearReviveAsk = () => revive.set(null);
 export const useReviveAsk = revive.use;
 
-// Invite link opened while signed out: keep the code until sign-in is done. ---------------
+// Native only: invite link opened while signed out keeps the code until sign-in is done.
+// (Web uses nextPath.ts.) Saved as {value, savedAt}: ignored after an hour, cleared after use
+// and on sign-out.
 
 const PENDING_JOIN = 'groo.pendingJoin';
 
 export function savePendingJoin(code: string): Promise<void> {
-  return AsyncStorage.setItem(PENDING_JOIN, code).catch(() => undefined);
+  return AsyncStorage.setItem(PENDING_JOIN, packSaved(code)).catch(() => undefined);
+}
+
+export function clearPendingJoin(): Promise<void> {
+  return AsyncStorage.removeItem(PENDING_JOIN).catch(() => undefined);
 }
 
 export async function takePendingJoin(): Promise<string | null> {
   try {
-    const code = await AsyncStorage.getItem(PENDING_JOIN);
-    if (code) await AsyncStorage.removeItem(PENDING_JOIN);
-    return code;
+    const raw = await AsyncStorage.getItem(PENDING_JOIN);
+    if (raw) await AsyncStorage.removeItem(PENDING_JOIN);
+    return unpackSaved(raw);
   } catch {
     return null;
   }
+}
+
+// Received cheers/nudges: when I last dismissed the banner. One store, so Today and Squad
+// stay in sync. undefined = not read from storage yet.
+
+const REACTIONS_SEEN = 'groo.reactionsSeenAt';
+const seen = store<{ at: string | null }>();
+let seenLoading = false;
+
+function loadReactionsSeen() {
+  if (seenLoading) return;
+  seenLoading = true;
+  AsyncStorage.getItem(REACTIONS_SEEN)
+    .then((at) => {
+      if (!seen.get()) seen.set({ at });
+    })
+    .catch(() => seen.set({ at: null }));
+}
+
+export function useReactionsSeen(): string | null | undefined {
+  loadReactionsSeen();
+  return seen.use()?.at;
+}
+
+export function markReactionsSeen(at: string): void {
+  seen.set({ at });
+  AsyncStorage.setItem(REACTIONS_SEEN, at).catch(() => undefined);
 }
 
 // "Seen" markers so a banner or celebration shows once. ----------------------------------

@@ -18,6 +18,11 @@ import { Btn, Note } from './parts';
  * "Save your group streak? (N left)", one tap. Shows only when a revive helps (groups.ts rules).
  */
 export function ReviveOffer({ today, timeZone }: { today: LocalDate; timeZone: string }) {
+  return useReviveBanner(today, timeZone);
+}
+
+/** The offer element, or null when no revive is needed (see GroupBanners). */
+export function useReviveBanner(today: LocalDate, timeZone: string) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const ask = useReviveAsk();
@@ -56,25 +61,38 @@ export function ReviveOffer({ today, timeZone }: { today: LocalDate; timeZone: s
     setFailed(null);
     revive.mutate(
       { habitId: ask.habit.id, date: ask.date },
-      { onSuccess: () => setDoneId(id), onError: (e) => setFailed({ id, text: t(groupErrorKey(e)) }) },
+      {
+        onSuccess: () => setDoneId(id),
+        onError: (e) => setFailed({ id, text: t(groupErrorKey(e)) }),
+      },
     );
   };
 
   return (
     <Animated.View entering={FadeInUp.springify()} exiting={FadeOut}>
-      <View accessibilityLiveRegion="polite" className="gap-3 rounded-2xl border-2 border-b-[5px] border-banner-line bg-banner px-4 py-3">
+      <View
+        accessibilityLiveRegion="polite"
+        className="gap-3 rounded-2xl border-2 border-b-[5px] border-banner-line bg-banner px-4 py-3"
+      >
         <View className="flex-row items-center gap-3">
           <View className="h-9 w-9 items-center justify-center rounded-full bg-amber">
             <Icon name={done ? 'check' : 'revive'} color="#FFFFFF" size={18} strokeWidth={2.6} />
           </View>
           <View className="min-w-0 flex-1">
             {done ? (
-              <Text className="text-start font-extrabold text-base text-ink">{t('groups.revive.done')}</Text>
+              <Text className="text-start font-extrabold text-base text-ink">
+                {t('groups.revive.done')}
+              </Text>
             ) : (
               <>
-                <Text className="text-start font-extrabold text-base text-ink">{t('groups.revive.title')}</Text>
+                <Text className="text-start font-extrabold text-base text-ink">
+                  {t('groups.revive.title')}
+                </Text>
                 <Text className="text-start font-semibold text-sm text-[#7A5A12]">
-                  {t('groups.revive.body', { count: offer?.left ?? 0, n: formatNumber(offer?.left ?? 0, lang) })}
+                  {t('groups.revive.body', {
+                    count: offer?.left ?? 0,
+                    n: formatNumber(offer?.left ?? 0, lang),
+                  })}
                 </Text>
               </>
             )}
@@ -83,7 +101,14 @@ export function ReviveOffer({ today, timeZone }: { today: LocalDate; timeZone: s
         <Note text={error} />
         {!done && (
           <View className="flex-row gap-2">
-            <Btn grow kind="amber" icon="revive" label={t('groups.revive.use')} busy={revive.isPending} onPress={use} />
+            <Btn
+              grow
+              kind="amber"
+              icon="revive"
+              label={t('groups.revive.use')}
+              busy={revive.isPending}
+              onPress={use}
+            />
             <Btn kind="secondary" label={t('groups.revive.notNow')} onPress={clearReviveAsk} />
           </View>
         )}

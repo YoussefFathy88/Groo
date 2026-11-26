@@ -44,7 +44,8 @@
       "share": "Share link",
       "copy": "Copy link",
       "copied": "Link copied!",
-      "message": "Join my squad \"{{name}}\" on Groo and let's keep our streaks going together: {{link}}"
+      "message": "Join my squad \"{{name}}\" on Groo and let's keep our streaks going together: {{link}}",
+      "messageCode": "Join my squad \"{{name}}\" on Groo! In the app: Squad > Join with a code > {{code}}"
     },
     "newGroup": "New group",
     "summary": {
@@ -62,6 +63,7 @@
     "you": "(you)",
     "friend": "Groo friend",
     "streak": "Group streak",
+    "streakCapped": "{{n}}+",
     "nothingShared": "Nothing shared yet",
     "cheer": "Cheer",
     "cheered": "Sent",

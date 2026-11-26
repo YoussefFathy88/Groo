@@ -31,7 +31,18 @@ type Props = {
 };
 
 /** Weekly board per category (resets Saturday), weeks won, "you" highlighted, my opt-in toggle. */
-export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, avatarOf, optedIn, onToggleOptIn, titled }: Props) {
+export function Leaderboard({
+  category,
+  onCategory,
+  rows,
+  weeksWon,
+  me,
+  nameOf,
+  avatarOf,
+  optedIn,
+  onToggleOptIn,
+  titled,
+}: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const n = (v: number) => formatNumber(v, lang);
@@ -83,7 +94,11 @@ export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, 
                 className="h-[30px] w-[30px] items-center justify-center rounded-full"
                 style={{ backgroundColor: r.rank <= 3 ? MEDAL[r.rank - 1] : '#F0F0F0' }}
               >
-                <Text className={`font-extrabold text-sm ${r.rank <= 3 ? 'text-amber-ink' : 'text-[#4A554F]'}`}>{n(r.rank)}</Text>
+                <Text
+                  className={`font-extrabold text-sm ${r.rank <= 3 ? 'text-amber-ink' : 'text-[#4A554F]'}`}
+                >
+                  {n(r.rank)}
+                </Text>
               </View>
               <Avatar avatarKey={avatarOf(r.userId)} name={name} size={36} />
               <View className="min-w-0 flex-1">
@@ -118,9 +133,13 @@ export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, 
           <Text className="text-start font-extrabold text-base text-ink">
             {optedIn ? t('groups.board.optInOn') : t('groups.board.optInOff')}
           </Text>
-          <Text className="text-start font-semibold text-[13px] text-muted">{t('groups.board.optInHint')}</Text>
+          <Text className="text-start font-semibold text-[13px] text-muted">
+            {t('groups.board.optInHint')}
+          </Text>
         </View>
-        <View className={`h-8 w-14 justify-center rounded-full px-1 ${optedIn ? 'items-end bg-green' : 'items-start bg-line'}`}>
+        <View
+          className={`h-8 w-14 justify-center rounded-full px-1 ${optedIn ? 'items-end bg-green' : 'items-start bg-line'}`}
+        >
           <View className="h-6 w-6 rounded-full bg-white" />
         </View>
       </Pressable>

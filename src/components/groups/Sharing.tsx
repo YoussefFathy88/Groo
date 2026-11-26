@@ -17,6 +17,11 @@ import { Btn, CheckRow, Note, Sheet, SheetHeader } from './parts';
  * Shows only when the user has groups. One group: 1 tap shares. Several: pick groups (all on).
  */
 export function ShareAskCard({ place }: { place: SharePlace }) {
+  return useShareBanner(place);
+}
+
+/** The offer element, or null when there is nothing to offer (see GroupBanners). */
+export function useShareBanner(place: SharePlace) {
   const { t } = useTranslation();
   const ask = useShareAsk();
   const groups = useGroups();
@@ -59,16 +64,25 @@ export function ShareAskCard({ place }: { place: SharePlace }) {
 
   return (
     <Animated.View entering={FadeInUp.springify()} exiting={FadeOut}>
-      <View accessibilityLiveRegion="polite" className="gap-3 rounded-2xl border-2 border-b-[5px] border-green-line bg-green-tint px-4 py-3">
+      <View
+        accessibilityLiveRegion="polite"
+        className="gap-3 rounded-2xl border-2 border-b-[5px] border-green-line bg-green-tint px-4 py-3"
+      >
         {done ? (
-          <Text className="text-start font-extrabold text-base text-green-dark">{t('groups.shareAsk.done')}</Text>
+          <Text className="text-start font-extrabold text-base text-green-dark">
+            {t('groups.shareAsk.done')}
+          </Text>
         ) : (
           <>
             <View className="flex-row items-center gap-3">
               <IconBox icon={habit.icon} size={40} />
               <View className="min-w-0 flex-1">
-                <Text className="text-start font-extrabold text-base text-ink">{t('groups.shareAsk.title', { name: habit.name })}</Text>
-                <Text className="text-start font-semibold text-sm text-muted">{t('groups.shareAsk.body')}</Text>
+                <Text className="text-start font-extrabold text-base text-ink">
+                  {t('groups.shareAsk.title', { name: habit.name })}
+                </Text>
+                <Text className="text-start font-semibold text-sm text-muted">
+                  {t('groups.shareAsk.body')}
+                </Text>
               </View>
             </View>
             <Note text={error} />
@@ -129,11 +143,21 @@ function PickGroupsSheet({
     });
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <SheetHeader title={t('groups.shareAsk.sheetTitle', { name: habit.name })} onClose={onClose} />
-      <Text className="text-start font-semibold text-base text-muted">{t('groups.shareAsk.sheetBody')}</Text>
+      <SheetHeader
+        title={t('groups.shareAsk.sheetTitle', { name: habit.name })}
+        onClose={onClose}
+      />
+      <Text className="text-start font-semibold text-base text-muted">
+        {t('groups.shareAsk.sheetBody')}
+      </Text>
       <View className="gap-2">
         {groups.map((g) => (
-          <CheckRow key={g.id} label={g.name} checked={picked.has(g.id)} onToggle={() => toggle(g.id)} />
+          <CheckRow
+            key={g.id}
+            label={g.name}
+            checked={picked.has(g.id)}
+            onToggle={() => toggle(g.id)}
+          />
         ))}
       </View>
       <Note text={error} />
@@ -165,7 +189,15 @@ export function EditSharesSheet({ group, onClose }: { group: Group | null; onClo
   );
 }
 
-function EditSharesForm({ group, current, onClose }: { group: Group; current: string[]; onClose: () => void }) {
+function EditSharesForm({
+  group,
+  current,
+  onClose,
+}: {
+  group: Group;
+  current: string[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const habits = useHabits();
   const save = useSetShares();
@@ -194,9 +226,13 @@ function EditSharesForm({ group, current, onClose }: { group: Group; current: st
   return (
     <>
       <SheetHeader title={t('groups.shared.sheetTitle', { name: group.name })} onClose={onClose} />
-      <Text className="text-start font-semibold text-base text-muted">{t('groups.shared.sheetBody')}</Text>
+      <Text className="text-start font-semibold text-base text-muted">
+        {t('groups.shared.sheetBody')}
+      </Text>
       {list.length === 0 ? (
-        <Text className="text-start font-semibold text-base text-muted">{t('groups.shared.noHabits')}</Text>
+        <Text className="text-start font-semibold text-base text-muted">
+          {t('groups.shared.noHabits')}
+        </Text>
       ) : (
         <View className="gap-2">
           {list.map((h) => (
@@ -211,7 +247,11 @@ function EditSharesForm({ group, current, onClose }: { group: Group; current: st
         </View>
       )}
       <Note text={error} />
-      <Btn label={save.isPending ? t('groups.shared.saving') : t('groups.shared.save')} busy={save.isPending} onPress={submit} />
+      <Btn
+        label={save.isPending ? t('groups.shared.saving') : t('groups.shared.save')}
+        busy={save.isPending}
+        onPress={submit}
+      />
     </>
   );
 }
