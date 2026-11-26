@@ -23,6 +23,7 @@ type Props = {
   weeksWon: Map<string, number>;
   me: string;
   nameOf: (userId: string) => string;
+  avatarOf: (userId: string) => string;
   optedIn: boolean;
   onToggleOptIn: () => void;
   /** Desktop side panel: show its own title. */
@@ -30,7 +31,7 @@ type Props = {
 };
 
 /** Weekly board per category (resets Saturday), weeks won, "you" highlighted, my opt-in toggle. */
-export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, optedIn, onToggleOptIn, titled }: Props) {
+export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, avatarOf, optedIn, onToggleOptIn, titled }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const n = (v: number) => formatNumber(v, lang);
@@ -84,7 +85,7 @@ export function Leaderboard({ category, onCategory, rows, weeksWon, me, nameOf, 
               >
                 <Text className={`font-extrabold text-sm ${r.rank <= 3 ? 'text-amber-ink' : 'text-[#4A554F]'}`}>{n(r.rank)}</Text>
               </View>
-              <Avatar userId={r.userId} name={name} size={36} />
+              <Avatar avatarKey={avatarOf(r.userId)} name={name} size={36} />
               <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-start font-extrabold text-base text-ink">
                   {isMe ? `${name} ${t('groups.you')}` : name}

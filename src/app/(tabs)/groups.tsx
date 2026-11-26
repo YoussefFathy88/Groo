@@ -199,6 +199,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
       weeksWon={view.weeksWon}
       me={view.me}
       nameOf={(id) => view.names.get(id) ?? t('groups.friend')}
+      avatarOf={(id) => view.cards.find((c) => c.userId === id)?.avatar ?? ''}
       optedIn={view.optedIn}
       onToggleOptIn={() => optIn.mutate(!view.optedIn)}
     />
@@ -319,7 +320,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
       <EditSharesSheet group={editing ? group : null} onClose={() => setEditing(false)} />
       <EveryoneCelebration
         visible={celebrate}
-        members={(view?.cards ?? []).filter((c) => c.habits.length > 0).map((c) => ({ userId: c.userId, name: nameOf(c) }))}
+        members={(view?.cards ?? []).filter((c) => c.habits.length > 0).map((c) => ({ userId: c.userId, name: nameOf(c), avatar: c.avatar }))}
         onClose={() => setCelebrate(false)}
       />
     </>

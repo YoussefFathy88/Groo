@@ -125,6 +125,8 @@ export type MemberCard = {
   userId: string;
   /** Display name; '' when the member has not set one (the screen shows a friendly fallback). */
   name: string;
+  /** Avatar key from Groo's set ('' = initial on a color circle). */
+  avatar: string;
   isMe: boolean;
   isOwner: boolean;
   logged: boolean;
@@ -184,6 +186,7 @@ export function memberCards(
     return {
       userId: m.userId,
       name: profile?.display_name.trim() ?? '',
+      avatar: profile?.avatar ?? '',
       isMe: m.userId === me,
       isOwner: row?.role === 'owner',
       logged: loggedToday(m),
@@ -200,22 +203,6 @@ export function memberCards(
   return cards.sort((a, b) =>
     a.isMe !== b.isMe ? (a.isMe ? -1 : 1) : (order.get(a.userId) ?? 0) - (order.get(b.userId) ?? 0),
   );
-}
-
-// Avatars (initial on a color circle until the avatar set ships) --------------------------
-
-const AVATAR_COLORS = ['#15A655', '#1C8CC4', '#7C4DDB', '#D9437E', '#EE9603', '#4C5FD5', '#0E9C9C'];
-
-export function avatarColor(userId: string): string {
-  let h = 0;
-  for (const ch of userId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
-
-/** First letter of a name (handles Arabic and emoji), or '?' when there is no name. */
-export function initialOf(name: string): string {
-  const first = [...name.trim()][0];
-  return first ? first.toUpperCase() : '?';
 }
 
 // Received cheers and nudges ------------------------------------------------------------

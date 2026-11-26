@@ -37,7 +37,7 @@ function MemberRow({ member: m, name, onAct, wide }: { member: MemberCard; name:
     <View
       className={`flex-row items-center gap-2.5 rounded-[18px] border-2 border-b-[5px] border-line px-3 py-2.5 ${m.logged ? 'bg-white' : 'bg-[#FAFAF7]'}`}
     >
-      <Avatar userId={m.userId} name={name} size={wide ? 46 : 42} />
+      <Avatar avatarKey={m.avatar} name={name} size={wide ? 46 : 42} />
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center gap-1.5">
           <Text numberOfLines={1} className={`shrink text-start font-extrabold text-ink ${wide ? 'text-lg' : 'text-base'}`}>

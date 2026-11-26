@@ -2,30 +2,17 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
-import { avatarColor, initialOf } from '@/lib/groupView';
-
+import { Avatar as UserAvatar } from '../Avatar';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 
 export const DESKTOP_MIN_WIDTH = 768;
 
-/** Initial on a color circle (the decided default until the avatar set ships). */
-export function Avatar({ userId, name, size = 42, ring = false }: { userId: string; name: string; size?: number; ring?: boolean }) {
+/** A member's avatar (shared Avatar: picked picture, else initial). `ring` = white border for stacks. */
+export function Avatar({ avatarKey, name, size = 42, ring = false }: { avatarKey?: string; name: string; size?: number; ring?: boolean }) {
   return (
-    <View
-      aria-hidden
-      className="items-center justify-center rounded-full"
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: avatarColor(userId),
-        borderWidth: ring ? 3 : 0,
-        borderColor: '#FFFFFF',
-      }}
-    >
-      <Text className="font-extrabold text-white" style={{ fontSize: Math.round(size * 0.42), lineHeight: Math.round(size * 0.62) }}>
-        {initialOf(name)}
-      </Text>
+    <View aria-hidden className="rounded-full" style={ring ? { borderWidth: 3, borderColor: '#FFFFFF' } : undefined}>
+      <UserAvatar avatarKey={avatarKey} name={name} size={size} />
     </View>
   );
 }

@@ -10,7 +10,7 @@ const PIECES = 18;
 
 type Props = {
   visible: boolean;
-  members: { userId: string; name: string }[];
+  members: { userId: string; name: string; avatar: string }[];
   onClose: () => void;
 };
 
@@ -44,7 +44,7 @@ function Content({ members, onClose }: Omit<Props, 'visible'>) {
           <View className="flex-row">
             {shown.map((m, i) => (
               <View key={m.userId} style={{ marginStart: i === 0 ? 0 : -10 }}>
-                <Avatar userId={m.userId} name={m.name} size={40} ring />
+                <Avatar avatarKey={m.avatar} name={m.name} size={40} ring />
               </View>
             ))}
           </View>

@@ -42,7 +42,7 @@ export function SquadPanel({ today }: { today: LocalDate }) {
           <View className="flex-row flex-wrap gap-1.5">
             {sharing.slice(0, 10).map((c) => (
               <View key={c.userId} style={{ opacity: c.logged ? 1 : 0.4 }}>
-                <Avatar userId={c.userId} name={nameOf(c.userId)} size={34} />
+                <Avatar avatarKey={c.avatar} name={nameOf(c.userId)} size={34} />
               </View>
             ))}
           </View>

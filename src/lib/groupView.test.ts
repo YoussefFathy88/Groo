@@ -1,9 +1,7 @@
 import {
-  avatarColor,
   formatInviteCode,
   type GroupData,
   groupErrorKey,
-  initialOf,
   inviteLink,
   memberCards,
   normalizeInviteCode,
@@ -166,12 +164,6 @@ describe('reviveCandidate', () => {
 });
 
 describe('small helpers', () => {
-  it('initials and colors are stable', () => {
-    expect(initialOf('ali')).toBe('A');
-    expect(initialOf('علي')).toBe('ع');
-    expect(initialOf('  ')).toBe('?');
-    expect(avatarColor('x')).toBe(avatarColor('x'));
-  });
   it('maps errors to friendly keys', () => {
     expect(groupErrorKey({ hint: 'code_not_found' })).toBe('groups.errors.notFound');
     expect(groupErrorKey({ hint: 'group_full' })).toBe('groups.errors.full');
