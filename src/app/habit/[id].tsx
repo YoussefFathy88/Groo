@@ -1,0 +1,278 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
+
+import { Flame } from '@/components/Flame';
+import { HabitCalendar } from '@/components/HabitCalendar';
+import { HabitSettings } from '@/components/HabitSettings';
+import { Icon } from '@/components/Icon';
+import { IconBox } from '@/components/IconBox';
+import { Screen } from '@/components/Screen';
+import { formatNumber, isRTL, type Language } from '@/i18n/language';
+import { monthKey } from '@/lib/dates';
+import {
+  addMonths,
+  doneDays,
+  firstMonth,
+  monthConsistency,
+  nextCalendarCount,
+  totals,
+} from '@/lib/habitStats';
+import { clampCount } from '@/lib/logging';
+import { habitStartDate, streaksByHabit } from '@/lib/history';
+import { useHistory, useSetCount } from '@/lib/useCheckIns';
+import { useArchiveHabit, useUpdateHabit } from '@/lib/useHabitSettings';
+import { saveErrorKey, useHabits } from '@/lib/useHabits';
+import { deviceTimeZone, useToday } from '@/lib/useToday';
+
+function close() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+export default function HabitDetail() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as Language;
+  const n = (v: number) => formatNumber(v, lang);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const desktop = useWindowDimensions().width >= 768;
+  const habits = useHabits();
+  const today = useToday();
+  const timeZone = useMemo(() => (today ? deviceTimeZone() : 'UTC'), [today]);
+  const history = useHistory(today);
+  const habit = habits.data?.find((h) => h.id === id) ?? null;
+
+  const [message, setMessage] = useState<{ text: string; id: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const showError = (e: unknown) => {
+    clearTimeout(timer.current);
+    setMessage({
+      text: t(saveErrorKey(e) === 'addHabit.errors.offline' ? 'habit.saveOffline' : 'habit.saveError'),
+      id: Date.now(),
+    });
+    timer.current = setTimeout(() => setMessage(null), 3000);
+  };
+  const setCount = useSetCount({ onError: showError });
+  const update = useUpdateHabit({ onError: showError });
+  const archive = useArchiveHabit({ onError: showError });
+
+  const rows = history.data;
+  const done = useMemo(() => (rows && habit ? doneDays(rows, habit.id) : null), [rows, habit]);
+  const startDate = habit ? habitStartDate(habit.created_at, timeZone) : today;
+  const streak = useMemo(
+    () => (rows && habit ? streaksByHabit([habit], rows, today, timeZone)[habit.id] : null),
+    [rows, habit, today, timeZone],
+  );
+
+  const [month, setMonth] = useState(monthKey(today));
+  const current = monthKey(today);
+  const oldest = done ? firstMonth(startDate, done) : current;
+  const shown = month > current ? current : month;
+
+  const header = (
+    <View className="flex-row items-center gap-3">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('habit.back')}
+        onPress={close}
+        className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-line bg-white active:translate-y-0.5"
+      >
+        <View style={isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined}>
+          <Icon name="back" color="#1F2A24" size={22} strokeWidth={2.8} />
+        </View>
+      </Pressable>
+      {habit && <IconBox icon={habit.icon} size={48} />}
+      <View className="min-w-0 flex-1">
+        <Text
+          accessibilityRole="header"
+          numberOfLines={2}
+          className="text-start font-extrabold text-2xl text-ink"
+        >
+          {habit?.name ?? t('habit.details')}
+        </Text>
+        {habit && (
+          <Text className="text-start font-semibold text-sm text-muted">
+            {t('habit.startedOn', { date: formatLongDate(startDate, lang) })}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+
+  if (habits.isPending || (habit && history.isPending)) {
+    return (
+      <Screen>
+        {header}
+        <ActivityIndicator color="#15A655" className="py-10" />
+      </Screen>
+    );
+  }
+  if (!habit || !done || !streak) {
+    return (
+      <Screen>
+        {header}
+        <View className="items-center gap-3 rounded-3xl border-2 border-banner-line bg-banner px-5 py-6">
+          <Text className="text-center font-bold text-base text-[#7A5A12]">
+            {habits.isError || history.isError ? t('today.loadError') : t('habit.notFound')}
+          </Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  const consistency = monthConsistency(shown, done, startDate, today);
+  const all = totals(done);
+  const days = (v: number) => t('habit.days', { count: v, n: n(v) });
+
+  const stats = (
+    <View className="gap-3">
+      <View className="flex-row gap-3">
+        <StatCard
+          icon={<Flame size={26} />}
+          label={t('habit.currentStreak')}
+          value={days(streak.current)}
+        />
+        <StatCard
+          icon={<Icon name="check" color="#157A42" size={24} strokeWidth={3} />}
+          label={t('habit.bestStreak')}
+          value={days(streak.longest)}
+        />
+      </View>
+      <View className="flex-row gap-3">
+        <StatCard
+          icon={<Icon name="calendar" color="#157A42" size={24} strokeWidth={2.6} />}
+          label={t('habit.thisMonth')}
+          value={
+            consistency.days === 0 ? t('habit.monthEmpty') : t('habit.monthPercent', { n: n(consistency.percent) })
+          }
+          sub={
+            consistency.days === 0
+              ? undefined
+              : t('habit.monthDone', { done: n(consistency.done), days: n(consistency.days) })
+          }
+        />
+        <StatCard
+          icon={<Icon name="clock" color="#C97C00" size={24} strokeWidth={2.6} />}
+          label={t('habit.totalDays')}
+          value={n(all.done)}
+          sub={all.late > 0 ? `${t('habit.lateDays')}: ${n(all.late)}` : undefined}
+        />
+      </View>
+    </View>
+  );
+
+  const calendar = (
+    <HabitCalendar
+      month={shown}
+      today={today}
+      done={done}
+      target={habit.daily_target}
+      canPrev={shown > oldest}
+      canNext={shown < current}
+      onMonth={(d) => setMonth(addMonths(shown, d))}
+      onDay={(date) => {
+        if (habit.id.startsWith('temp-')) return;
+        const count = done.get(date)?.count ?? 0;
+        setCount.mutate({
+          habitId: habit.id,
+          date,
+          count: clampCount(nextCalendarCount(count, habit.daily_target), habit.daily_target),
+        });
+      }}
+    />
+  );
+
+  const settings = (
+    <HabitSettings
+      // New saved name (or a rollback) resets the text box to it.
+      key={habit.name}
+      habit={habit}
+      onSave={(patch) => update.mutate({ id: habit.id, patch })}
+      onArchive={() => {
+        archive.mutate(habit.id);
+        // Leave right away: the optimistic update has already removed it from the list.
+        close();
+      }}
+    />
+  );
+
+  return (
+    <View className="flex-1">
+      <Screen>
+        {header}
+        {message && (
+          <View
+            key={message.id}
+            accessibilityLiveRegion="polite"
+            className="rounded-2xl border-2 border-banner-line bg-banner px-4 py-3"
+          >
+            <Text className="text-center font-bold text-base text-[#7A5A12]">{message.text}</Text>
+          </View>
+        )}
+        {desktop ? (
+          <View className="flex-row items-start gap-5">
+            <View className="min-w-0 flex-1 gap-5">{calendar}</View>
+            <View className="min-w-0 flex-1 gap-5">
+              {stats}
+              {settings}
+            </View>
+          </View>
+        ) : (
+          <>
+            {stats}
+            {calendar}
+            {settings}
+          </>
+        )}
+      </Screen>
+    </View>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+  sub,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')}
+      className="min-w-0 flex-1 basis-0 gap-1 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4"
+    >
+      <View className="flex-row items-center gap-2">
+        {icon}
+        <Text numberOfLines={1} className="shrink text-start font-bold text-sm text-muted">
+          {label}
+        </Text>
+      </View>
+      <Text numberOfLines={1} className="text-start font-extrabold text-2xl text-ink">
+        {value}
+      </Text>
+      {sub ? (
+        <Text numberOfLines={1} className="text-start font-semibold text-sm text-muted">
+          {sub}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** "20 November 2026" / "٢٠ نوفمبر ٢٠٢٦". Formatted in UTC so the date string never shifts. */
+function formatLongDate(date: string, lang: Language): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}

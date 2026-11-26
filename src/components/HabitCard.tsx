@@ -30,7 +30,7 @@ type Props = {
   /** The last tap logged something (+1): add the sparkle burst. Not on undo or a full tap. */
   sparkle?: boolean;
   onTap: () => void;
-  /** Multi-count only: open the −/+ fix sheet. */
+  /** Long-press / right-click: open the sheet (−/+ fix for multi-count, "Habit details"). */
   onFix?: () => void;
 };
 
@@ -120,14 +120,16 @@ export function HabitCard({
         accessibilityHint={done && !multi ? t('today.cardHintUndo') : t('today.cardHintAdd')}
         accessibilityState={{ checked: done, disabled: saving }}
         accessibilityActions={
-          multi && onFix ? [{ name: 'longpress', label: t('today.fixAction') }] : undefined
+          onFix
+            ? [{ name: 'longpress', label: multi ? t('today.fixAction') : t('habit.details') }]
+            : undefined
         }
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'longpress') onFix?.();
         }}
         disabled={saving}
         onPress={onTap}
-        onLongPress={multi ? onFix : undefined}
+        onLongPress={onFix}
         delayLongPress={450}
         className="min-h-[124px] flex-1 justify-between gap-3 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4 active:translate-y-0.5"
         style={{ userSelect: 'none' }}

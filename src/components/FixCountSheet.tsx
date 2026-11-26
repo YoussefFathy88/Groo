@@ -12,10 +12,15 @@ type Props = {
   count: number;
   onChange: (count: number) => void;
   onClose: () => void;
+  /** Opens the habit detail screen. Single-count habits show only this button. */
+  onDetails?: () => void;
 };
 
-/** Long-press fix for multi-count habits: − / count / +. Each change saves at once. */
-export function FixCountSheet({ habit, count, onChange, onClose }: Props) {
+/**
+ * Long-press sheet. Multi-count habits: − / count / + (each change saves at once) and a
+ * "Habit details" button. Single-count habits: just the "Habit details" button.
+ */
+export function FixCountSheet({ habit, count, onChange, onClose, onDetails }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const { width } = useWindowDimensions();
@@ -23,6 +28,7 @@ export function FixCountSheet({ habit, count, onChange, onClose }: Props) {
   const target = habit?.daily_target ?? 1;
   const canLess = count > 0;
   const canMore = count < target;
+  const multi = target > 1;
   const n = (v: number) => formatNumber(v, lang);
 
   return (
@@ -56,11 +62,14 @@ export function FixCountSheet({ habit, count, onChange, onClose }: Props) {
                 >
                   {habit.name}
                 </Text>
-                <Text className="text-start font-bold text-sm text-muted">
-                  {t('today.fixTitle')}
-                </Text>
+                {multi && (
+                  <Text className="text-start font-bold text-sm text-muted">
+                    {t('today.fixTitle')}
+                  </Text>
+                )}
               </View>
             </View>
+            {multi && (
             <View className="flex-row items-center gap-5">
               <Pressable
                 accessibilityRole="button"
@@ -89,13 +98,28 @@ export function FixCountSheet({ habit, count, onChange, onClose }: Props) {
                 <Icon name="plus" color="#FFFFFF" size={28} strokeWidth={3} />
               </Pressable>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onClose}
-              className="min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5"
-            >
-              <Text className="font-extrabold text-lg text-white">{t('today.fixDone')}</Text>
-            </Pressable>
+            )}
+            {multi && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onClose}
+                className="min-h-[52px] w-full items-center justify-center rounded-2xl border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5"
+              >
+                <Text className="font-extrabold text-lg text-white">{t('today.fixDone')}</Text>
+              </Pressable>
+            )}
+            {onDetails && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onDetails}
+                className={`min-h-[52px] w-full flex-row items-center justify-center gap-2 rounded-2xl border-2 border-b-[5px] active:translate-y-0.5 ${multi ? 'border-line bg-white' : 'border-green-dark bg-green'}`}
+              >
+                <Icon name="calendar" color={multi ? '#1F2A24' : '#FFFFFF'} size={22} strokeWidth={2.6} />
+                <Text className={`font-extrabold text-lg ${multi ? 'text-ink' : 'text-white'}`}>
+                  {t('habit.details')}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
