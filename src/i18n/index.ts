@@ -22,6 +22,14 @@ export { formatNumber, type Language } from './language';
 function phoneLanguage(): Language {
   // The static web export runs in Node, where there is no phone language yet.
   if (Platform.OS === 'web' && typeof window === 'undefined') return 'ar';
+  // Web can read the saved choice at once (no flash); native loads it async below.
+  if (Platform.OS === 'web') {
+    try {
+      return resolveLanguage(window.localStorage.getItem('groo.language'), getLocales()[0]?.languageCode);
+    } catch {
+      // Storage blocked: use the phone language.
+    }
+  }
   return pickLanguage(getLocales()[0]?.languageCode);
 }
 

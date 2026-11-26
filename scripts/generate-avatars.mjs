@@ -1,9 +1,10 @@
 // One-time dev script: generates the 20 Groo avatars (DiceBear "avataaars") as static SVG files.
 // Not part of the app. The app never depends on DiceBear at runtime.
 //
-//   mkdir %TEMP%\db && cd %TEMP%\db && npm init -y && npm i @dicebear/core @dicebear/collection
+//   mkdir %TEMP%\db && cd %TEMP%\db && npm init -y && npm i @dicebear/core@9.4.3 @dicebear/collection@9.4.2
 //   set DICEBEAR_DIR=%TEMP%\db && node scripts/generate-avatars.mjs
 //
+// Pinned versions: @dicebear/core 9.4.3, @dicebear/collection 9.4.2 (the SVGs depend on them).
 // Writes assets/avatars/<key>.svg and src/data/avatarSvgs.ts (the SVG strings, so web and native
 // need no file loader). Avataaars by Pablo Stanley; DiceBear is MIT. See assets/avatars/README.md.
 import { createRequire } from 'node:module';

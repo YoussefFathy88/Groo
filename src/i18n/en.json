@@ -103,12 +103,6 @@
       "leaf": "Leaf"
     }
   },
-  "me": {
-    "title": "Me",
-    "soonBody": "Your name, avatar and language live here. Coming soon.",
-    "signOut": "Sign out",
-    "signedInAs": "Signed in as"
-  },
   "signIn": {
     "title": "Sign in or create an account",
     "sub": "Small steps, real growth. New here? We'll create your account right away.",

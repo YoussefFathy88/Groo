@@ -10,7 +10,7 @@ import { Screen } from '@/components/Screen';
 import { AVATAR_KEYS } from '@/data/avatars';
 import { needsReloadFor, setAppLanguage } from '@/i18n';
 import type { Language } from '@/i18n/language';
-import { NAME_MAX, validAvatarKey, validateDisplayName } from '@/lib/profile';
+import { validAvatarKey, validateDisplayName } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 import { useProfile, useUpdateProfile } from '@/lib/useProfile';
 import { useSession } from '@/lib/useSession';
@@ -23,6 +23,7 @@ export default function Me() {
   const email = session.status === 'signedIn' ? session.session.user.email : undefined;
   const profile = useProfile();
   const update = useUpdateProfile();
+  const updateLocale = useUpdateProfile(); // separate instance: its errors/rollbacks stay apart
 
   const savedName = profile.data?.display_name ?? '';
   const avatarKey = validAvatarKey(profile.data?.avatar, AVATAR_KEYS);
@@ -54,8 +55,9 @@ export default function Me() {
       return;
     }
     setNameError(null);
-    setSaveError(false);
     setEditing(false);
+    if (check.name === savedName) return;
+    setSaveError(false);
     update.mutate(
       { display_name: check.name },
       { onSuccess: () => setJustSaved(true), onError: () => setSaveError(true) },
@@ -73,7 +75,7 @@ export default function Me() {
     void setAppLanguage(next);
     setReloadHint(needsReloadFor(next));
     // Best effort: keeps the profile's locale in step (used later for notifications).
-    update.mutate({ locale: next });
+    updateLocale.mutate({ locale: next }, { onError: () => {} });
   };
 
   const lang = i18n.language as Language;
@@ -109,7 +111,7 @@ export default function Me() {
                 setNameError(null);
               }}
               onSubmitEditing={saveName}
-              maxLength={NAME_MAX + 10}
+              maxLength={80}
               placeholder={t('profile.namePlaceholder')}
               placeholderTextColor="#9AA39E"
               accessibilityLabel={t('profile.nameLabel')}
@@ -141,7 +143,7 @@ export default function Me() {
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('profile.edit')}
+            accessibilityLabel={savedName ? `${savedName}, ${t('profile.edit')}` : t('profile.edit')}
             onPress={startEdit}
             className="min-h-12 flex-row items-center justify-center gap-2 rounded-2xl px-3 active:opacity-70"
           >
