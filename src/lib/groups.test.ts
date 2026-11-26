@@ -116,11 +116,27 @@ describe('weeklyLeaderboard', () => {
     ]);
   });
 
-  test('other categories and custom habits do not count', () => {
+  test('only members sharing a habit in the category are listed', () => {
     const a = member('a', [habit('sport', [ci('2026-10-10')]), habit(null, [ci('2026-10-10')])]);
-    expect(weeklyLeaderboard([a], 'prayer', today)).toEqual([
-      { userId: 'a', points: 0, rank: 1, leading: false },
+    const b = member('b', [habit('prayer', [])]);
+    expect(weeklyLeaderboard([a, b], 'prayer', today)).toEqual([
+      { userId: 'b', points: 0, rank: 1, leading: false },
     ]);
+    expect(weeklyLeaderboard([a], 'prayer', today)).toEqual([]);
+  });
+
+  test('days before the join day do not count', () => {
+    const a = member('a', [habit('sport', [ci('2026-10-10'), ci('2026-10-11'), ci('2026-10-12')])], {
+      joinedOn: '2026-10-11',
+    });
+    expect(weeklyLeaderboard([a], 'sport', today)[0].points).toBe(2);
+    // Same for weeks won: the join week counts only from the join day.
+    const b = member('b', [habit('sport', [ci('2026-10-12')])], { joinedOn: '2026-10-03' });
+    expect(categoryWeeksWon([a, b], 'sport', '2026-10-17').get('a')).toBe(1);
+    const c = member('c', [habit('sport', [ci('2026-10-10'), ci('2026-10-11'), ci('2026-10-12')])], {
+      joinedOn: '2026-10-03',
+    });
+    expect(categoryWeeksWon([a, c], 'sport', '2026-10-17').get('a')).toBe(0);
   });
 
   test('two habits in the same category add up, each capped at its own target', () => {

@@ -30,6 +30,8 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - "Weeks won": lifetime count of finished weeks won since joining the group.
 - A member competes from the week they joined. Ties all win. A week where nobody scored has no winner.
 - Leaderboards exist only for fixed categories (Prayer, Quran, Sport). Custom habits are shared but not ranked.
+- A member is listed on a category board only if they share a habit in that category. Only days on or after their join day count.
+- The leaderboard opt-in controls only what is shown on the board; group members can still compute each other's group streak from shared habits.
 
 ## Group today (`src/lib/groups.ts`)
 - "Logged today" uses each member's own local day (their timezone), not the viewer's.

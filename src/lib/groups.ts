@@ -80,16 +80,23 @@ export function leaderboardCategories(members: GroupMember[]): string[] {
   return [...keys].sort();
 }
 
-/** Opted-in members, with their check-ins for one category, in the shape scoring.ts expects. */
+/**
+ * Opted-in members who share a habit in this category, in the shape scoring.ts expects.
+ * Only days on or after the member's join day count.
+ */
 function categoryMembers(members: GroupMember[], categoryKey: string): LeaderboardMember[] {
   return members
-    .filter((m) => m.showOnLeaderboard)
+    .filter((m) => m.showOnLeaderboard && m.habits.some((h) => h.categoryKey === categoryKey))
     .map((m) => ({
       userId: m.userId,
       joinedOn: m.joinedOn,
       checkIns: m.habits
         .filter((h) => h.categoryKey === categoryKey)
-        .flatMap((h) => h.checkIns.map((c): ScoredCheckIn => ({ ...c, dailyTarget: h.dailyTarget }))),
+        .flatMap((h) =>
+          h.checkIns
+            .filter((c) => c.date >= m.joinedOn)
+            .map((c): ScoredCheckIn => ({ ...c, dailyTarget: h.dailyTarget })),
+        ),
     }));
 }
 
@@ -104,8 +111,8 @@ export type LeaderboardRow = {
 
 /**
  * Weekly leaderboard for one category, for the week containing `today` (the viewer's day).
- * Opt-in members only; a member competes from the week they joined.
- * Only check-ins logged within 2 days count (scoring.ts).
+ * Opt-in members who share a habit in this category; a member competes from the week they
+ * joined, with days from their join day on. Only check-ins logged within 2 days count (scoring.ts).
  */
 export function weeklyLeaderboard(
   members: GroupMember[],

@@ -29,7 +29,8 @@ end;
 $$;
 
 -- 8 characters from 32 letters/digits without look-alikes (no 0/O, 1/I). 32^8 ~ 10^12 codes,
--- so guessing a live code is impractical. Random bytes come from gen_random_uuid (v4).
+-- so guessing a live code is impractical. 8 fully random bytes from pgcrypto (schema
+-- `extensions` on local and live Supabase); a v4 uuid would not do, its byte 6 holds the version.
 create function private.new_invite_code()
 returns text
 language plpgsql
@@ -38,7 +39,7 @@ set search_path = ''
 as $$
 declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- 32 chars, so byte % 32 is unbiased
-  bytes bytea := uuid_send(gen_random_uuid());
+  bytes bytea := extensions.gen_random_bytes(8);
   code text := '';
 begin
   for i in 0..7 loop
@@ -53,10 +54,10 @@ create table public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 40),
   invite_code text not null unique check (invite_code ~ '^[A-Z2-9]{8}$'),
-  owner_id uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now()
 );
-create index groups_owner_id_idx on public.groups (owner_id);
+-- The owner is the member with role 'owner' (single source of truth, no owner column),
+-- so deleting the owner's account never deletes the group: ownership moves on.
 
 create table public.group_members (
   group_id uuid not null references public.groups (id) on delete cascade,
@@ -67,8 +68,10 @@ create table public.group_members (
   primary key (group_id, user_id)
 );
 create index group_members_user_id_idx on public.group_members (user_id);
--- Exactly one owner per group.
+-- At most one owner per group; the hand-over trigger below keeps it at exactly one.
 create unique index group_members_one_owner_idx on public.group_members (group_id) where role = 'owner';
+-- Finds the longest-standing member for the hand-over.
+create index group_members_group_id_joined_at_idx on public.group_members (group_id, joined_at);
 
 -- Max 50 members, enforced even outside the RPCs. Locks the group row so two joins cannot race.
 create function private.check_group_size()
@@ -90,6 +93,42 @@ revoke execute on function private.check_group_size() from public, anon, authent
 create trigger group_members_max_50
   before insert on public.group_members
   for each row execute function private.check_group_size();
+
+-- Whenever a membership goes (leaving, or the account being deleted): if it was the owner,
+-- the longest-standing member becomes owner. The last member out deletes the group.
+create function private.after_member_removed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  heir uuid;
+begin
+  perform 1 from public.groups g where g.id = old.group_id for update;
+  if not found then
+    return null; -- the group itself is being deleted
+  end if;
+
+  select m.user_id into heir from public.group_members m
+  where m.group_id = old.group_id
+  order by m.joined_at, m.user_id
+  limit 1;
+
+  if heir is null then
+    delete from public.groups g where g.id = old.group_id;
+  elsif old.role = 'owner'
+    and not exists (select 1 from public.group_members m where m.group_id = old.group_id and m.role = 'owner') then
+    update public.group_members m set role = 'owner' where m.group_id = old.group_id and m.user_id = heir;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function private.after_member_removed() from public, anon, authenticated;
+
+create trigger group_members_hand_over
+  after delete on public.group_members
+  for each row execute function private.after_member_removed();
 
 -- Shared habits ----------------------------------------------------------------------
 -- A member shares their own habit. The composite keys make the DB itself refuse someone
@@ -167,10 +206,18 @@ security definer
 set search_path = ''
 as $$
 declare
-  today date := private.user_today(new.user_id);
+  today date;
 begin
+  -- Only for your own habit, checked first so nobody can probe another user's late logs.
+  if new.user_id is distinct from (select auth.uid()) or not exists (
+    select 1 from public.habits h where h.id = new.habit_id and h.user_id = (select auth.uid())
+  ) then
+    raise exception 'you can only revive your own habit' using errcode = '42501';
+  end if;
+
   -- Serialize revives per user so the monthly count cannot race.
-  perform 1 from public.profiles p where p.id = new.user_id for update;
+  perform 1 from public.profiles p where p.id = new.user_id for no key update;
+  today := private.user_today(new.user_id);
 
   new.used_on := today;
   new.created_at := now();
@@ -240,9 +287,23 @@ as $$
   where me.user_id = (select auth.uid());
 $$;
 
+create function private.my_owned_group_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.group_id from public.group_members m where m.user_id = (select auth.uid()) and m.role = 'owner';
+$$;
+
 revoke execute on function private.user_today(uuid), private.new_invite_code() from public, anon, authenticated;
-revoke execute on function private.my_group_ids(), private.co_member_ids(), private.shared_habit_ids() from public, anon;
-grant execute on function private.my_group_ids(), private.co_member_ids(), private.shared_habit_ids() to authenticated;
+revoke execute on function
+  private.my_group_ids(), private.my_owned_group_ids(), private.co_member_ids(), private.shared_habit_ids()
+  from public, anon;
+grant execute on function
+  private.my_group_ids(), private.my_owned_group_ids(), private.co_member_ids(), private.shared_habit_ids()
+  to authenticated;
 
 -- RPCs (the only way to create, join or leave a group) ---------------------------------
 create function public.create_group(group_name text)
@@ -260,8 +321,8 @@ begin
   end if;
   loop
     begin
-      insert into public.groups (name, invite_code, owner_id)
-      values (btrim(group_name), private.new_invite_code(), me)
+      insert into public.groups (name, invite_code)
+      values (btrim(group_name), private.new_invite_code())
       returning * into g;
       exit;
     exception when unique_violation then
@@ -302,8 +363,8 @@ begin
 end;
 $$;
 
--- Leave a group. Your shares and reactions there go too. If the owner leaves, the longest
--- member becomes owner; the last one out deletes the group.
+-- Leave a group. Your shares and reactions there go too. Ownership hand-over and deleting an
+-- empty group happen in the group_members_hand_over trigger.
 create function public.leave_group(group_id uuid)
 returns void
 language plpgsql
@@ -312,34 +373,12 @@ set search_path = ''
 as $$
 declare
   me uuid := (select auth.uid());
-  gid uuid := leave_group.group_id;
-  was_owner boolean;
-  heir uuid;
 begin
   if me is null then
     raise exception 'not signed in' using errcode = '42501';
   end if;
-  perform 1 from public.groups g where g.id = gid for update;
-
   delete from public.group_members m
-  where m.group_id = gid and m.user_id = me
-  returning m.role = 'owner' into was_owner;
-  if was_owner is null then
-    return; -- not a member: nothing to do
-  end if;
-
-  if was_owner then
-    select m.user_id into heir from public.group_members m
-    where m.group_id = gid
-    order by m.joined_at, m.user_id
-    limit 1;
-    if heir is null then
-      delete from public.groups g where g.id = gid;
-    else
-      update public.group_members m set role = 'owner' where m.group_id = gid and m.user_id = heir;
-      update public.groups g set owner_id = heir where g.id = gid;
-    end if;
-  end if;
+  where m.group_id = leave_group.group_id and m.user_id = me;
 end;
 $$;
 
@@ -355,7 +394,9 @@ declare
   gid uuid := regenerate_invite_code.group_id;
   new_code text;
 begin
-  if not exists (select 1 from public.groups g where g.id = gid and g.owner_id = me) then
+  if not exists (
+    select 1 from public.group_members m where m.group_id = gid and m.user_id = me and m.role = 'owner'
+  ) then
     raise exception 'only the group owner can change the code' using errcode = '42501';
   end if;
   loop
@@ -408,8 +449,8 @@ create policy "members read their groups"
 create policy "owner renames the group"
   on public.groups for update
   to authenticated
-  using ((select auth.uid()) = owner_id)
-  with check ((select auth.uid()) = owner_id);
+  using (id in (select private.my_owned_group_ids()))
+  with check (id in (select private.my_owned_group_ids()));
 
 -- group_members
 create policy "members read co-members"
