@@ -1,1 +1,144 @@
-{}
+{
+  "groups": {
+    "tab": "Squad",
+    "title": "Squad",
+    "loadError": "Couldn't load your squad. Check your internet and try again.",
+    "retry": "Try again",
+    "close": "Close",
+    "empty": {
+      "title": "Better with friends",
+      "body": "Make a squad, invite your friends, and keep your streaks going together.",
+      "create": "Create a group",
+      "join": "Join with a code"
+    },
+    "create": {
+      "title": "New group",
+      "nameLabel": "Group name",
+      "namePlaceholder": "e.g. The Squad",
+      "submit": "Create group",
+      "busy": "Creating..."
+    },
+    "join": {
+      "title": "Join a group",
+      "codeLabel": "Invite code",
+      "codePlaceholder": "ABCD-EFGH",
+      "hint": "Ask your friend for the code or the link.",
+      "invalid": "A code has 8 letters and numbers, like ABCD-EFGH.",
+      "submit": "Join",
+      "busy": "Joining...",
+      "opening": "Joining the group...",
+      "backToSquad": "Go to Squad"
+    },
+    "errors": {
+      "notFound": "We couldn't find that code. Double-check it with your friend?",
+      "full": "This group is full (50 people max).",
+      "offline": "No internet right now. Try again in a moment.",
+      "generic": "Something went wrong. Try again?",
+      "noRevives": "No revives left this month. They come back on the 1st."
+    },
+    "invite": {
+      "button": "Invite",
+      "title": "Invite your friends",
+      "body": "Send them the link, or they can type this code in Groo.",
+      "codeLabel": "Group code",
+      "share": "Share link",
+      "copy": "Copy link",
+      "copied": "Link copied!",
+      "message": "Join my squad \"{{name}}\" on Groo and let's keep our streaks going together: {{link}}"
+    },
+    "newGroup": "New group",
+    "summary": {
+      "title": "{{logged}} of {{total}} logged",
+      "everyone": "Everyone logged!",
+      "left": "{{n}} to go, cheer them on",
+      "fullDay": "A full day for the squad",
+      "nobody": "No shared habits yet",
+      "nobodySub": "Share a habit so your squad can see it and cheer you on."
+    },
+    "tabs": {
+      "today": "Today",
+      "rank": "Leaderboard"
+    },
+    "you": "(you)",
+    "friend": "Groo friend",
+    "streak": "Group streak",
+    "nothingShared": "Nothing shared yet",
+    "cheer": "Cheer",
+    "cheered": "Sent",
+    "nudge": "Nudge",
+    "nudged": "Nudged",
+    "cheerLabel": "Cheer {{name}}",
+    "nudgeLabel": "Nudge {{name}}",
+    "cheerToast": "You cheered {{name}}!",
+    "nudgeToast": "You gave {{name}} a friendly nudge",
+    "sendError": "Couldn't send it. Try again?",
+    "categories": {
+      "prayer": "Prayer",
+      "quran": "Quran",
+      "sport": "Workout"
+    },
+    "board": {
+      "title": "This week's leaderboard",
+      "thisWeek": "This week",
+      "resets": "Resets Saturday",
+      "points": "{{n}} pts",
+      "won_zero": "No weeks won yet",
+      "won_one": "{{n}} week won",
+      "won_other": "{{n}} weeks won",
+      "empty": "Nobody on this board yet. Turn yours on and log to get points!",
+      "optInOn": "You're on the leaderboard",
+      "optInOff": "You're hidden from the leaderboard",
+      "optInHint": "Only people who turn this on show up here.",
+      "optInLabel": "Show me on the leaderboard"
+    },
+    "shared": {
+      "title": "Your shared habits",
+      "none": "You're not sharing any habits here yet.",
+      "edit": "Edit",
+      "sheetTitle": "Share with {{name}}",
+      "sheetBody": "Your squad sees these habits and your streak. Everything else stays private.",
+      "save": "Save",
+      "saving": "Saving...",
+      "noHabits": "Add a habit first, then share it here."
+    },
+    "shareAsk": {
+      "title": "Share \"{{name}}\" with your squad?",
+      "body": "Friends can see it and cheer you on.",
+      "share": "Share",
+      "pick": "Pick groups",
+      "notNow": "Not now",
+      "done": "Shared!",
+      "sheetTitle": "Share \"{{name}}\"",
+      "sheetBody": "Pick the groups that can see this habit."
+    },
+    "everyone": {
+      "title": "Everyone logged!",
+      "body": "A full day for the whole squad. Legends.",
+      "button": "Let's go"
+    },
+    "received": {
+      "cheer_one": "{{name}} cheered you!",
+      "cheer_other": "{{name}} and {{n}} more cheered you!",
+      "nudge_one": "{{name}} gave you a friendly nudge. One tap and you're in!",
+      "nudge_other": "{{name}} and {{n}} more nudged you. One tap and you're in!",
+      "dismiss": "Got it"
+    },
+    "revive": {
+      "title": "Save your group streak?",
+      "body_one": "This day was logged late, so it doesn't count for your squad. Use a revive? ({{n}} left)",
+      "body_other": "This day was logged late, so it doesn't count for your squad. Use a revive? ({{n}} left)",
+      "use": "Revive",
+      "notNow": "Not now",
+      "done": "Revived! Your group streak is safe."
+    },
+    "panel": {
+      "title": "Squad today",
+      "status": "{{logged}} of {{total}} logged",
+      "open": "Open squad",
+      "board": "This week: {{category}}"
+    },
+    "leave": "Leave group",
+    "leaveConfirm": "Tap again to leave",
+    "leaving": "Leaving..."
+  }
+}

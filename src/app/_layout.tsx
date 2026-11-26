@@ -51,6 +51,8 @@ export default function RootLayout() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
+        {/* Invite links work signed in or out (signed out: sign in first, then join). */}
+        <Stack.Screen name="join/[code]" />
       </Stack>
     </QueryClientProvider>
   );

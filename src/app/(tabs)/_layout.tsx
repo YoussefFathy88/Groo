@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/icons';
 import { Logo } from '@/components/Logo';
+import { usePendingJoin } from '@/lib/usePendingJoin';
 import { useTimezoneSync } from '@/lib/useTimezoneSync';
 
 const DESKTOP_MIN_WIDTH = 768;
@@ -13,8 +14,9 @@ const GREEN_DARK = '#157A42';
 const MUTED = '#4A554F';
 const LINE = '#E5E5E5';
 
-const TABS: { name: string; href: '/' | '/me'; icon: IconName; label: string }[] = [
+const TABS: { name: string; href: '/' | '/groups' | '/me'; icon: IconName; label: string }[] = [
   { name: 'index', href: '/', icon: 'home', label: 'nav.today' },
+  { name: 'groups', href: '/groups', icon: 'squad', label: 'groups.tab' },
   { name: 'me', href: '/me', icon: 'person', label: 'nav.me' },
 ];
 
@@ -48,6 +50,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const wide = width >= DESKTOP_MIN_WIDTH;
   useTimezoneSync();
+  usePendingJoin();
 
   const list = (
     <TabList style={wide ? styles.sideNav : [styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>

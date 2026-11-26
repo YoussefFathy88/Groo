@@ -28,6 +28,15 @@ export const ICONS = {
   forward: 'M9 5l7 7-7 7',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   clock: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18',
+  // Groups (Slice 2).
+  squad: 'M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M17.5 6.5a2.5 2.5 0 1 1 0 5M17 14.5c2.4.2 4 1.8 4.5 4.5',
+  clap: 'M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3',
+  share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+  copy: 'M9 9h10v12H9zM5 15V3h10',
+  invite: 'M10 4a4 4 0 1 1 0 8a4 4 0 0 1 0-8M3 21c1-4 3.5-6 7-6s6 2 7 6M19 8v6M16 11h6',
+  revive: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
 } as const;
 
 export type IconName = keyof typeof ICONS;

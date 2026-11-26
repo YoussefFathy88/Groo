@@ -6,10 +6,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { ShareAskCard } from '@/components/groups/Sharing';
 import { IconBox } from '@/components/IconBox';
 import { type HabitTemplate, TEMPLATES } from '@/data/templates';
 import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import { showAddedToast } from '@/lib/addedToast';
+import { askToShare } from '@/lib/groupPrompts';
 import { HABIT_ICONS, type HabitIcon, habitColor, habitTint } from '@/lib/habitIcons';
 import { clampTarget, cleanName, isTemplateAdded, NAME_MAX, TARGET_MAX, TARGET_MIN, templateToInsert } from '@/lib/habits';
 import { saveErrorKey, type SaveErrorKey, useAddHabit, useHabits } from '@/lib/useHabits';
@@ -127,7 +129,10 @@ function TemplateGrid({ columns }: { columns: number }) {
 
   const onAdd = (template: HabitTemplate) => {
     setErrorKey(null);
-    add.mutate(templateToInsert(template, lang), { onError: (e) => setErrorKey(saveErrorKey(e)) });
+    add.mutate(templateToInsert(template, lang), {
+      onSuccess: (habit) => askToShare(habit, 'addHabit'),
+      onError: (e) => setErrorKey(saveErrorKey(e)),
+    });
   };
 
   const rows: (HabitTemplate | null)[][] = [];
@@ -139,6 +144,7 @@ function TemplateGrid({ columns }: { columns: number }) {
 
   return (
     <View className="gap-3">
+      <ShareAskCard place="addHabit" />
       <ErrorNote errorKey={errorKey} />
       {rows.map((row, r) => (
         <View key={r} className="flex-row gap-3">
@@ -216,8 +222,9 @@ function CustomForm() {
     add.mutate(
       { name: clean, icon, daily_target: target, category_key: null },
       {
-        onSuccess: () => {
+        onSuccess: (habit) => {
           showAddedToast(clean);
+          askToShare(habit, 'today');
           close();
         },
         onError: (e) => setErrorKey(saveErrorKey(e)),

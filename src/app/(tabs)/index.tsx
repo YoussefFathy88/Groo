@@ -6,6 +6,10 @@ import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 
 import { DaySwitcher } from '@/components/DaySwitcher';
 import { FixCountSheet } from '@/components/FixCountSheet';
+import { ReactionsBanner } from '@/components/groups/ReactionsBanner';
+import { ReviveOffer } from '@/components/groups/ReviveOffer';
+import { ShareAskCard } from '@/components/groups/Sharing';
+import { SquadPanel } from '@/components/groups/SquadPanel';
 import { HabitCard } from '@/components/HabitCard';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
@@ -16,6 +20,7 @@ import { WelcomeBack } from '@/components/WelcomeBack';
 import { formatNumber, type Language } from '@/i18n/language';
 import { clearAddedToast, useAddedToast } from '@/lib/addedToast';
 import { addDays, type LocalDate } from '@/lib/dates';
+import { askToRevive } from '@/lib/groupPrompts';
 import { feedbackFor, isFreshStart, nextMessageIndex, shouldShowWelcomeBack } from '@/lib/feedback';
 import type { Habit } from '@/lib/habits';
 import {
@@ -28,6 +33,7 @@ import {
 import { clampCount, countsByHabit, stepDay, tapResult } from '@/lib/logging';
 import type { Streak } from '@/lib/streaks';
 import { useCheckIns, useHistory, useSetCount } from '@/lib/useCheckIns';
+import { useGroups } from '@/lib/useGroups';
 import { saveErrorKey, useHabits } from '@/lib/useHabits';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
 import { useWelcomeDismissal } from '@/lib/useWelcomeBack';
@@ -42,6 +48,9 @@ export default function Today() {
   // On desktop the logo already sits in the side nav.
   const showLogo = width < 768;
   const columns = width >= 1024 ? 3 : 2;
+  // Wide desktop: the squad panel sits on the end side (approved desktop design).
+  const myGroups = useGroups();
+  const side = width >= 1280 && (myGroups.data?.length ?? 0) > 0;
   const habits = useHabits();
   const today = useToday();
   // null = follow today (rolls over at local midnight).
@@ -117,6 +126,8 @@ export default function Today() {
       // Streak before/after, from the history as it was before this tap.
       const change = rows ? streakChange(habit, rows, date, result.next, today, timeZone) : null;
       save(habit, result.next);
+      // A first log on a past day may need a revive for the group streak (the offer decides).
+      if (date !== today && prevCount === 0) askToRevive(habit, date);
       const fb = feedbackFor({
         prevCount,
         nextCount: result.next,
@@ -149,6 +160,8 @@ export default function Today() {
   return (
     <View className="flex-1">
       <Screen>
+        <View className={side ? 'flex-row items-start gap-6' : 'gap-5'}>
+        <View className="min-w-0 flex-1 gap-5">
         <View className="flex-row items-center justify-between">
           <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
             {t('today.title')}
@@ -166,6 +179,9 @@ export default function Today() {
         </View>
         {showWelcome && <WelcomeBack onClose={() => welcome.dismiss(today)} />}
         <AddedToast />
+        <ShareAskCard place="today" />
+        <ReactionsBanner today={today} />
+        <ReviveOffer today={today} timeZone={timeZone} />
         {habits.isPending ? (
           <ActivityIndicator color="#15A655" className="py-10" />
         ) : habits.isError ? (
@@ -206,6 +222,13 @@ export default function Today() {
             />
           </>
         )}
+        </View>
+        {side && (
+          <View className="w-[300px]">
+            <SquadPanel today={today} />
+          </View>
+        )}
+        </View>
         <FixCountSheet
           habit={fixHabit}
           count={fixHabit ? Math.min(counts[fixHabit.id] ?? 0, fixHabit.daily_target) : 0}
