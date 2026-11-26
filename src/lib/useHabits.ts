@@ -1,20 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Habit, HabitInsert } from './habits';
+import { ownKey, ownRows } from './ownRows';
 import { supabase } from './supabase';
+import { useUserId } from './useUserId';
 
-export const HABITS_KEY = ['habits'] as const;
+export const HABITS_PREFIX = ['habits'] as const;
+export const habitsKey = (userId: string | undefined) => ownKey('habits', userId);
 
 const COLUMNS = 'id, name, icon, daily_target, category_key, rest_days_per_week, created_at';
 
-/** The signed-in user's active habits, oldest first. RLS limits rows to the owner. */
+/** The signed-in user's own active habits, oldest first (never group mates' shared habits). */
 export function useHabits() {
+  const userId = useUserId();
   return useQuery({
-    queryKey: HABITS_KEY,
+    queryKey: habitsKey(userId),
+    enabled: !!userId,
     queryFn: async (): Promise<Habit[]> => {
-      const { data, error } = await supabase
-        .from('habits')
-        .select(COLUMNS)
+      const { data, error } = await ownRows(supabase.from('habits').select(COLUMNS), userId!)
         .is('archived_at', null)
         .order('created_at', { ascending: true });
       if (error) throw error;
@@ -26,6 +29,7 @@ export function useHabits() {
 /** Add a habit. Shows it at once (optimistic) and rolls back if the save fails. */
 export function useAddHabit() {
   const qc = useQueryClient();
+  const HABITS_KEY = habitsKey(useUserId());
   return useMutation({
     mutationFn: async (input: HabitInsert): Promise<Habit> => {
       const { data, error } = await supabase.from('habits').insert(input).select(COLUMNS).single();

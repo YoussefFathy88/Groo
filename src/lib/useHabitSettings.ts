@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { Habit } from './habits';
-import { HABITS_KEY } from './useHabits';
+import { habitsKey } from './useHabits';
+import { useUserId } from './useUserId';
 import { supabase } from './supabase';
 
 /** Columns the client may update on a habit (column grants in the personal_core migration). */
@@ -10,6 +11,7 @@ export type HabitPatch = Partial<Pick<Habit, 'name' | 'daily_target' | 'rest_day
 /** Save changes to one habit's settings. Shows at once, rolls back if the save fails. */
 export function useUpdateHabit({ onError }: { onError?: (error: unknown) => void } = {}) {
   const qc = useQueryClient();
+  const HABITS_KEY = habitsKey(useUserId());
   return useMutation({
     mutationKey: ['updateHabit'],
     // Saves go one after another, never in parallel.
@@ -45,6 +47,7 @@ export function useUpdateHabit({ onError }: { onError?: (error: unknown) => void
  */
 export function useArchiveHabit({ onError }: { onError?: (error: unknown) => void } = {}) {
   const qc = useQueryClient();
+  const HABITS_KEY = habitsKey(useUserId());
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase

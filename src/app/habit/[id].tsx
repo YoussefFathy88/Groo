@@ -53,7 +53,9 @@ export default function HabitDetail() {
     timer.current = setTimeout(() => setMessage(null), 3000);
   }, []);
   const showError = (e: unknown) =>
-    show(t(saveErrorKey(e) === 'addHabit.errors.offline' ? 'habit.saveOffline' : 'habit.saveError'));
+    show(
+      t(saveErrorKey(e) === 'addHabit.errors.offline' ? 'habit.saveOffline' : 'habit.saveError'),
+    );
   const setCount = useSetCount({ onError: showError });
   const update = useUpdateHabit({ onError: showError });
   const archive = useArchiveHabit({ onError: showError });
@@ -172,7 +174,9 @@ export default function HabitDetail() {
           icon={<Icon name="calendar" color="#157A42" size={24} strokeWidth={2.6} />}
           label={t('habit.thisMonth')}
           value={
-            consistency.days === 0 ? t('habit.monthEmpty') : t('habit.monthPercent', { n: n(consistency.percent) })
+            consistency.days === 0
+              ? t('habit.monthEmpty')
+              : t('habit.monthPercent', { n: n(consistency.percent) })
           }
           sub={
             consistency.days === 0
@@ -287,11 +291,11 @@ function StatCard({
           {label}
         </Text>
       </View>
-      <Text numberOfLines={1} className="text-start font-extrabold text-2xl text-ink">
+      <Text numberOfLines={2} className="text-start font-extrabold text-2xl leading-tight text-ink">
         {value}
       </Text>
       {sub ? (
-        <Text numberOfLines={1} className="text-start font-semibold text-sm text-muted">
+        <Text numberOfLines={2} className="text-start font-semibold text-sm text-muted">
           {sub}
         </Text>
       ) : null}

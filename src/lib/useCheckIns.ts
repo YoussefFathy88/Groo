@@ -3,32 +3,39 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { LocalDate } from './dates';
 import { historyStart, type HistoryRow, withHistoryCount } from './history';
 import { type DayCheckIn, withCount } from './logging';
+import { ownKey, ownRows } from './ownRows';
 import { supabase } from './supabase';
 import { currentLocalDate } from './useToday';
+import { useUserId } from './useUserId';
 
-export const checkInsKey = (date: LocalDate) => ['checkIns', date] as const;
-const HISTORY_KEY = ['history'] as const;
-export const historyKey = (from: LocalDate) => [...HISTORY_KEY, from] as const;
+export const checkInsKey = (userId: string | undefined, date: LocalDate) =>
+  ownKey('checkIns', userId, date);
+const historyPrefix = (userId: string | undefined) => ownKey('history', userId);
+export const historyKey = (userId: string | undefined, from: LocalDate) =>
+  [...historyPrefix(userId), from] as const;
 
 /** PostgREST returns at most 1000 rows per request (Supabase default), so the history is read in pages. */
 const PAGE = 1000;
 
 /**
  * The signed-in user's check-ins for the last 400 local days (streaks, points, welcome back).
- * One query (paged by 1000 rows), cached. RLS limits rows to the owner.
+ * One query (paged by 1000 rows), cached. Filtered by user id: RLS also shows group mates' shared rows.
  * At midnight the key moves one day: the previous history stays on screen until the new one loads.
  */
 export function useHistory(today: LocalDate) {
+  const userId = useUserId();
   const from = historyStart(today);
   return useQuery({
-    queryKey: historyKey(from),
+    queryKey: historyKey(userId, from),
+    enabled: !!userId,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }): Promise<HistoryRow[]> => {
       const rows: HistoryRow[] = [];
       for (let offset = 0; ; offset += PAGE) {
-        const { data, error } = await supabase
-          .from('check_ins')
-          .select('habit_id, local_date, count, logged_on')
+        const { data, error } = await ownRows(
+          supabase.from('check_ins').select('habit_id, local_date, count, logged_on'),
+          userId!,
+        )
           .gte('local_date', from)
           .order('local_date', { ascending: true })
           .order('id', { ascending: true })
@@ -42,15 +49,17 @@ export function useHistory(today: LocalDate) {
   });
 }
 
-/** The signed-in user's check-ins for one local day. RLS limits rows to the owner. */
+/** The signed-in user's own check-ins for one local day (never group mates'). */
 export function useCheckIns(date: LocalDate) {
+  const userId = useUserId();
   return useQuery({
-    queryKey: checkInsKey(date),
+    queryKey: checkInsKey(userId, date),
+    enabled: !!userId,
     queryFn: async (): Promise<DayCheckIn[]> => {
-      const { data, error } = await supabase
-        .from('check_ins')
-        .select('habit_id, count')
-        .eq('local_date', date);
+      const { data, error } = await ownRows(
+        supabase.from('check_ins').select('habit_id, count'),
+        userId!,
+      ).eq('local_date', date);
       if (error) throw error;
       return data;
     },
@@ -99,13 +108,15 @@ async function saveCount({ habitId, date, count }: SetCountInput): Promise<void>
 /** Set a count with optimistic UI: the card changes at once and rolls back if the save fails. */
 export function useSetCount({ onError }: { onError?: (error: unknown) => void } = {}) {
   const qc = useQueryClient();
+  const userId = useUserId();
+  const HISTORY_KEY = historyPrefix(userId);
   return useMutation({
     mutationKey: ['setCount'],
     mutationFn: saveCount,
     // Taps on the same card are saved in order, never in parallel.
     scope: { id: 'setCount' },
     onMutate: async (input) => {
-      const key = checkInsKey(input.date);
+      const key = checkInsKey(userId, input.date);
       await Promise.all([
         qc.cancelQueries({ queryKey: key }),
         qc.cancelQueries({ queryKey: HISTORY_KEY }),
@@ -120,14 +131,14 @@ export function useSetCount({ onError }: { onError?: (error: unknown) => void } 
       return { previous, previousHistory };
     },
     onError: (error, input, ctx) => {
-      qc.setQueryData(checkInsKey(input.date), ctx?.previous);
+      qc.setQueryData(checkInsKey(userId, input.date), ctx?.previous);
       for (const [k, data] of ctx?.previousHistory ?? []) qc.setQueryData(k, data);
       onError?.(error);
     },
     onSettled: (_data, _error, input) => {
       // Refetch once the last pending save is done, so fast taps don't flicker.
       if (qc.isMutating({ mutationKey: ['setCount'] }) <= 1) {
-        void qc.invalidateQueries({ queryKey: checkInsKey(input.date) });
+        void qc.invalidateQueries({ queryKey: checkInsKey(userId, input.date) });
         void qc.invalidateQueries({ queryKey: HISTORY_KEY });
         // Shared habits show in group views (unified logging).
         void qc.invalidateQueries({ queryKey: ['group'] });

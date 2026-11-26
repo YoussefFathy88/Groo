@@ -27,7 +27,7 @@ const CONFETTI_MS = 4200;
 
 /**
  * Milestone celebration (3, 7, 14, 30, 60, 100, 365 days), approved 2026-11-26 (1A).
- * Phone: full-screen dim overlay with a centered card. Desktop: same as a wider centered dialog.
+ * Phone (< 768px): a true full-screen overlay (no card). Desktop: a centered dialog over a dimmed page.
  * Closes with "Keep going", a tap on the backdrop, or Escape (web) / back (Android).
  */
 export function MilestoneCelebration({ celebration, onClose }: Props) {
@@ -70,7 +70,9 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
         withTiming(1, { duration: 200 }),
       ),
     );
-    flick.set(withRepeat(withTiming(1, { duration: 550, easing: Easing.inOut(Easing.quad) }), -1, true));
+    flick.set(
+      withRepeat(withTiming(1, { duration: 550, easing: Easing.inOut(Easing.quad) }), -1, true),
+    );
     clock.set(withTiming(CONFETTI_MS, { duration: CONFETTI_MS, easing: Easing.linear }));
   }, [enter, flick, clock]);
 
@@ -84,8 +86,8 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
     transform: [{ scale: 1 + 0.07 * flick.get() }, { rotate: `${-3 + 6 * flick.get()}deg` }],
   }));
 
-  const flameW = wide ? 150 : 130;
-  const flameH = wide ? 160 : 140;
+  const flameW = wide ? 150 : 190;
+  const flameH = wide ? 160 : 205;
 
   return (
     <View
@@ -94,7 +96,7 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
-        backgroundColor: 'rgba(20, 30, 24, 0.55)',
+        backgroundColor: wide ? 'rgba(20, 30, 24, 0.55)' : '#FFFFFF',
       }}
     >
       <Pressable
@@ -103,7 +105,10 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
         onPress={onClose}
         style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 }}
       />
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 }}>
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 }}
+      >
         {Array.from({ length: CONFETTI }, (_, i) => (
           <ConfettiPiece key={i} i={i} clock={clock} fall={height + 80} />
         ))}
@@ -114,23 +119,36 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
         role="dialog"
         aria-label={title}
         style={[
-          {
-            width: Math.min(wide ? 400 : 310, width - 32),
-            alignItems: 'center',
-            gap: wide ? 10 : 8,
-            paddingTop: wide ? 30 : 26,
-            paddingHorizontal: wide ? 28 : 22,
-            paddingBottom: wide ? 26 : 22,
-            borderRadius: wide ? 30 : 28,
-            backgroundColor: '#FFFFFF',
-            borderWidth: 2,
-            borderBottomWidth: wide ? 8 : 7,
-            borderColor: '#E5E5E5',
-          },
+          wide
+            ? {
+                width: Math.min(400, width - 32),
+                alignItems: 'center',
+                gap: 10,
+                paddingTop: 30,
+                paddingHorizontal: 28,
+                paddingBottom: 26,
+                borderRadius: 30,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 2,
+                borderBottomWidth: 8,
+                borderColor: '#E5E5E5',
+              }
+            : {
+                flex: 1,
+                width: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
+                paddingTop: 48,
+                paddingHorizontal: 28,
+                paddingBottom: 32,
+              },
           cardStyle,
         ]}
       >
-        <View style={{ width: flameW, height: flameH, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{ width: flameW, height: flameH, alignItems: 'center', justifyContent: 'center' }}
+        >
           <Animated.View
             style={[
               { position: 'absolute', top: 0, start: 0, transformOrigin: '50% 90%' },
@@ -140,16 +158,16 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
             <BigFlame width={flameW} height={flameH} />
           </Animated.View>
           <View
-            className={`min-w-14 items-center rounded-full border-[3px] border-amber-dark bg-white px-2 ${wide ? 'mt-[54px]' : 'mt-[46px]'}`}
+            className={`min-w-14 items-center rounded-full border-[3px] border-amber-dark bg-white px-2 ${wide ? 'mt-[54px]' : 'mt-[70px]'}`}
           >
-            <Text className={`font-extrabold text-ink ${wide ? 'text-[34px]' : 'text-[30px]'}`}>
+            <Text className={`font-extrabold text-ink ${wide ? 'text-[34px]' : 'text-[38px]'}`}>
               {n}
             </Text>
           </View>
         </View>
         <Text
           accessibilityRole="header"
-          className={`text-center font-extrabold text-ink ${wide ? 'text-[32px]' : 'text-[28px]'}`}
+          className={`text-center font-extrabold text-ink ${wide ? 'text-[32px]' : 'text-[34px]'}`}
         >
           {title}
         </Text>
@@ -179,7 +197,15 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
 }
 
 /** One falling confetti bit. All bits share one clock; each has its own delay and speed. */
-function ConfettiPiece({ i, clock, fall }: { i: number; clock: SharedValue<number>; fall: number }) {
+function ConfettiPiece({
+  i,
+  clock,
+  fall,
+}: {
+  i: number;
+  clock: SharedValue<number>;
+  fall: number;
+}) {
   const delay = (i % 7) * 120;
   const duration = 2200 + (i % 5) * 250;
   const style = useAnimatedStyle(() => {

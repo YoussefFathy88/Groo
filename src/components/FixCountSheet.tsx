@@ -64,7 +64,7 @@ export function FixCountSheet({ habit, count, onChange, onClose, onDetails, subt
                 >
                   {habit.name}
                 </Text>
-                {multi && (
+                {(multi || subtitle) && (
                   <Text className="text-start font-bold text-sm text-muted">
                     {subtitle ?? t('today.fixTitle')}
                   </Text>
@@ -72,34 +72,34 @@ export function FixCountSheet({ habit, count, onChange, onClose, onDetails, subt
               </View>
             </View>
             {multi && (
-            <View className="flex-row items-center gap-5">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('today.less')}
-                accessibilityState={{ disabled: !canLess }}
-                disabled={!canLess}
-                onPress={() => onChange(count - 1)}
-                className={`h-16 w-16 items-center justify-center rounded-full border-2 border-b-[5px] border-line bg-white active:translate-y-0.5 ${canLess ? '' : 'opacity-35'}`}
-              >
-                <Icon name="minus" color="#1F2A24" size={28} strokeWidth={3} />
-              </Pressable>
-              <Text
-                accessibilityLiveRegion="polite"
-                className="min-w-24 text-center font-extrabold text-4xl text-ink"
-              >
-                {t('today.progress', { count: n(count), target: n(target) })}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('today.more')}
-                accessibilityState={{ disabled: !canMore }}
-                disabled={!canMore}
-                onPress={() => onChange(count + 1)}
-                className={`h-16 w-16 items-center justify-center rounded-full border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5 ${canMore ? '' : 'opacity-35'}`}
-              >
-                <Icon name="plus" color="#FFFFFF" size={28} strokeWidth={3} />
-              </Pressable>
-            </View>
+              <View className="flex-row items-center gap-5">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('today.less')}
+                  accessibilityState={{ disabled: !canLess }}
+                  disabled={!canLess}
+                  onPress={() => onChange(count - 1)}
+                  className={`h-16 w-16 items-center justify-center rounded-full border-2 border-b-[5px] border-line bg-white active:translate-y-0.5 ${canLess ? '' : 'opacity-35'}`}
+                >
+                  <Icon name="minus" color="#1F2A24" size={28} strokeWidth={3} />
+                </Pressable>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  className="min-w-24 text-center font-extrabold text-4xl text-ink"
+                >
+                  {t('today.progress', { count: n(count), target: n(target) })}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('today.more')}
+                  accessibilityState={{ disabled: !canMore }}
+                  disabled={!canMore}
+                  onPress={() => onChange(count + 1)}
+                  className={`h-16 w-16 items-center justify-center rounded-full border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5 ${canMore ? '' : 'opacity-35'}`}
+                >
+                  <Icon name="plus" color="#FFFFFF" size={28} strokeWidth={3} />
+                </Pressable>
+              </View>
             )}
             {multi && (
               <Pressable
@@ -116,7 +116,12 @@ export function FixCountSheet({ habit, count, onChange, onClose, onDetails, subt
                 onPress={onDetails}
                 className={`min-h-[52px] w-full flex-row items-center justify-center gap-2 rounded-2xl border-2 border-b-[5px] active:translate-y-0.5 ${multi ? 'border-line bg-white' : 'border-green-dark bg-green'}`}
               >
-                <Icon name="calendar" color={multi ? '#1F2A24' : '#FFFFFF'} size={22} strokeWidth={2.6} />
+                <Icon
+                  name="calendar"
+                  color={multi ? '#1F2A24' : '#FFFFFF'}
+                  size={22}
+                  strokeWidth={2.6}
+                />
                 <Text className={`font-extrabold text-lg ${multi ? 'text-ink' : 'text-white'}`}>
                   {t('habit.details')}
                 </Text>
