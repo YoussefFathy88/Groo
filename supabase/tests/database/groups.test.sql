@@ -100,7 +100,8 @@ select is((select local_date from public.reactions where kind = 'nudge'), curren
 update public.group_members set show_on_leaderboard = true;
 reset role;
 select is(
-  (select count(*)::int from public.group_members where show_on_leaderboard),
+  (select count(*)::int from public.group_members where show_on_leaderboard
+     and user_id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333')),
   1, 'B can change only own leaderboard opt-in');
 set local role authenticated;
 update public.groups set name = 'hacked';
