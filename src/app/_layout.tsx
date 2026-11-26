@@ -12,11 +12,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { queryClient } from '@/lib/queryClient';
 import { useSession } from '@/lib/useSession';
 
 void SplashScreen.preventAutoHideAsync();
+
+/** Web only: a signed-out visit to the site root shows the landing page. Deep links (/join/...) still go to sign-in. */
+function landsOnWelcome(): boolean {
+  if (Platform.OS !== 'web') return false;
+  if (typeof window === 'undefined') return true; // static export of "/"
+  return window.location.pathname === '/' || window.location.pathname === '';
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -49,7 +57,10 @@ export default function RootLayout() {
           <Stack.Screen name="add-habit" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
+          {/* First screen of this group is where signed-out users land: the landing page on web "/", sign-in for deep links and native. */}
+          {landsOnWelcome() ? <Stack.Screen name="welcome" /> : null}
           <Stack.Screen name="sign-in" />
+          {landsOnWelcome() ? null : <Stack.Screen name="welcome" />}
         </Stack.Protected>
       </Stack>
     </QueryClientProvider>
