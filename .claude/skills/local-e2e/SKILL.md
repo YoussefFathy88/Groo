@@ -25,7 +25,7 @@ Goal: prove the change works for a real signed-in user, with real data, in both 
 ## 4. Sign in (email link via Mailpit)
 - Playwright: resize to 390x844, go to http://localhost:8081, type a test email (e.g. `joee.test@groo.test`), press Enter.
 - Get the link from Mailpit **in PowerShell** (the browser fetch is blocked by CORS):
-  `Invoke-RestMethod http://127.0.0.1:54324/api/v1/messages`, then `/api/v1/message/<ID>`, regex the `verify` URL from `.HTML`, replace `&amp;` with `&`.
+  `Invoke-RestMethod http://127.0.0.1:55324/api/v1/messages`, then `/api/v1/message/<ID>`, regex the `verify` URL from `.HTML`, replace `&amp;` with `&`.
 - Navigate Playwright to that link. It redirects back signed in (local `config.toml` allows `http://localhost:8081/**`).
 
 ## 5. Test the change
@@ -53,3 +53,4 @@ Goal: prove the change works for a real signed-in user, with real data, in both 
 
 ## Report
 List what you tested, the screenshots you checked, data rows confirmed, console result, and any bug found + fixed. Be honest about anything not tested.
+- Local ports moved to 553xx (2026-11-27): after a Windows restart, Hyper-V reserved 54168-54667, so `supabase start` failed with "bind: An attempt was made to access a socket in a way forbidden". Check reserved ranges with `netsh interface ipv4 show excludedportrange protocol=tcp`; if 553xx is ever reserved too, move the ports in `supabase/config.toml` again.
