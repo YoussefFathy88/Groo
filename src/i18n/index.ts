@@ -14,6 +14,8 @@ import landingEn from './features/landing.en.json';
 import profileAr from './features/profile.ar.json';
 import profileEn from './features/profile.en.json';
 import { isRTL, pickLanguage, type Language } from './language';
+import { loadSavedLanguage, saveLanguage } from './languagePreference';
+import { resolveLanguage } from '@/lib/profile';
 
 export { formatNumber, type Language } from './language';
 
@@ -34,6 +36,13 @@ export function applyDirection(language: Language) {
     return;
   }
   I18nManager.allowRTL(true);
+  // Takes effect after the next app reload (native cannot flip live).
+  I18nManager.forceRTL(rtl);
+}
+
+/** True when switching to this language needs an app reload to flip the layout (native only). */
+export function needsReloadFor(language: Language): boolean {
+  return Platform.OS !== 'web' && I18nManager.isRTL !== isRTL(language);
 }
 
 // Each feature keeps its own strings file (top-level keys must not clash with ar.json / en.json).
@@ -52,5 +61,21 @@ void i18n.use(initReactI18next).init({
 });
 
 applyDirection(language);
+
+/** Switch language now and remember the choice (it beats the phone language from now on). */
+export async function setAppLanguage(next: Language) {
+  await i18n.changeLanguage(next);
+  applyDirection(next);
+  await saveLanguage(next);
+}
+
+// A saved choice from an earlier visit replaces the phone language once storage has loaded.
+void loadSavedLanguage().then((saved) => {
+  const wanted = resolveLanguage(saved, getLocales()[0]?.languageCode);
+  if (saved && wanted !== i18n.language) {
+    void i18n.changeLanguage(wanted);
+    applyDirection(wanted);
+  }
+});
 
 export default i18n;

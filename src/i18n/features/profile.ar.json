@@ -1,1 +1,26 @@
-{}
+{
+  "profile": {
+    "title": "أنا",
+    "avatarLabel": "غيّر صورتك",
+    "nameLabel": "اسمك",
+    "namePlaceholder": "أصحابك ينادوك بإيه؟",
+    "edit": "عدّل الاسم",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "saved": "اتحفظ!",
+    "nameEmpty": "اكتب اسم الأول.",
+    "nameTooLong": "خليه أقل من ٣٠ حرف.",
+    "saveFailed": "معرفناش نحفظ. اتأكد من النت وجرّب تاني.",
+    "signedInAs": "داخل بحساب",
+    "pickTitle": "اختار صورتك",
+    "pickHint": "دوس على واحدة عشان تستخدمها.",
+    "avatarItem": "صورة {{n}}",
+    "close": "إغلاق",
+    "language": "اللغة",
+    "languageAr": "عربي",
+    "languageEn": "English",
+    "reloadHint": "قربنا! اقفل جرو وافتحه تاني عشان الاتجاه يتغير.",
+    "signOut": "تسجيل الخروج",
+    "about": "جرو · خطوات صغيرة، نمو حقيقي · الإصدار {{version}}"
+  }
+}
