@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/icons';
 import { Logo } from '@/components/Logo';
-import i18n, { applyDirection, type Language } from '@/i18n';
+import { setAppLanguage, type Language } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { isValidWaitlistEmail, normalizeEmail, waitlistErrorKey } from '@/lib/waitlist';
 
@@ -17,11 +17,6 @@ const FEATURES: { key: 'tap' | 'streak' | 'squad'; icon: IconName; color: string
   { key: 'streak', icon: 'sun', color: '#EE9603' },
   { key: 'squad', icon: 'heart', color: '#D9437E' },
 ];
-
-function switchLanguage(next: Language) {
-  void i18n.changeLanguage(next);
-  applyDirection(next);
-}
 
 function Waitlist({ lang }: { lang: Language }) {
   const { t } = useTranslation();
@@ -34,6 +29,7 @@ function Waitlist({ lang }: { lang: Language }) {
   const showInvalid = tried && !isValidWaitlistEmail(email);
 
   async function onJoin() {
+    if (busy) return;
     setTried(true);
     if (!isValidWaitlistEmail(email)) return;
     setBusy(true);
@@ -53,7 +49,7 @@ function Waitlist({ lang }: { lang: Language }) {
         <Text accessibilityRole="header" className="text-center font-extrabold text-2xl text-ink">
           {t('landing.waitlist.doneTitle')}
         </Text>
-        <Text className="text-center font-semibold text-base text-[#4A554F]">{t('landing.waitlist.doneBody')}</Text>
+        <Text className="text-center font-semibold text-base text-muted">{t('landing.waitlist.doneBody')}</Text>
       </View>
     );
   }
@@ -63,7 +59,7 @@ function Waitlist({ lang }: { lang: Language }) {
       <Text accessibilityRole="header" className="font-extrabold text-2xl text-ink">
         {t('landing.waitlist.title')}
       </Text>
-      <Text className="font-semibold text-base text-[#7A5A12]">{t('landing.waitlist.sub')}</Text>
+      <Text className="font-semibold text-base text-amber-ink">{t('landing.waitlist.sub')}</Text>
       <Text nativeID="waitlist-email-label" className="font-extrabold text-[15px] text-ink">
         {t('landing.waitlist.label')}
       </Text>
@@ -74,7 +70,7 @@ function Waitlist({ lang }: { lang: Language }) {
           value={email}
           onChangeText={setEmail}
           onSubmitEditing={onJoin}
-          placeholder="name@email.com"
+          placeholder={t('landing.waitlist.placeholder')}
           placeholderTextColor="#8C948F"
           keyboardType="email-address"
           autoCapitalize="none"
@@ -95,9 +91,9 @@ function Waitlist({ lang }: { lang: Language }) {
           <Text className="font-extrabold text-lg text-amber-ink">{t(busy ? 'landing.waitlist.sending' : 'landing.waitlist.button')}</Text>
         </Pressable>
       </View>
-      {showInvalid && <Text className="font-bold text-sm text-[#8A5A00]">{t('landing.waitlist.errors.invalid')}</Text>}
+      {showInvalid && <Text className="font-bold text-sm text-amber-ink">{t('landing.waitlist.errors.invalid')}</Text>}
       {errorKey && (
-        <Text accessibilityLiveRegion="polite" className="font-bold text-sm text-[#8A5A00]">
+        <Text accessibilityLiveRegion="polite" className="font-bold text-sm text-amber-ink">
           {t(errorKey)}
         </Text>
       )}
@@ -115,11 +111,6 @@ export default function Welcome() {
       <Head>
         <title>{t('landing.metaTitle')}</title>
         <meta name="description" content={t('landing.metaDescription')} />
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="Groo" />
-        <meta property="og:title" content={t('landing.metaTitle')} />
-        <meta property="og:description" content={t('landing.metaDescription')} />
-        <meta name="twitter:card" content="summary" />
       </Head>
       <ScrollView contentContainerClassName="grow items-center px-4 pb-10 pt-4">
         <View className="w-full max-w-[960px] gap-10">
@@ -127,7 +118,7 @@ export default function Welcome() {
             <Logo height={40} />
             <Pressable
               accessibilityRole="button"
-              onPress={() => switchLanguage(other)}
+              onPress={() => void setAppLanguage(other)}
               className="min-h-12 min-w-12 items-center justify-center rounded-2xl border-2 border-b-4 border-line bg-white px-4 active:translate-y-0.5"
             >
               <Text className="font-extrabold text-base text-ink">{t('landing.langToggle')}</Text>
@@ -138,7 +129,7 @@ export default function Welcome() {
             <Text accessibilityRole="header" className="max-w-[640px] text-center font-extrabold text-4xl text-ink md:text-5xl">
               {t('landing.hero.title')}
             </Text>
-            <Text className="max-w-[520px] text-center font-semibold text-lg text-[#4A554F]">{t('landing.hero.sub')}</Text>
+            <Text className="max-w-[520px] text-center font-semibold text-lg text-muted">{t('landing.hero.sub')}</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/sign-in')}
@@ -158,7 +149,7 @@ export default function Welcome() {
                 <Text accessibilityRole="header" className="font-extrabold text-xl text-ink">
                   {t(`landing.features.${f.key}.title`)}
                 </Text>
-                <Text className="font-semibold text-base text-[#4A554F]">{t(`landing.features.${f.key}.body`)}</Text>
+                <Text className="font-semibold text-base text-muted">{t(`landing.features.${f.key}.body`)}</Text>
               </View>
             ))}
           </View>

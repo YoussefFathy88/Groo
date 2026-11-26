@@ -18,6 +18,7 @@
       "title": "Get notified when the Android & iPhone apps launch",
       "sub": "Leave your email and we'll tell you the day they're ready. Nothing else.",
       "label": "Your email",
+      "placeholder": "name@email.com",
       "button": "Notify me",
       "sending": "Sending...",
       "doneTitle": "You're on the list!",

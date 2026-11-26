@@ -9,22 +9,21 @@ import {
   useFonts,
 } from '@expo-google-fonts/baloo-bhaijaan-2';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
+import { saveNextPath, takeNextPath } from '@/lib/nextPath';
 import { queryClient } from '@/lib/queryClient';
 import { useSession } from '@/lib/useSession';
 
 void SplashScreen.preventAutoHideAsync();
 
-/** Web only: a signed-out visit to the site root shows the landing page. Deep links (/join/...) still go to sign-in. */
-function landsOnWelcome(): boolean {
-  if (Platform.OS !== 'web') return false;
-  if (typeof window === 'undefined') return true; // static export of "/"
-  return window.location.pathname === '/' || window.location.pathname === '';
-}
+const IS_WEB = Platform.OS === 'web';
+const ENTRY_PATH = IS_WEB && typeof window !== 'undefined' ? window.location.pathname : '/';
+/** Web only: a signed-out visit to the site root shows the landing page. Deep links (/join/...) still go to sign-in. Computed once. */
+const LANDS_ON_WELCOME = IS_WEB && (typeof window === 'undefined' || ENTRY_PATH === '/' || ENTRY_PATH === '');
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -45,6 +44,23 @@ export default function RootLayout() {
     if (session.status === 'signedOut') queryClient.clear();
   }, [session.status]);
 
+  // Web: remember a deep link across sign-in and return to it after. Signing out returns to the landing page.
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (!IS_WEB) return;
+    if (session.status === 'signedOut') {
+      saveNextPath(ENTRY_PATH);
+      if (wasSignedIn.current) {
+        wasSignedIn.current = false;
+        router.replace('/welcome');
+      }
+    } else if (session.status === 'signedIn') {
+      wasSignedIn.current = true;
+      const next = takeNextPath();
+      if (next) router.replace(next as never);
+    }
+  }, [session.status]);
+
   // Wait for the font (no fallback flash) and the saved session (no sign-in flash).
   if (!ready) return null;
 
@@ -59,9 +75,9 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           {/* First screen of this group is where signed-out users land: the landing page on web "/", sign-in for deep links and native. */}
-          {landsOnWelcome() ? <Stack.Screen name="welcome" /> : null}
+          {LANDS_ON_WELCOME ? <Stack.Screen name="welcome" /> : null}
           <Stack.Screen name="sign-in" />
-          {landsOnWelcome() ? null : <Stack.Screen name="welcome" />}
+          {LANDS_ON_WELCOME ? null : <Stack.Screen name="welcome" />}
         </Stack.Protected>
       </Stack>
     </QueryClientProvider>

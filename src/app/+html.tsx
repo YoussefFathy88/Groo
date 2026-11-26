@@ -21,8 +21,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:site_name" content="Groo" />
         <meta property="og:title" content={landing.metaTitle} />
         <meta property="og:description" content={landing.metaDescription} />
+        <meta property="og:image" content="/favicon-512.png" />
         <meta name="twitter:card" content="summary" />
-        <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
