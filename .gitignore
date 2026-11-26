@@ -47,3 +47,6 @@ supabase/.temp/
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# Sub-agent git worktrees
+.claude/worktrees/

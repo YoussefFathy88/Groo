@@ -36,7 +36,30 @@
     "cardHintUndo": "Tap again to undo",
     "saveError": "Couldn't save that. Try again.",
     "saveOffline": "No internet right now. Try again.",
-    "pastYesterday": "Logging for yesterday. It still counts!"
+    "pastYesterday": "Logging for yesterday. It still counts!",
+    "cheers": [
+      "Nice one!",
+      "Let's gooo!",
+      "Small step, big win",
+      "Crushing it!",
+      "Nobody does it like you",
+      "Look at you go!",
+      "Keep it up, you got this",
+      "One more step, love it",
+      "Day by day, you grow"
+    ],
+    "progressMsg": "{{msg}} {{count}}/{{target}}",
+    "allDone": "All {{n}} done! Legend",
+    "comeback": "Day 1 of your comeback!",
+    "freshStart": "Fresh start",
+    "streakLabel_one": "{{n}}-day streak",
+    "streakLabel_other": "{{n}}-day streak",
+    "bestStreakChip_one": "{{n}} day",
+    "bestStreakChip_other": "{{n}} days",
+    "bestStreakLabel": "Best streak: {{days}}",
+    "pointsChip_one": "{{n}} pt",
+    "pointsChip_other": "{{n}} pts",
+    "pointsLabel": "{{n}} points this week"
   },
   "addHabit": {
     "title": "New habit",
@@ -112,6 +135,27 @@
       "sport": "Daily workout",
       "days_one": "{{n}} day",
       "days_other": "{{n}} days"
+    }
+  },
+  "welcome": {
+    "title": "Welcome back! Every day is a fresh start",
+    "sub": "Log what you remember from the days you missed. It still counts.",
+    "close": "Close"
+  },
+  "milestone": {
+    "days_one": "{{n}} day",
+    "days_other": "{{n}} days",
+    "keepGoing": "Keep going",
+    "close": "Close",
+    "hint": "Esc or clicking outside also closes it",
+    "msg": {
+      "3": "3 in a row! Great start",
+      "7": "A full week! You mean it",
+      "14": "Two weeks! It's a habit now",
+      "30": "A whole month! So proud of you",
+      "60": "Two months! Role model",
+      "100": "100 days! Legend",
+      "365": "A whole year! No words"
     }
   }
 }

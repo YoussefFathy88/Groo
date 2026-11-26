@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
@@ -9,19 +9,35 @@ import { FixCountSheet } from '@/components/FixCountSheet';
 import { HabitCard } from '@/components/HabitCard';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
+import { type Celebration, MilestoneCelebration } from '@/components/MilestoneCelebration';
 import { Screen } from '@/components/Screen';
+import { StatChips } from '@/components/StatChips';
+import { WelcomeBack } from '@/components/WelcomeBack';
+import { formatNumber, type Language } from '@/i18n/language';
 import { clearAddedToast, useAddedToast } from '@/lib/addedToast';
-import { type LocalDate } from '@/lib/dates';
+import { addDays, type LocalDate } from '@/lib/dates';
+import { feedbackFor, isFreshStart, nextMessageIndex, shouldShowWelcomeBack } from '@/lib/feedback';
 import type { Habit } from '@/lib/habits';
+import {
+  anyLoggedOn,
+  bestCurrentStreak,
+  streakChange,
+  streaksByHabit,
+  weekPoints,
+} from '@/lib/history';
 import { clampCount, countsByHabit, stepDay, tapResult } from '@/lib/logging';
-import { useCheckIns, useSetCount } from '@/lib/useCheckIns';
+import type { Streak } from '@/lib/streaks';
+import { useCheckIns, useHistory, useSetCount } from '@/lib/useCheckIns';
 import { saveErrorKey, useHabits } from '@/lib/useHabits';
-import { useToday } from '@/lib/useToday';
+import { deviceTimeZone, useToday } from '@/lib/useToday';
+import { useWelcomeDismissal } from '@/lib/useWelcomeBack';
 
 const openAddHabit = () => router.push('/add-habit');
 
 export default function Today() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as Language;
+  const n = (v: number) => formatNumber(v, lang);
   const { width } = useWindowDimensions();
   // On desktop the logo already sits in the side nav.
   const showLogo = width < 768;
@@ -31,7 +47,7 @@ export default function Today() {
   // null = follow today (rolls over at local midnight).
   const [picked, setPicked] = useState<LocalDate | null>(null);
   const date = picked && picked < today ? picked : today;
-  const [message, showMessage] = useLogMessage();
+  const [message, showMessage, hideMessage] = useLogMessage();
   const checkIns = useCheckIns(date);
   const counts = countsByHabit(checkIns.data ?? []);
   const setCount = useSetCount({
@@ -43,13 +59,88 @@ export default function Today() {
   const [fixId, setFixId] = useState<string | null>(null);
   const fixHabit = habits.data?.find((h) => h.id === fixId) ?? null;
 
+  // Streaks + points come from the last 400 days of check-ins (one cached query).
+  // The phone's timezone, read once per day (it only matters for habit start days).
+  const timeZone = useMemo(() => (today ? deviceTimeZone() : 'UTC'), [today]);
+  const history = useHistory(today);
+  const rows = history.data;
+  const stats = useMemo(
+    () =>
+      rows && habits.data
+        ? {
+            streaks: streaksByHabit(habits.data, rows, today, timeZone),
+            points: weekPoints(habits.data, rows, today),
+            loggedToday: anyLoggedOn(rows, today),
+            loggedYesterday: anyLoggedOn(rows, addDays(today, -1)),
+          }
+        : null,
+    [habits.data, rows, today, timeZone],
+  );
+  const streaks: Record<string, Streak> | null = stats?.streaks ?? null;
+  const welcome = useWelcomeDismissal();
+  const showWelcome =
+    !!stats &&
+    welcome.loaded &&
+    shouldShowWelcomeBack({
+      streaks: Object.values(stats.streaks),
+      loggedYesterday: stats.loggedYesterday,
+      loggedToday: stats.loggedToday,
+      dismissedOn: welcome.dismissedOn,
+      today,
+    });
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  // `logged` = the tap added +1 (sparkle); undo and full taps only pop.
+  const [pop, setPop] = useState({ id: '', n: 0, logged: false });
+  const lastCheer = useRef<number | null>(null);
+  // Each milestone is celebrated once per habit per day (an undo + redo doesn't repeat it).
+  const celebrated = useRef(new Set<string>());
+
+  const cheer = () => {
+    const list = t('today.cheers', { returnObjects: true }) as unknown;
+    if (!Array.isArray(list) || list.length === 0) return '';
+    const i = nextMessageIndex(list.length, lastCheer.current);
+    lastCheer.current = i;
+    return String(list[i]);
+  };
+  const progressMsg = (count: number, target: number) =>
+    t('today.progressMsg', { msg: cheer(), count: n(count), target: n(target) });
+
   const save = (habit: Habit, count: number) =>
     setCount.mutate({ habitId: habit.id, date, count: clampCount(count, habit.daily_target) });
 
   const tap = (habit: Habit) => {
-    const result = tapResult(counts[habit.id] ?? 0, habit.daily_target);
-    if (result.kind === 'add') save(habit, result.next);
-    else if (result.kind === 'undo') {
+    const prevCount = counts[habit.id] ?? 0;
+    const target = habit.daily_target;
+    const result = tapResult(prevCount, target);
+    setPop((p) => ({ id: habit.id, n: p.n + 1, logged: result.kind === 'add' }));
+    if (result.kind === 'add') {
+      // Streak before/after, from the history as it was before this tap.
+      const change = rows ? streakChange(habit, rows, date, result.next, today, timeZone) : null;
+      save(habit, result.next);
+      const fb = feedbackFor({
+        prevCount,
+        nextCount: result.next,
+        target,
+        isToday: date === today,
+        prevStreak: change?.prev ?? null,
+        nextStreak: change?.next ?? null,
+        comeback: showWelcome,
+      });
+      // Today's first log uses up the welcome card, whatever message it gets.
+      if (showWelcome && date === today) welcome.dismiss(today);
+      if (fb.kind === 'milestone') {
+        const seen = `${habit.id}:${today}:${fb.days}`;
+        if (!celebrated.current.has(seen)) {
+          celebrated.current.add(seen);
+          hideMessage();
+          setCelebration({ habitName: habit.name, days: fb.days });
+        } else showMessage(target > 1 ? progressMsg(result.next, target) : cheer(), true);
+      } else if (fb.kind === 'comeback') {
+        showMessage(t('today.comeback'), true);
+      } else if (fb.kind === 'progress') showMessage(progressMsg(result.next, target), true);
+      else if (fb.kind === 'allDone') showMessage(t('today.allDone', { n: n(target) }), true);
+      else showMessage(cheer(), true);
+    } else if (result.kind === 'undo') {
       save(habit, 0);
       showMessage(t('today.undone'));
     } else showMessage(t('today.fullHint'));
@@ -62,8 +153,18 @@ export default function Today() {
           <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
             {t('today.title')}
           </Text>
-          {showLogo && <Logo height={26} />}
+          <View className="flex-row items-center gap-2.5">
+            {stats && habits.data && habits.data.length > 0 && (
+              <StatChips
+                bestStreak={bestCurrentStreak(stats.streaks)}
+                points={stats.points}
+                wide={!showLogo}
+              />
+            )}
+            {showLogo && <Logo height={26} />}
+          </View>
         </View>
+        {showWelcome && <WelcomeBack onClose={() => welcome.dismiss(today)} />}
         <AddedToast />
         {habits.isPending ? (
           <ActivityIndicator color="#15A655" className="py-10" />
@@ -97,6 +198,9 @@ export default function Today() {
               habits={habits.data}
               columns={columns}
               counts={counts}
+              streaks={streaks}
+              isToday={date === today}
+              pop={pop}
               onTap={tap}
               onFix={(h) => setFixId(h.id)}
             />
@@ -110,24 +214,34 @@ export default function Today() {
         />
       </Screen>
       <LogMessage text={message} />
+      <MilestoneCelebration celebration={celebration} onClose={() => setCelebration(null)} />
     </View>
   );
 }
 
-/** One short message at a time (undo, full hint, save error). Hides after 2.5 s. */
-function useLogMessage(): [{ text: string; id: number } | null, (text: string) => void] {
-  const [message, setMessage] = useState<{ text: string; id: number } | null>(null);
+type Message = { text: string; id: number; cheer: boolean };
+
+/**
+ * One short message at a time (check-in cheer, undo, full hint, save error). Hides after 2.5 s.
+ * `cheer` = a check-in message: shown with the green check.
+ */
+function useLogMessage(): [Message | null, (text: string, cheer?: boolean) => void, () => void] {
+  const [message, setMessage] = useState<Message | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const show = (text: string) => {
+  const show = (text: string, cheer = false) => {
     clearTimeout(timer.current);
-    setMessage({ text, id: Date.now() });
+    setMessage({ text, id: Date.now(), cheer });
     timer.current = setTimeout(() => setMessage(null), 2500);
   };
-  return [message, show];
+  const hide = () => {
+    clearTimeout(timer.current);
+    setMessage(null);
+  };
+  return [message, show, hide];
 }
 
-function LogMessage({ text }: { text: { text: string; id: number } | null }) {
+function LogMessage({ text }: { text: Message | null }) {
   if (!text) return null;
   return (
     // Floats above the grid so it is seen however far the list is scrolled.
@@ -139,8 +253,13 @@ function LogMessage({ text }: { text: { text: string; id: number } | null }) {
       pointerEvents="none"
       style={{ position: 'absolute', bottom: 16, left: 16, right: 16, alignItems: 'center' }}
     >
-      <View className="w-full max-w-[360px] items-center rounded-2xl border-2 border-b-[5px] border-line bg-white px-4 py-3">
-        <Text className="text-center font-extrabold text-base text-ink">{text.text}</Text>
+      <View className="w-full max-w-[340px] flex-row items-center justify-center gap-2 rounded-[18px] border-2 border-b-[5px] border-line bg-white px-4 py-3">
+        {text.cheer && (
+          <View className="h-[26px] w-[26px] items-center justify-center rounded-full bg-green">
+            <Icon name="check" color="#FFFFFF" size={14} strokeWidth={3.5} />
+          </View>
+        )}
+        <Text className="shrink text-center font-extrabold text-base text-ink">{text.text}</Text>
       </View>
     </Animated.View>
   );
@@ -175,11 +294,14 @@ type GridProps = {
   habits: Habit[];
   columns: number;
   counts: Record<string, number>;
+  streaks: Record<string, Streak> | null;
+  isToday: boolean;
+  pop: { id: string; n: number; logged: boolean };
   onTap: (habit: Habit) => void;
   onFix: (habit: Habit) => void;
 };
 
-function HabitGrid({ habits, columns, counts, onTap, onFix }: GridProps) {
+function HabitGrid({ habits, columns, counts, streaks, isToday, pop, onTap, onFix }: GridProps) {
   const cells: Cell[] = [
     ...habits.map((habit) => ({ kind: 'habit' as const, habit })),
     { kind: 'add' },
@@ -198,6 +320,12 @@ function HabitGrid({ habits, columns, counts, onTap, onFix }: GridProps) {
                 key={cell.habit.id}
                 habit={cell.habit}
                 count={counts[cell.habit.id] ?? 0}
+                streak={streaks?.[cell.habit.id]?.current ?? 0}
+                freshStart={
+                  isToday && isFreshStart(streaks?.[cell.habit.id], counts[cell.habit.id] ?? 0)
+                }
+                pop={pop.id === cell.habit.id ? pop.n : 0}
+                sparkle={pop.id === cell.habit.id && pop.logged}
                 onTap={() => onTap(cell.habit)}
                 onFix={() => onFix(cell.habit)}
               />

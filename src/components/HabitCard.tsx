@@ -1,27 +1,58 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import type { Language } from '@/i18n/language';
 import { formatNumber } from '@/i18n/language';
 import { habitColor } from '@/lib/habitIcons';
 import type { Habit } from '@/lib/habits';
 
+import { Flame, SparkleRays } from './Flame';
 import { Icon } from './Icon';
 import { IconBox } from './IconBox';
 
 type Props = {
   habit: Habit;
   count: number;
+  /** Current personal streak (today's). Hidden when 0. */
+  streak: number;
+  /** Streak broke and nothing logged: status says "Fresh start" instead of "Tap me". */
+  freshStart?: boolean;
+  /** Goes up on every tap of this card; each change plays the pop. */
+  pop: number;
+  /** The last tap logged something (+1): add the sparkle burst. Not on undo or a full tap. */
+  sparkle?: boolean;
   onTap: () => void;
   /** Multi-count only: open the −/+ fix sheet. */
   onFix?: () => void;
 };
 
+const ICON = 48;
+const RAYS = 90;
+const ease = Easing.out(Easing.quad);
+
 /**
  * Today grid card. Tap = log (+1 / undo). Long-press a multi-count habit = fix sheet.
  * Done: white card + green check badge, icon box in the habit color. Never red.
+ * Every tap pops the card (scale ~1.09 + small tilt, 0.4 s); a log adds a sparkle burst.
  */
-export function HabitCard({ habit, count, onTap, onFix }: Props) {
+export function HabitCard({
+  habit,
+  count,
+  streak,
+  freshStart,
+  pop,
+  sparkle = false,
+  onTap,
+  onFix,
+}: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const target = habit.daily_target;
@@ -31,60 +62,136 @@ export function HabitCard({ habit, count, onTap, onFix }: Props) {
   const n = (v: number) => formatNumber(v, lang);
   const progress = t('today.progress', { count: n(Math.min(count, target)), target: n(target) });
 
+  const scale = useSharedValue(1);
+  const tilt = useSharedValue(0);
+  const spark = useSharedValue(1);
+
+  useEffect(() => {
+    if (pop === 0) return;
+    // Alternate the tilt side on each tap, like the prototype.
+    const side = pop % 2 === 0 ? 1.5 : -1.5;
+    scale.set(
+      withSequence(
+        withTiming(1.09, { duration: 140, easing: ease }),
+        withTiming(0.97, { duration: 140, easing: ease }),
+        withTiming(1, { duration: 120, easing: ease }),
+      ),
+    );
+    tilt.set(
+      withSequence(
+        withTiming(side, { duration: 140, easing: ease }),
+        withTiming(0, { duration: 260, easing: ease }),
+      ),
+    );
+    spark.set(0);
+    spark.set(withTiming(1, { duration: 600, easing: ease }));
+  }, [pop, scale, tilt, spark]);
+
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
+  }));
+  const sparkStyle = useAnimatedStyle(() => ({
+    opacity: 1 - spark.get(),
+    transform: [{ scale: 0.3 + 1.2 * spark.get() }],
+  }));
+
+  const status = done
+    ? multi
+      ? `${t('today.done')} ${progress}`
+      : t('today.done')
+    : multi
+      ? null
+      : freshStart
+        ? t('today.freshStart')
+        : t('today.tapMe');
+  const streakText = streak > 0 ? t('today.streakLabel', { count: streak, n: n(streak) }) : '';
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('today.cardLabel', {
-        name: habit.name,
-        count: n(count),
-        target: n(target),
-      })}
-      accessibilityHint={done && !multi ? t('today.cardHintUndo') : t('today.cardHintAdd')}
-      accessibilityState={{ checked: done, disabled: saving }}
-      accessibilityActions={
-        multi && onFix ? [{ name: 'longpress', label: t('today.fixAction') }] : undefined
-      }
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'longpress') onFix?.();
-      }}
-      disabled={saving}
-      onPress={onTap}
-      onLongPress={multi ? onFix : undefined}
-      delayLongPress={450}
-      className="min-h-[124px] min-w-0 flex-1 basis-0 justify-between gap-3 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4 active:translate-y-0.5"
-      style={{ userSelect: 'none' }}
-    >
-      {done && (
-        <View className="absolute end-3 top-3 h-7 w-7 items-center justify-center rounded-full border-2 border-green-dark bg-green">
-          <Icon name="check" color="#FFFFFF" size={16} strokeWidth={3.5} />
-        </View>
-      )}
-      <IconBox icon={habit.icon} size={48} solid={done} />
-      <View className="gap-1">
-        <Text numberOfLines={2} className="text-start font-extrabold text-lg text-ink">
-          {habit.name}
-        </Text>
-        {multi && !done ? (
-          <View className="flex-row items-center gap-2">
-            <View className="h-3 flex-1 overflow-hidden rounded-full bg-[#EEEEEE]">
-              <View
-                className="h-full rounded-full"
-                style={{
-                  width: `${(100 * count) / target}%`,
-                  backgroundColor: habitColor(habit.icon),
-                }}
-              />
-            </View>
-            <Text className="font-extrabold text-sm text-ink">{progress}</Text>
+    // NativeWind classes don't apply on Animated.View: layout goes in style.
+    <Animated.View style={[{ flex: 1, flexBasis: 0, minWidth: 0 }, popStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[
+          t('today.cardLabel', { name: habit.name, count: n(count), target: n(target) }),
+          streakText,
+        ]
+          .filter(Boolean)
+          .join(lang === 'ar' ? '، ' : ', ')}
+        accessibilityHint={done && !multi ? t('today.cardHintUndo') : t('today.cardHintAdd')}
+        accessibilityState={{ checked: done, disabled: saving }}
+        accessibilityActions={
+          multi && onFix ? [{ name: 'longpress', label: t('today.fixAction') }] : undefined
+        }
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'longpress') onFix?.();
+        }}
+        disabled={saving}
+        onPress={onTap}
+        onLongPress={multi ? onFix : undefined}
+        delayLongPress={450}
+        className="min-h-[124px] flex-1 justify-between gap-3 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4 active:translate-y-0.5"
+        style={{ userSelect: 'none' }}
+      >
+        {done && (
+          <View className="absolute end-3 top-3 h-7 w-7 items-center justify-center rounded-full border-2 border-green-dark bg-green">
+            <Icon name="check" color="#FFFFFF" size={16} strokeWidth={3.5} />
           </View>
-        ) : (
-          <Text
-            className={`text-start font-extrabold text-sm ${done ? 'text-green-dark' : 'text-muted'}`}
-          >
-            {done ? (multi ? `${t('today.done')} ${progress}` : t('today.done')) : t('today.tapMe')}
-          </Text>
         )}
-      </View>
-    </Pressable>
+        <View style={{ width: ICON, height: ICON }}>
+          <IconBox icon={habit.icon} size={ICON} solid={done} />
+          {pop > 0 && sparkle && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  top: (ICON - RAYS) / 2,
+                  start: (ICON - RAYS) / 2,
+                  width: RAYS,
+                  height: RAYS,
+                },
+                sparkStyle,
+              ]}
+            >
+              <SparkleRays size={RAYS} />
+            </Animated.View>
+          )}
+        </View>
+        <View className="gap-1">
+          <Text numberOfLines={2} className="text-start font-extrabold text-lg text-ink">
+            {habit.name}
+          </Text>
+          {multi && !done && (
+            <View className="flex-row items-center gap-2">
+              <View className="h-3 flex-1 overflow-hidden rounded-full bg-[#EEEEEE]">
+                <View
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${(100 * count) / target}%`,
+                    backgroundColor: habitColor(habit.icon),
+                  }}
+                />
+              </View>
+              <Text className="font-extrabold text-sm text-ink">{progress}</Text>
+            </View>
+          )}
+          {(status !== null || streak > 0) && (
+            <View className="flex-row items-center justify-between gap-1.5">
+              <Text
+                className={`flex-1 text-start font-extrabold text-sm ${done ? 'text-green-dark' : 'text-muted'}`}
+              >
+                {status ?? ''}
+              </Text>
+              {streak > 0 && (
+                <View className="flex-row items-center gap-0.5">
+                  <Flame size={16} />
+                  <Text className="font-extrabold text-sm text-ink">{n(streak)}</Text>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }

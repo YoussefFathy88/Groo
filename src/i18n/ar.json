@@ -36,7 +36,42 @@
     "cardHintUndo": "دوس تاني عشان ترجّعها",
     "saveError": "معرفناش نحفظها. جرب تاني.",
     "saveOffline": "مفيش نت دلوقتي. جرب تاني.",
-    "pastYesterday": "بتسجّل لإمبارح. لسه بيتحسب!"
+    "pastYesterday": "بتسجّل لإمبارح. لسه بيتحسب!",
+    "cheers": [
+      "عاش يا بطل!",
+      "إيه الحلاوة دي!",
+      "خطوة صغيرة، فرق كبير",
+      "كده الشغل!",
+      "مفيش زيك النهارده",
+      "جامد جدًا!",
+      "استمر كده، إنت ماشي صح",
+      "كمّل يا وحش!",
+      "يوم ورا يوم، وإنت بتكبر"
+    ],
+    "progressMsg": "{{msg}} {{count}}/{{target}}",
+    "allDone": "خلّصت الـ{{n}}! إنت جامد",
+    "comeback": "أول يوم في البداية الجديدة!",
+    "freshStart": "يلا نبدأ",
+    "streakLabel_zero": "{{n}} يوم ورا بعض",
+    "streakLabel_one": "يوم ورا بعض",
+    "streakLabel_two": "يومين ورا بعض",
+    "streakLabel_few": "{{n}} أيام ورا بعض",
+    "streakLabel_many": "{{n}} يوم ورا بعض",
+    "streakLabel_other": "{{n}} يوم ورا بعض",
+    "bestStreakChip_zero": "{{n}} يوم",
+    "bestStreakChip_one": "{{n}} يوم",
+    "bestStreakChip_two": "{{n}} يوم",
+    "bestStreakChip_few": "{{n}} أيام",
+    "bestStreakChip_many": "{{n}} يوم",
+    "bestStreakChip_other": "{{n}} يوم",
+    "bestStreakLabel": "أطول سلسلة شغالة: {{days}}",
+    "pointsChip_zero": "{{n}} نقطة",
+    "pointsChip_one": "{{n}} نقطة",
+    "pointsChip_two": "{{n}} نقطة",
+    "pointsChip_few": "{{n}} نقط",
+    "pointsChip_many": "{{n}} نقطة",
+    "pointsChip_other": "{{n}} نقطة",
+    "pointsLabel": "{{n}} نقطة الأسبوع ده"
   },
   "addHabit": {
     "title": "عادة جديدة",
@@ -120,6 +155,31 @@
       "days_many": "{{n}} يوم",
       "days_other": "{{n}} يوم",
       "days_zero": "{{n}} يوم"
+    }
+  },
+  "welcome": {
+    "title": "وحشتنا! كل يوم بداية جديدة",
+    "sub": "سجّل اللي فاكره من الأيام اللي فاتت، لسه بيتحسب.",
+    "close": "اقفل"
+  },
+  "milestone": {
+    "days_zero": "{{n}} يوم",
+    "days_one": "{{n}} يوم",
+    "days_two": "{{n}} يوم",
+    "days_few": "{{n}} أيام",
+    "days_many": "{{n}} يوم",
+    "days_other": "{{n}} يوم",
+    "keepGoing": "يلا نكمّل",
+    "close": "اقفل",
+    "hint": "Esc أو كليك برّه يقفلها كمان",
+    "msg": {
+      "3": "تلات أيام ورا بعض! بداية حلوة",
+      "7": "أسبوع كامل! إنت مش بتهزر",
+      "14": "أسبوعين! بقت عادة خلاص",
+      "30": "شهر كامل! فخورين بيك",
+      "60": "شهرين! إنت قدوة",
+      "100": "١٠٠ يوم! أسطورة",
+      "365": "سنة كاملة! مفيش كلام يوصف"
     }
   }
 }

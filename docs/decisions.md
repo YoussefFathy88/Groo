@@ -101,7 +101,10 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-26 | Milestone celebration | Full-screen overlay: big flame with the day count, confetti, habit name, milestone message, one "Keep going" button (1A). Desktop: same as a centered dialog. |
 | 2026-11-26 | Multi-count messages | A message on every tap, with the count ("Nice one! 3/5"); "All 5 done!" when full (2A). |
 | 2026-11-26 | Welcome back | After a break: warm amber card "Welcome back! Every day is a fresh start" + "log what you remember", closable; first log shows "Day 1 of your comeback!". Never red. |
+| 2026-11-26 | Welcome back trigger (Developer default) | Shows only when nothing at all was logged yesterday, a habit lost its streak, and nothing is logged today yet. Once closed, gone for the day. |
 | 2026-11-26 | Streak on cards | Each habit card shows a small amber flame + current streak number (bottom end). |
+| 2026-11-26 | Groups data (Developer default, review at demo) | Tables: groups, group_members (role = owner/member is the only owner record; owner leaving or deleting the account hands the group to the longest member; last one out deletes it), group_habits (habit_id + owner), reactions (cheer/nudge per local_date instead of checkin_id; 1 cheer + 1 nudge per friend per day), revives (new table, 3/month, only for logs >2 days late). Invite code 8 chars (no 0/O/1/I), shown XXXX-XXXX. |
+| 2026-11-26 | Leaderboard scope (Developer default, review at demo) | Weekly boards only for fixed categories (Prayer, Quran, Sport); custom habits are shared but not ranked. A member appears on a board only if they share a habit in that category; points count from their join day. "n of m logged" counts members who share at least one habit. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)
