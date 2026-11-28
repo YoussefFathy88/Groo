@@ -110,6 +110,12 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-27 | Group data window (Developer default) | Group data window (Developer default): friends' check-ins load for the last 90 days; longer group streaks show 90+. |
 | 2026-11-29 | M1 demo | Joee ran the local demo: approved, no feedback. All "Developer default" rows and "review at demo" screens stand as built. |
 | 2026-11-29 | Feature gate | Every feature passes Developer → Tester → Reviewer → back to Developer until green (rule in `.claude/rules/collaboration.md`). |
+| 2026-11-29 | Launch scope | Before launch: streaks (built) + Tasks + reminders + MCP server. Joee: "I don't want people confused with a lot of features and busy UI". Order: Tasks → reminders + MCP → Gate → launch. |
+| 2026-11-29 | Tasks (D1A) | One Tasks feature: a task with a day shows on Today (daily to-do); a task without a day waits in "Later" (backlog). Add = one text box + Enter. |
+| 2026-11-29 | Tasks place (D2A) | Today screen: habits on top, "Today's tasks" below. New 4th tab "Tasks" (Today, Tasks, Squad, Me) with "Coming up" (dated) and "Later" (no date). |
+| 2026-11-29 | Reminders (D3A) | A task can have a day (no time). One morning reminder lists today's habits + tasks. Built together with the MCP server part (both need a server). Replaces the open "web daily reminder" question. |
+| 2026-11-29 | Tasks privacy (D4A) | Tasks are private: no points, no streaks, never shared with groups. |
+| 2026-11-29 | MCP scope (D5A) | Claude / ChatGPT via MCP: read + log habits, add / list / complete tasks. Each person reaches only their own account (OAuth). No groups, cheers or nudges in v1. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)

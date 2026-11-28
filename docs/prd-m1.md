@@ -95,6 +95,21 @@ Acceptance:
 
 ### 9. Reminders
 - One daily reminder at a user-picked time. `DECIDED`. Web push support is limited; native is better.
+- It lists today's habits + today's tasks (2026-11-29, D3A). Tasks have a day, never a time. `DECIDED`
+
+### 11. Tasks (added 2026-11-29, D1A/D2A/D4A)
+- One private task list. A task with a day shows under "Today's tasks" on the Today screen (daily to-do); no day = "Later" (backlog). `DECIDED`
+- Add a task = one text box + Enter. Optional day. Tap to complete, tap again to undo. `DECIDED`
+- 4th tab "Tasks": "Coming up" (dated) and "Later" (no date). Tabs: Today, Tasks, Squad, Me. `DECIDED`
+- No points, no streaks, never shared with groups. `DECIDED`
+
+Acceptance:
+- Adding a task takes 1 input and Enter. Completing a task = 1 tap.
+- The Today screen stays calm: habits first, tasks below, no extra buttons.
+
+### 12. MCP server (added 2026-11-29, D5A)
+- Claude / ChatGPT connect to Groo and: read + log habits, add / list / complete tasks. `DECIDED`
+- Each person signs in (OAuth) and reaches only their own data. No groups, cheers, nudges in v1. `DECIDED`
 
 ### 10. Landing page + waitlist
 - Public landing page with waitlist, tied to a launch video. `DECIDED`
@@ -104,7 +119,7 @@ Acceptance:
 ---
 
 ## Out of scope (M1)
-- Todos, AI chat, weight tracker, Quran study tracker (M2)
+- AI chat, weight tracker, Quran study tracker (M2). (Todos moved into M1 as Tasks, 2026-11-29.)
 - Payments / premium
 - Verified "Tracked" habits, photo proof (M3)
 - Health integrations, store releases (M4)
