@@ -1,11 +1,12 @@
 # Groo: Progress (read first, every session)
 
-Last updated: 2026-11-27 · Branch: `feature/m1-launch` (from `claude/keen-ride-3fn08i`, not pushed) · Keep this file under ~80 lines.
+Last updated: 2026-11-29 · Branch: `feature/m1-launch` (from `claude/keen-ride-3fn08i`, not pushed) · Keep this file under ~80 lines.
 
 ## Where we are
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
-build with recommended defaults in developer → reviewer → tester sub-agent loops (Joee, 2026-11-26).
-Now: **M1 built locally, demo ready** (`docs/demo-m1.md`). Waiting for Joee's demo feedback.
+build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
+(Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
+Now: **M1 demo approved by Joee (2026-11-29, no feedback).** Next: Phase F, the Gate before real users.
 
 ## Done
 - Phase 0 + Slice 1 steps 1-4 (app frame, email-link sign-in, add habit, one-tap logging, day switcher).
@@ -23,14 +24,14 @@ Now: **M1 built locally, demo ready** (`docs/demo-m1.md`). Waiting for Joee's de
 - Rules: `Office\agents\developer.md` + `.claude/rules/collaboration.md` (planning → development phases).
 
 ## Next steps
-1. Joee reviews the demo (`docs/demo-m1.md`) → feedback round.
+1. ~~Joee reviews the demo~~ approved 2026-11-29, no changes.
 2. Decisions waiting: web daily reminder (needs a server part), analytics + error tracking (PostHog + Sentry suggested).
 3. The Gate before real users (`docs/roadmap.md`): domain, Brevo + 6-digit code, Google sign-in, waitlist bot
    protection (Turnstile) + double opt-in, `main` branch + Supabase production branch switch, push migrations, Cloudflare deploy.
 4. After launch: Groo MCP server so people log habits from Claude / ChatGPT (`docs/parking-lot.md`).
 
 ## Waiting on Joee
-- Demo feedback; the 2 decisions above; Gate accounts (domain, Brevo, Google Cloud OAuth) and OK to push/deploy.
+- The 2 decisions above; Gate accounts (domain, Brevo, Google Cloud OAuth) and OK to push/deploy.
 - Supabase: region eu-central-1, free plan pauses after ~7 idle days. Never the secret/service_role key.
 - App icon: done from the logo (G + arrow mark). Domain: postponed.
 
