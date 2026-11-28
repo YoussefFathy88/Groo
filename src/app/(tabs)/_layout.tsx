@@ -14,8 +14,14 @@ const GREEN_DARK = '#157A42';
 const MUTED = '#4A554F';
 const LINE = '#E5E5E5';
 
-const TABS: { name: string; href: '/' | '/groups' | '/me'; icon: IconName; label: string }[] = [
+const TABS: {
+  name: string;
+  href: '/' | '/tasks' | '/groups' | '/me';
+  icon: IconName;
+  label: string;
+}[] = [
   { name: 'index', href: '/', icon: 'home', label: 'nav.today' },
+  { name: 'tasks', href: '/tasks', icon: 'checklist', label: 'tasks.tab' },
   { name: 'groups', href: '/groups', icon: 'squad', label: 'groups.tab' },
   { name: 'me', href: '/me', icon: 'person', label: 'nav.me' },
 ];

@@ -1,0 +1,77 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Text, View } from 'react-native';
+
+import type { LocalDate } from '@/lib/dates';
+import { tasksForDay } from '@/lib/tasks';
+import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
+
+import { TaskAddInput } from './TaskAddInput';
+import { TaskRow } from './TaskRow';
+import { TaskSheet } from './TaskSheet';
+
+type Props = {
+  /** The day picked on Today (today or a past day). */
+  date: LocalDate;
+  today: LocalDate;
+  timeZone: string;
+  onError: (error: unknown) => void;
+};
+
+/**
+ * Calm "Today's tasks" under the habits: open tasks due by this day (overdue ones with a gentle
+ * "from <date>"), the ones done that day (checked), and one add box. No tasks = just the add box.
+ */
+export function TodayTasks({ date, today, timeZone, onError }: Props) {
+  const { t } = useTranslation();
+  const tasks = useTasks();
+  const add = useAddTask({ onError });
+  const update = useUpdateTask({ onError });
+  const remove = useDeleteTask({ onError });
+  const [editId, setEditId] = useState<string | null>(null);
+
+  const list = useMemo(
+    () => tasksForDay(tasks.data ?? [], date, timeZone),
+    [tasks.data, date, timeZone],
+  );
+  const editing = tasks.data?.find((x) => x.id === editId) ?? null;
+
+  return (
+    <View className="gap-2">
+      {list.length > 0 && (
+        <Text accessibilityRole="header" className="text-start font-extrabold text-xl text-ink">
+          {t('tasks.todayTitle')}
+        </Text>
+      )}
+      {list.length > 0 && (
+        <View className="gap-0.5">
+          {list.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              today={date}
+              hints="overdue"
+              onToggle={() => update.toggle(task)}
+              onEdit={() => setEditId(task.id)}
+            />
+          ))}
+        </View>
+      )}
+      <TaskAddInput
+        placeholder={t(date === today ? 'tasks.addToday' : 'tasks.addForDay')}
+        onAdd={(title) => add.add(title, date)}
+      />
+      <TaskSheet
+        task={editing}
+        today={today}
+        onRename={(title) => editing && update.mutate({ id: editing.id, patch: { title } })}
+        onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: { due_date: day } })}
+        onDelete={() => {
+          if (editing) remove.mutate(editing.id);
+          setEditId(null);
+        }}
+        onClose={() => setEditId(null)}
+      />
+    </View>
+  );
+}

@@ -14,6 +14,7 @@ import { Logo } from '@/components/Logo';
 import { type Celebration, MilestoneCelebration } from '@/components/MilestoneCelebration';
 import { Screen } from '@/components/Screen';
 import { StatChips } from '@/components/StatChips';
+import { TodayTasks } from '@/components/tasks/TodayTasks';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { formatNumber, type Language } from '@/i18n/language';
 import { clearAddedToast, useAddedToast } from '@/lib/addedToast';
@@ -217,6 +218,22 @@ export default function Today() {
                   onFix={(h) => setFixId(h.id)}
                 />
               </>
+            )}
+            {habits.isSuccess && (
+              <TodayTasks
+                date={date}
+                today={today}
+                timeZone={timeZone}
+                onError={(e) =>
+                  showMessage(
+                    t(
+                      saveErrorKey(e) === 'addHabit.errors.offline'
+                        ? 'tasks.saveOffline'
+                        : 'tasks.saveError',
+                    ),
+                  )
+                }
+              />
             )}
           </View>
           {side && (

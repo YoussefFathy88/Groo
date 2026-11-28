@@ -1,0 +1,83 @@
+import { useTranslation } from 'react-i18next';
+import { Pressable, Text, View } from 'react-native';
+
+import { Icon } from '@/components/Icon';
+import type { LocalDate } from '@/lib/dates';
+import { dueLabel, formatShortDay, type Task } from '@/lib/tasks';
+
+type Props = {
+  task: Task;
+  today: LocalDate;
+  /** 'overdue' = only the gentle "from <date>" hint (Today). 'all' = every day hint (Tasks tab). */
+  hints: 'overdue' | 'all';
+  onToggle: () => void;
+  onEdit: () => void;
+  /** Desktop: a small "…" button opens the sheet (long-press works too). */
+  menu?: boolean;
+};
+
+/** One task: tap = done / not done. Long-press = edit sheet. Calm: no colors but green and amber. */
+export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const done = task.done_at !== null;
+  const label = dueLabel(task, today);
+  const hint =
+    done || label.kind === 'none'
+      ? null
+      : label.kind === 'overdue'
+        ? { text: t('tasks.from', { date: formatShortDay(label.date, lang) }), amber: true }
+        : hints === 'overdue'
+          ? null
+          : label.kind === 'today'
+            ? { text: t('tasks.dueToday'), amber: false }
+            : label.kind === 'tomorrow'
+              ? { text: t('tasks.dueTomorrow'), amber: false }
+              : { text: formatShortDay(label.date, lang), amber: false };
+
+  return (
+    <View className="flex-row items-center gap-1">
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: done }}
+        accessibilityLabel={t(done ? 'tasks.taskLabelDone' : 'tasks.taskLabel', {
+          title: task.title,
+        })}
+        accessibilityHint={t(done ? 'tasks.tapHintUndo' : 'tasks.tapHint')}
+        onPress={onToggle}
+        onLongPress={onEdit}
+        delayLongPress={450}
+        className="min-h-[52px] min-w-0 flex-1 flex-row items-center gap-3 rounded-2xl px-2 py-2 active:bg-green-tint"
+      >
+        <View
+          className={`h-7 w-7 items-center justify-center rounded-full border-2 ${done ? 'border-green bg-green' : 'border-[#C9CFCB] bg-white'}`}
+        >
+          {done && <Icon name="check" color="#FFFFFF" size={16} strokeWidth={3.5} />}
+        </View>
+        <Text
+          numberOfLines={2}
+          className={`min-w-0 flex-1 text-start font-bold text-base ${done ? 'text-muted line-through' : 'text-ink'}`}
+        >
+          {task.title}
+        </Text>
+        {hint && (
+          <Text
+            className={`font-bold text-sm ${hint.amber ? 'rounded-lg bg-banner px-2 text-[#7A5A12]' : 'text-muted'}`}
+          >
+            {hint.text}
+          </Text>
+        )}
+      </Pressable>
+      {menu && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('tasks.more')}
+          onPress={onEdit}
+          className="h-12 w-12 items-center justify-center rounded-2xl active:bg-green-tint"
+        >
+          <Text className="font-extrabold text-xl text-muted">⋯</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}

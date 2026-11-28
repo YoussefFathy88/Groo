@@ -13,6 +13,8 @@ import landingAr from './features/landing.ar.json';
 import landingEn from './features/landing.en.json';
 import profileAr from './features/profile.ar.json';
 import profileEn from './features/profile.en.json';
+import tasksAr from './features/tasks.ar.json';
+import tasksEn from './features/tasks.en.json';
 import { isRTL, pickLanguage, type Language } from './language';
 import { loadSavedLanguage, saveLanguage } from './languagePreference';
 import { resolveLanguage } from '@/lib/profile';
@@ -25,7 +27,10 @@ function phoneLanguage(): Language {
   // Web can read the saved choice at once (no flash); native loads it async below.
   if (Platform.OS === 'web') {
     try {
-      return resolveLanguage(window.localStorage.getItem('groo.language'), getLocales()[0]?.languageCode);
+      return resolveLanguage(
+        window.localStorage.getItem('groo.language'),
+        getLocales()[0]?.languageCode,
+      );
     } catch {
       // Storage blocked: use the phone language.
     }
@@ -54,8 +59,8 @@ export function needsReloadFor(language: Language): boolean {
 }
 
 // Each feature keeps its own strings file (top-level keys must not clash with ar.json / en.json).
-const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...profileAr };
-const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...profileEn };
+const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...profileAr, ...tasksAr };
+const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...profileEn, ...tasksEn };
 
 const language = phoneLanguage();
 
