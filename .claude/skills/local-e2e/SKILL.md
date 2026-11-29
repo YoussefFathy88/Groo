@@ -54,3 +54,9 @@ Goal: prove the change works for a real signed-in user, with real data, in both 
 ## Report
 List what you tested, the screenshots you checked, data rows confirmed, console result, and any bug found + fixed. Be honest about anything not tested.
 - Local ports moved to 553xx (2026-11-27): after a Windows restart, Hyper-V reserved 54168-54667, so `supabase start` failed with "bind: An attempt was made to access a socket in a way forbidden". Check reserved ranges with `netsh interface ipv4 show excludedportrange protocol=tcp`; if 553xx is ever reserved too, move the ports in `supabase/config.toml` again.
+
+## Trap: worktrees and node_modules (2026-11-29)
+Never link a worktree's `node_modules` to the main checkout's with a junction: deleting the junction later
+(`rm -rf`, `Remove-Item -Recurse`) wiped the real `node_modules` (`.bin` gone, `expo` not found). In a worktree, run
+the app from the main checkout's folder against the worktree branch instead, or run `npm ci` inside the worktree.
+If it happens: `npm ci` in the main checkout restores it.
