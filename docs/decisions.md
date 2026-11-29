@@ -122,6 +122,8 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | JWT signing keys (S3A) | Live project moves to asymmetric JWT signing keys (needed by the OAuth server). Done at the Gate, with Joee present; users may sign in again once. |
 | 2026-11-29 | Client registration (S4A) | Dynamic client registration on (live at the Gate). Each person still approves on Groo's consent screen. |
 | 2026-11-29 | Reminder time (S5A) | Picked in 15-minute steps; cron runs every 15 minutes. |
+| 2026-11-29 | Web push library (S2A, Developer pick) | `npm:web-push@3.6.7` in the `send-reminders` Edge Function only (not the app bundle): the most used and maintained Web Push library (web-push-libs), VAPID + aes128gcm, checked locally in the Supabase edge runtime (v1.77.9). |
+| 2026-11-29 | Reminder rules (Developer default, review at demo) | Due when the picked slot was reached in the user's timezone less than 2 hours ago and not sent yet that local day. Lists habits not full today + open tasks due today or earlier. Nothing left = no push. Picking a time already passed today starts tomorrow. Max 5 devices per user. Turning it off removes all devices. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)

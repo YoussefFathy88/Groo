@@ -50,3 +50,7 @@ supabase/.temp/
 
 # Sub-agent git worktrees
 .claude/worktrees/
+
+# Edge Function secrets (VAPID private key, shared secrets). Local only.
+supabase/functions/.env
+
