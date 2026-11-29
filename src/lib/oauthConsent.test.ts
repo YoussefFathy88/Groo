@@ -1,4 +1,4 @@
-import { consentErrorKey, isSafeRedirect, readAuthorizationId } from './oauthConsent';
+import { consentErrorKey, isSafeRedirect, readAuthorizationId, redirectHost } from './oauthConsent';
 
 describe('readAuthorizationId', () => {
   it('reads a plain or array param', () => {
@@ -34,5 +34,23 @@ describe('isSafeRedirect', () => {
     expect(isSafeRedirect('DATA:text/html,x')).toBe(false);
     expect(isSafeRedirect('/relative')).toBe(false);
     expect(isSafeRedirect('')).toBe(false);
+  });
+});
+
+describe('redirectHost', () => {
+  it('shows the host the app returns to', () => {
+    expect(redirectHost('https://claude.ai/api/mcp/auth_callback')).toBe('claude.ai');
+    expect(redirectHost('https://Chatgpt.com/connector_platform_oauth_redirect')).toBe('chatgpt.com');
+    expect(redirectHost('http://localhost:6274/oauth/callback')).toBe('localhost');
+  });
+  it('is the real host, not a look-alike in the path or userinfo', () => {
+    expect(redirectHost('https://claude.ai@evil.com/cb')).toBe('evil.com');
+    expect(redirectHost('https://evil.com/claude.ai')).toBe('evil.com');
+  });
+  it('is null when there is no readable host', () => {
+    expect(redirectHost('')).toBeNull();
+    expect(redirectHost(undefined)).toBeNull();
+    expect(redirectHost('not a url')).toBeNull();
+    expect(redirectHost('myapp:/callback')).toBeNull();
   });
 });

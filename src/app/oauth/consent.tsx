@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn, Note } from '@/components/groups/parts';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
-import { consentErrorKey, isSafeRedirect, readAuthorizationId } from '@/lib/oauthConsent';
+import { consentErrorKey, isSafeRedirect, readAuthorizationId, redirectHost } from '@/lib/oauthConsent';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/useSession';
 
@@ -134,6 +134,7 @@ function Ask({
 }) {
   const { t } = useTranslation();
   const app = details.client.name?.trim() || t('oauth.unknownApp');
+  const host = redirectHost(details.redirect_uri) ?? t('oauth.unknownHost');
   return (
     <View className="w-full gap-5">
       <View className="gap-1">
@@ -145,6 +146,12 @@ function Ask({
             {t('oauth.signedInAs', { email: details.user.email })}
           </Text>
         ) : null}
+      </View>
+
+      <View className="rounded-2xl bg-[#F2F4F2] px-4 py-3">
+        <Text className="text-center font-semibold text-base text-ink">
+          {t('oauth.sendsBack', { host })}
+        </Text>
       </View>
 
       <View className="gap-3 rounded-2xl border-2 border-b-[5px] border-line bg-white p-4">

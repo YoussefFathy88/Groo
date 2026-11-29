@@ -1,0 +1,5 @@
+# Cloudflare static assets headers (2026-11-29). No page of Groo may be framed: the OAuth
+# consent screen must never sit inside another site (clickjacking).
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
