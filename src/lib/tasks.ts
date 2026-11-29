@@ -135,7 +135,14 @@ export function withoutTask(tasks: readonly Task[] | undefined, id: string): Tas
  * A random v4 uuid made on the phone, so an optimistic task keeps its id after it is saved
  * (a tap right after adding works). Not a secret: RLS still guards every row.
  */
-export function newTaskId(random: () => number = Math.random): string {
+export function newTaskId(random?: () => number): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (!random && typeof c?.randomUUID === 'function') return c.randomUUID();
+  return fallbackId(random ?? Math.random);
+}
+
+/** For runtimes without crypto.randomUUID (some native engines). */
+function fallbackId(random: () => number): string {
   const hex = [...Array(32)].map(() => Math.floor(random() * 16));
   hex[12] = 4;
   hex[16] = (hex[16] & 0x3) | 0x8;

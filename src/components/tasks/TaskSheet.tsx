@@ -65,6 +65,8 @@ function TaskSheetBody({
       <Pressable
         key={label}
         accessibilityRole="radio"
+        role="radio"
+        aria-checked={on}
         accessibilityState={{ selected: on }}
         onPress={() => onSetDay(value)}
         className={`${chip} ${on ? 'border-green-line bg-green-tint' : 'border-line bg-white'}`}

@@ -39,6 +39,8 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
     <View className="flex-row items-center gap-1">
       <Pressable
         accessibilityRole="checkbox"
+        role="checkbox"
+        aria-checked={done}
         accessibilityState={{ checked: done }}
         accessibilityLabel={t(done ? 'tasks.taskLabelDone' : 'tasks.taskLabel', {
           title: task.title,

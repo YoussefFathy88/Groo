@@ -57,10 +57,10 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
           ))}
         </View>
       )}
-      <TaskAddInput
-        placeholder={t(date === today ? 'tasks.addToday' : 'tasks.addForDay')}
-        onAdd={(title) => add.add(title, date)}
-      />
+      {/* Past days: tick off what was listed; new tasks are for today and later (decided 2026-11-29). */}
+      {date === today && (
+        <TaskAddInput placeholder={t('tasks.addToday')} onAdd={(title) => add.add(title, date)} />
+      )}
       <TaskSheet
         task={editing}
         today={today}

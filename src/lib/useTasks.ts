@@ -40,6 +40,7 @@ type Options = { onError?: (error: unknown) => void };
 function useTaskMutation<V>(
   save: (v: V) => Promise<void>,
   apply: (old: Task[] | undefined, v: V) => Task[],
+  idOf: (v: V) => string,
   { onError }: Options,
 ) {
   const qc = useQueryClient();
@@ -50,12 +51,17 @@ function useTaskMutation<V>(
     mutationFn: save,
     onMutate: async (v: V) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<Task[]>(key);
+      const id = idOf(v);
+      // Only this task's old version: a rollback never undoes later changes to other tasks.
+      const before = qc.getQueryData<Task[]>(key)?.find((t) => t.id === id) ?? null;
       qc.setQueryData<Task[]>(key, (old) => apply(old, v));
-      return { previous };
+      return { id, before };
     },
     onError: (error, _v, ctx) => {
-      qc.setQueryData(key, ctx?.previous);
+      if (ctx)
+        qc.setQueryData<Task[]>(key, (old) =>
+          ctx.before ? withTask(old, ctx.before) : withoutTask(old, ctx.id),
+        );
       onError?.(error);
     },
     onSettled: () => {
@@ -75,6 +81,7 @@ export function useAddTask(options: Options = {}) {
       if (error) throw error;
     },
     (old, v) => withTask(old, { ...v, done_at: null, created_at: new Date().toISOString() }),
+    (v) => v.id,
     options,
   );
   return {
@@ -92,10 +99,12 @@ export type TaskPatch = {
 export function useUpdateTask(options: Options = {}) {
   const m = useTaskMutation<TaskPatch>(
     async ({ id, patch }) => {
-      const { error } = await supabase.from('tasks').update(patch).eq('id', id);
+      const { data, error } = await supabase.from('tasks').update(patch).eq('id', id).select('id');
       if (error) throw error;
+      if (data.length === 0) throw new Error('task not found');
     },
     (old, { id, patch }) => patchTask(old, id, patch),
+    (v) => v.id,
     options,
   );
   return {
@@ -112,10 +121,12 @@ export function useUpdateTask(options: Options = {}) {
 export function useDeleteTask(options: Options = {}) {
   return useTaskMutation<string>(
     async (id) => {
-      const { error } = await supabase.from('tasks').delete().eq('id', id);
+      const { data, error } = await supabase.from('tasks').delete().eq('id', id).select('id');
       if (error) throw error;
+      if (data.length === 0) throw new Error('task not found');
     },
     (old, id) => withoutTask(old, id),
+    (id) => id,
     options,
   );
 }

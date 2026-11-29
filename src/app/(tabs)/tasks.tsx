@@ -48,7 +48,7 @@ export default function Tasks() {
       task={task}
       today={today}
       hints="all"
-      menu={wide}
+      menu
       onToggle={() => update.toggle(task)}
       onEdit={() => setEditId(task.id)}
     />
@@ -59,7 +59,7 @@ export default function Tasks() {
   return (
     <View className="flex-1">
       <Screen>
-        <View className="w-full max-w-[640px] gap-5 self-center">
+        <View className="w-full gap-5">
           <View className="flex-row items-center justify-between">
             <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
               {t('tasks.title')}
