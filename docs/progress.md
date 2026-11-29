@@ -12,7 +12,7 @@ Sentry hook, AI check-in guard), each through the gate. Go-live prep 2026-11-29:
 `https://groo.groo.workers.dev`, Turnstile widget, publish setup (`wrangler.jsonc`, `npm run deploy:web` with preflight,
 `scripts/gen-vapid-cli.mjs`, new-secret-key helper in functions) through the gate (5 rounds), live VAPID pair + secrets
 file in `Office\secrets\`, live public values in `.env`. **LIVE 2026-11-29: https://groo.groo.workers.dev** (11 migrations,
-auth settings, 3 functions + secrets, Vault, web, Joee admin). Open: Brevo email (waitlist errors until set), Joee's
+auth settings, 3 functions + secrets, Vault, web, Joee admin). Brevo email wired (reset via Auth SMTP, waitlist via API). Open: Joee's
 real checks (set password via "Forgot password?", log a habit, /admin, reminder, Claude MCP), `main` branch later.
 - Demo users (local): a.demo@groo.test / b.demo@groo.test, password Demopass1234. a.demo is admin locally.
 
