@@ -1,5 +1,6 @@
 // Pure checks for the live web build. No I/O here, so they are easy to unit test.
 export const LIVE_SUPABASE_URL = 'https://rtbwhrcumpewcvkgixca.supabase.co';
+export const LIVE_PUBLISHABLE_KEY = 'sb_publishable_skwswQTbXWfmowbnbefwcQ_uJPoz2xP';
 export const LIVE_SITE_URL = 'https://groo.groo.workers.dev';
 export const DEV_VAPID_KEY =
   'BEocINh5f3ss_q3wgQBEZC5x0JyNfwYoWR_qHzwcKH6YnID311SYHdbEPCPxjDxIMWYgwVfRfUjKlFSL4kkocHw';
@@ -7,6 +8,7 @@ export const TEST_TURNSTILE_PREFIXES = ['1x0000', '2x0000', '3x0000'];
 export const LOCAL_PUBLISHABLE_KEY = 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
 export const LIVE_HOST = 'rtbwhrcumpewcvkgixca.supabase.co';
 // Real secret keys look like sb_secret_<20+ chars>; supabase-js ships the bare prefix and a localhost:9999 default.
+export const LOCAL_PORT_RE = /localhost:5[45]\d{3}/;
 export const SECRET_KEY_RE = /sb_secret_[A-Za-z0-9_-]{16,}/;
 // URL-shaped needles: supabase-js itself ships the bare strings "localhost" and "127.0.0.1".
 export const DIST_FORBIDDEN = [
@@ -14,6 +16,7 @@ export const DIST_FORBIDDEN = [
   '127.0.0.1:553',
   'localhost:55',
   'groo.test',
+  'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH',
   DEV_VAPID_KEY,
   '1x00000000000000000000',
   '2x00000000000000000000',
@@ -82,8 +85,7 @@ export function checkEnv(env, { hasEnvLocal = false } = {}) {
   if (env.EXPO_PUBLIC_SITE_URL !== LIVE_SITE_URL)
     problems.push(`EXPO_PUBLIC_SITE_URL must be ${LIVE_SITE_URL}`);
   const key = env.EXPO_PUBLIC_SUPABASE_KEY;
-  if (!key || !key.startsWith('sb_publishable_')) problems.push('EXPO_PUBLIC_SUPABASE_KEY must start with sb_publishable_');
-  else if (key === LOCAL_PUBLISHABLE_KEY) problems.push('EXPO_PUBLIC_SUPABASE_KEY is the local dev key');
+  if (key !== LIVE_PUBLISHABLE_KEY) problems.push('EXPO_PUBLIC_SUPABASE_KEY must be the live publishable key');
   for (const [k, v] of Object.entries(env))
     if (k.startsWith('EXPO_PUBLIC_') && (String(v).includes('sb_secret_') || jwtRole(String(v)) === 'service_role'))
       problems.push(`${k} holds a secret key`);
@@ -103,6 +105,7 @@ export function scanFiles(files) {
   const found = [];
   for (const f of files) {
     for (const needle of DIST_FORBIDDEN) if (f.text.includes(needle)) found.push(`${f.path}: ${needle}`);
+    if (LOCAL_PORT_RE.test(f.text)) found.push(`${f.path}: localhost:5xxxx`);
     if (SECRET_KEY_RE.test(f.text)) found.push(`${f.path}: sb_secret_ key`);
   }
   return found;

@@ -22,7 +22,7 @@ if (problems.length) fail(problems.join('; '));
 console.log('ok  env');
 
 for (const script of ['typecheck', 'lint', 'test', 'export:web']) {
-  const r = spawnSync('npm', ['run', script, '--silent'], { cwd: root, shell: true, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' } });
+  const r = spawnSync('npm', ['run', script, '--silent', ...(script === 'export:web' ? ['--', '--clear'] : [])], { cwd: root, shell: true, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' } });
   if (r.status !== 0) {
     const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-8).join('\n');
     fail(`npm run ${script}\n${tail}`);

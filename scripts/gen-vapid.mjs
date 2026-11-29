@@ -1,4 +1,4 @@
-// Make a fresh VAPID key pair: node scripts/gen-vapid.mjs <output-file in a private folder, outside any git repo>
+// Make a fresh VAPID key pair: node scripts/gen-vapid-cli.mjs <output-file in a private folder, outside any git repo>
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,6 +25,9 @@ export function insideGitWorkTree(file) {
     dir = up;
   }
   const r = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  // Unknown (git missing) or a .git segment in the path: treat as unsafe.
+  if (r.error) return true;
+  if (resolve(file).split(/[\\/]/).includes('.git')) return true;
   return r.status === 0;
 }
 
@@ -33,6 +36,6 @@ export function writeVapidFile(out) {
     throw new Error('Refusing to write inside a git work tree. Use a private folder outside any repo.');
   const pair = generateVapid();
   mkdirSync(dirname(resolve(out)), { recursive: true });
-  writeFileSync(resolve(out), JSON.stringify(pair, null, 2), { mode: 0o600 });
+  writeFileSync(resolve(out), JSON.stringify(pair, null, 2), { mode: 0o600, flag: 'wx' });
   return { pair, path: resolve(out) };
 }

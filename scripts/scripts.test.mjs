@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { checkEnv, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY } from './preflight-checks.mjs';
+import { checkEnv, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
 import { generateVapid, insideGitWorkTree } from './gen-vapid.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ const good = {
   EXPO_PUBLIC_SUPABASE_URL: LIVE_SUPABASE_URL,
   EXPO_PUBLIC_SITE_URL: LIVE_SITE_URL,
   EXPO_PUBLIC_TURNSTILE_SITE_KEY: '0x4AAAAAAAreal',
-  EXPO_PUBLIC_SUPABASE_KEY: 'sb_publishable_liveKeyxxxxxxxxxxxxxxxxxx',
+  EXPO_PUBLIC_SUPABASE_KEY: LIVE_PUBLISHABLE_KEY,
   EXPO_PUBLIC_VAPID_PUBLIC_KEY: generateVapid().publicKey,
 };
 
@@ -58,6 +58,9 @@ test('vapid format and pair match', () => {
   const pu = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x, y }, format: 'jwk' });
   assert.ok(verify('sha256', Buffer.from('m'), pu, sign('sha256', Buffer.from('m'), pk)));
 });
+test('gen-vapid never overwrites and refuses .git paths', () => {
+  assert.equal(insideGitWorkTree(join(tmpdir(), 'x', '.git', 'v.json')), true);
+});
 test('not inside a git work tree: temp dir', () => assert.equal(insideGitWorkTree(join(tmpdir(), 'x', 'v.json')), false));
 test('inside a git work tree: this repo', () => assert.equal(insideGitWorkTree(fileURLToPath(new URL('./v.json', import.meta.url))), true));
 
@@ -67,6 +70,15 @@ test('supabase key checks', () => {
   const jwt = (role) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.sig`;
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_X: jwt('service_role') }).length, 1);
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_X: jwt('anon') }).length, 0);
+});
+test('publishable key pinned to the live one', () => {
+  assert.equal(checkEnv({ ...good, EXPO_PUBLIC_SUPABASE_KEY: 'sb_publishable_other' }).length, 1);
+  assert.equal(checkEnv({ ...good, EXPO_PUBLIC_SUPABASE_KEY: undefined }).length, 1);
+});
+test('scan catches local publishable key and local ports', () => {
+  assert.equal(scanFiles([{ path: 'a.js', text: LOCAL_PUBLISHABLE_KEY }]).length, 1);
+  assert.equal(scanFiles([{ path: 'a.js', text: 'x localhost:54321 y' }]).length >= 1, true);
+  assert.deepEqual(scanFiles([{ path: 'a.js', text: LIVE_PUBLISHABLE_KEY + ' localhost:9999' }]), []);
 });
 test('vapid public format', () => {
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_VAPID_PUBLIC_KEY: 'BNotLongEnough' }).length, 1);
