@@ -23,6 +23,9 @@ void SplashScreen.preventAutoHideAsync();
 
 const IS_WEB = Platform.OS === 'web';
 const ENTRY_PATH = IS_WEB && typeof window !== 'undefined' ? window.location.pathname : '/';
+/** The deep link to return to after sign-in, with its query (the OAuth consent page needs ?authorization_id). */
+const ENTRY_URL =
+  IS_WEB && typeof window !== 'undefined' ? ENTRY_PATH + window.location.search : '/';
 /** Web only: a signed-out visit to the site root shows the landing page. Deep links (/join/...) still go to sign-in. Computed once. */
 const LANDS_ON_WELCOME =
   IS_WEB && (typeof window === 'undefined' || ENTRY_PATH === '/' || ENTRY_PATH === '');
@@ -61,7 +64,7 @@ export default function RootLayout() {
         wasSignedIn.current = false;
         clearNextPath();
         router.replace('/welcome');
-      } else saveNextPath(ENTRY_PATH);
+      } else saveNextPath(ENTRY_URL);
     } else if (session.status === 'signedIn') {
       wasSignedIn.current = true;
       const next = takeNextPath();
@@ -92,6 +95,8 @@ export default function RootLayout() {
         </Stack.Protected>
         {/* Invite links work signed in or out (signed out: sign in first, then join). */}
         <Stack.Screen name="join/[code]" />
+        {/* OAuth consent for Claude / ChatGPT (MCP). Signed out: sign in first, then back here. */}
+        <Stack.Screen name="oauth/consent" />
       </Stack>
     </QueryClientProvider>
   );

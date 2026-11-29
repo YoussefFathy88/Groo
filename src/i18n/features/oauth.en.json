@@ -1,0 +1,23 @@
+{
+  "oauth": {
+    "title": "Connect {{app}} to Groo?",
+    "unknownApp": "An app",
+    "signedInAs": "Signed in as {{email}}",
+    "canTitle": "It will be able to",
+    "can1": "See your habits and tasks",
+    "can2": "Log your habits",
+    "can3": "Add and complete tasks",
+    "cantTitle": "It can't",
+    "cant1": "See your groups, friends, cheers or nudges",
+    "approve": "Allow",
+    "deny": "Not now",
+    "openGroo": "Open Groo",
+    "loading": "Loading…",
+    "redirecting": "Taking you back to {{app}}…",
+    "errors": {
+      "missing": "This link is not complete. Start connecting again from the app.",
+      "expired": "This request has expired or was already used. Start connecting again from the app.",
+      "generic": "Something went wrong. Try again in a moment."
+    }
+  }
+}
