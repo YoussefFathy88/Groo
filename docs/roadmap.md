@@ -29,7 +29,7 @@ Goal: Joee signs in, adds habits, logs them in 1 tap, sees streaks. Live on the 
 - [ ] Deploy to Cloudflare Workers (static web)
 - Done when: works live on phone + laptop, typecheck/lint/tests green, Joee approves.
 
-## Gate: before the first audience test (decided 2026-10-11)
+## Gate: before the first audience test (decided 2026-10-11) · live checklist: `docs/gate.md`
 Nobody outside the team tests until these are done. All free except the domain (~$10/year).
 - [ ] Domain: pick + buy (Cloudflare Registrar, at-cost) · Joee
 - [ ] Email sender: Brevo free plan (300 emails/day, no card) · domain verified (SPF/DKIM) so mail is not spam

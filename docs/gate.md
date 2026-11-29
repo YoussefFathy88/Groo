@@ -1,0 +1,26 @@
+# Groo: the Gate (before real users) · started 2026-11-29
+
+Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs. Owner: **Joee** (accounts, money, live OK) or **Dev** (code, local tests, guided steps). Every Dev item goes through the gate Developer → Tester → Reviewer.
+
+## 1. Code we can do now (Dev, local, no accounts)
+- [ ] AI tokens can't lower past check-in counts (last reviewer minor before live).
+- [ ] Sign-in by 6-digit code (email templates with `{{ .Token }}`, code entry screen), keep the link as fallback.
+- [ ] Waitlist: Cloudflare Turnstile on the form (test keys locally) + double opt-in (confirm email before we ever email anyone).
+
+## 2. Accounts (Joee, with Dev guiding step by step)
+- [ ] **Domain**: pick a name, buy at Cloudflare Registrar (at-cost, same account as hosting).
+- [ ] **Brevo** free account (300 emails/day) → verify the domain (SPF/DKIM records, Dev gives exact values).
+- [ ] **Google Cloud** OAuth client (free) for "Continue with Google".
+- [ ] **Turnstile** site key in the Cloudflare dashboard.
+- [ ] Analytics + error tracking (PostHog + Sentry, free tiers) if Joee says yes.
+
+## 3. Live switch (needs Joee's OK at each step, Joee present)
+- [ ] `main` branch from `feature/m1-launch`; Supabase GitHub integration production branch → `main`.
+- [ ] Push → migrations apply to the live DB (Tasks, reminders, MCP scope, hardening).
+- [ ] Supabase dashboard: SMTP → Brevo, Auth rate limit up, email templates (code), Site URL + redirect URLs = domain, Google provider on.
+- [ ] Server: asymmetric JWT signing keys (users may sign in again once), OAuth 2.1 server + dynamic registration on, consent URL = `https://<domain>/oauth/consent`.
+- [ ] Functions: deploy `groo-mcp` + `send-reminders`; secrets (VAPID keys, reminder secret) + Vault secrets for pg_net; real VAPID pair (not the dev one).
+- [ ] Cloudflare Workers deploy of the static web build (`npm run export:web`) on the domain; `_headers` active.
+- [ ] Real checks: sign up with a code, Google sign-in, waitlist + confirm mail, reminder on a phone, connect Claude (claude.ai custom connector) + ChatGPT to the live MCP URL.
+
+Done when: 10 friends can sign up in the same hour without hitting a limit, and Claude can log a habit on the live app.
