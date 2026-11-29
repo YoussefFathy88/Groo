@@ -16,13 +16,14 @@ Step-by-step live order: `docs/go-live.md`. Private live secrets: `C:\Users\yous
 - [ ] **Sentry** free account → DSN (crash reports).
 
 ## 3. Live switch (needs Joee's OK at each step, Joee present)
-- [ ] `main` branch from `feature/m1-launch`; Supabase GitHub integration production branch → `main`.
-- [ ] Push → migrations apply to the live DB (Tasks, reminders, MCP scope, hardening).
-- [ ] Supabase dashboard: SMTP → Brevo, Auth rate limit up, email templates (code), Site URL + redirect URLs = domain, Google provider on.
-- [ ] Server: asymmetric JWT signing keys (users may sign in again once), OAuth 2.1 server + dynamic registration on, consent URL = `https://<domain>/oauth/consent`.
-- [ ] Functions: deploy `groo-mcp` + `send-reminders`; secrets (VAPID keys, reminder secret) + Vault secrets for pg_net; real VAPID pair (not the dev one).
-- [ ] Waitlist: deploy `join-waitlist`; secrets `TURNSTILE_SECRET_KEY` (real, never the test one), `WAITLIST_IP_SALT` (random), `SITE_URL` (domain), `BREVO_API_KEY`, `SMTP_FROM` (verified Brevo sender). Never set `TURNSTILE_ALLOW_TEST_KEYS` live. Web build env `EXPO_PUBLIC_TURNSTILE_SITE_KEY` = real site key. (Hosted functions block SMTP ports 25/587, so live mail goes through Brevo's HTTP API.)
-- [ ] Cloudflare Workers deploy of the static web build (`npm run export:web`) on the domain; `_headers` active.
+**Went live 2026-11-29 (Joee: "Yes, go live").** Done items below; open: Brevo email, `main` branch, real checks by Joee.
+- [ ] `main` branch from `feature/m1-launch`; Supabase GitHub integration production branch → `main` (later; production branch is still `claude/keen-ride-3fn08i`).
+- [x] Push → all 11 migrations applied to the live DB (2026-11-29).
+- [x] Auth via `supabase config push` (only declared keys): Site URL + redirect `https://groo.groo.workers.dev/**`, confirm email off, min password 8. [ ] SMTP → Brevo (waits on the email decision).
+- [x] Server: JWT keys already asymmetric (ES256 in JWKS), OAuth 2.1 server + dynamic registration on, consent path `/oauth/consent`. A secret key `default` exists (`SUPABASE_SECRET_KEYS` injected).
+- [x] Functions: all 3 deployed (verify_jwt off), 7 secrets set, Vault `reminders_function_url` + `reminders_secret`; live cron → send-reminders returned 200.
+- [ ] Waitlist: deployed with Turnstile secret, salt, SITE_URL. **Missing `BREVO_API_KEY`, `SMTP_FROM`: joining the waitlist errors (500) until set.** Original item: `TURNSTILE_SECRET_KEY` (real, never the test one), `WAITLIST_IP_SALT` (random), `SITE_URL` (domain), `BREVO_API_KEY`, `SMTP_FROM` (verified Brevo sender). Never set `TURNSTILE_ALLOW_TEST_KEYS` live. Web build env `EXPO_PUBLIC_TURNSTILE_SITE_KEY` = real site key. (Hosted functions block SMTP ports 25/587, so live mail goes through Brevo's HTTP API.)
+- [x] Cloudflare Workers deploy via `npm run deploy:web` (preflight passed) → https://groo.groo.workers.dev; `_headers` active. Admin: Joee's account added to `private.admins`.
 - [ ] DECISION before Google sign-in goes live: turn email confirmations back on or accept the pre-account risk (someone signs up with another person's email first; a password reset now signs out all other sessions, which limits it).
 - [ ] Not now: on Android/iOS a reset link does not sign the person in (`detectSessionInUrl` is web only), so the app shows "link expired". Fix before the store release (handle the deep link with `exchangeCodeForSession`/`setSession`).
 - [ ] Real checks: sign up with a code, Google sign-in, waitlist + confirm mail, reminder on a phone, connect Claude (claude.ai custom connector) + ChatGPT to the live MCP URL.
