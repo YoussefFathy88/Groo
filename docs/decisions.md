@@ -127,6 +127,7 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | Domain (G1) | Launch on the free Cloudflare address (`*.workers.dev`); real domain later. |
 | 2026-11-29 | Analytics (G2) | Own admin dashboard from our own database (signups/day, D1/D7 return, active groups), no outside analytics service. Sentry free plan for crash reports only. Replaces the PostHog + Sentry proposal. |
 | 2026-11-29 | Sign-in (G3) | Email + password (Supabase Auth, free), instant sign-up (no confirmation email), "Forgot password" by email link. Replaces the 6-digit code target and the email-link sign-in. Phone/SMS: not now (paid). Google: later. Reset emails to strangers need Brevo before going beyond friends. Joee: "I want sign up to be easy". No self-built auth (security). |
+| 2026-11-29 | Email (E1A) | Brevo free plan (300/day) sends password-reset (Supabase Auth SMTP) and waitlist emails (join-waitlist via Brevo HTTP API), from Joee's Gmail as a verified sender until a domain exists. Risk: Gmail-sender mail may land in spam; a real domain fixes it later. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)
