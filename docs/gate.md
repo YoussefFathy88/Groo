@@ -10,7 +10,7 @@ Step-by-step live order: `docs/go-live.md`. Private live secrets: `C:\Users\yous
 
 ## 2. Accounts (Joee, with Dev guiding step by step)
 - [x] ~~Domain~~ later (G1): free address reserved 2026-11-29: https://groo.groo.workers.dev (Worker `groo`).
-- [ ] **Brevo** free account (300 emails/day) for reset + waitlist emails, before inviting people beyond friends (needs a domain for good delivery).
+- [x] **Brevo** free account (300 emails/day) for reset + waitlist emails, made 2026-11-29 (sender = Joee's Gmail; a domain later improves delivery).
 - [ ] Google sign-in: later.
 - [x] **Turnstile** widget "Groo waitlist" made via the Cloudflare connector 2026-11-29 (site key in `.env`, secret only in the private secrets file).
 - [x] **Sentry** free account, project `groo` (US region); DSN in `.env`, live since 2026-11-30, test error received.
