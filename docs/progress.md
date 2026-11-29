@@ -8,7 +8,10 @@ build with recommended defaults. Every feature passes the gate Developer → Tes
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
 Now: **M1 demo approved (2026-11-29).** Launch scope grew (D1-D5, S1-S5). **Tasks + morning reminder + MCP server
 built locally**, each through the gate (dev → test → review, fixes looped). Gate §1 code done 2026-11-29 (email + password sign-in, waitlist bot check + opt-in, admin `/admin`,
-Sentry hook, AI check-in guard), each through the gate. Next: Gate §2 accounts, then §3 live switch with Joee (`docs/gate.md`).
+Sentry hook, AI check-in guard), each through the gate. Go-live prep 2026-11-29: live DB woken, workers.dev address
+`https://groo.groo.workers.dev`, Turnstile widget, publish setup (`wrangler.jsonc`, `npm run deploy:web` with preflight,
+`scripts/gen-vapid-cli.mjs`, new-secret-key helper in functions) through the gate (5 rounds), live VAPID pair + secrets
+file in `Office\secrets\`, live public values in `.env`. Next: Joee's OK + 2 sign-ins, then `docs/go-live.md` steps 2-11.
 - Demo users (local): a.demo@groo.test / b.demo@groo.test, password Demopass1234. a.demo is admin locally.
 
 ## Done

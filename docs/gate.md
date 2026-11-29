@@ -1,6 +1,6 @@
 # Groo: the Gate (before real users) · started 2026-11-29
 
-Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs. Owner: **Joee** (accounts, money, live OK) or **Dev** (code, local tests, guided steps). Every Dev item goes through the gate Developer → Tester → Reviewer.
+Step-by-step live order: `docs/go-live.md`. Private live secrets: `C:\Users\youss\Desktop\Joee Company\Office\secrets\` (never in git). Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs. Owner: **Joee** (accounts, money, live OK) or **Dev** (code, local tests, guided steps). Every Dev item goes through the gate Developer → Tester → Reviewer.
 
 ## 1. Code we can do now (Dev, local, no accounts)
 - [x] AI tokens can't lower past check-in counts (last reviewer minor before live).
@@ -9,10 +9,10 @@ Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs
 - [x] Waitlist: Cloudflare Turnstile on the form (test keys locally) + double opt-in (confirm email before we ever email anyone).
 
 ## 2. Accounts (Joee, with Dev guiding step by step)
-- [ ] ~~Domain~~ later (G1): launch on the free `*.workers.dev` address.
+- [x] ~~Domain~~ later (G1): free address reserved 2026-11-29: https://groo.groo.workers.dev (Worker `groo`).
 - [ ] **Brevo** free account (300 emails/day) for reset + waitlist emails, before inviting people beyond friends (needs a domain for good delivery).
 - [ ] Google sign-in: later.
-- [ ] **Turnstile** site key in the Cloudflare dashboard.
+- [x] **Turnstile** widget "Groo waitlist" made via the Cloudflare connector 2026-11-29 (site key in `.env`, secret only in the private secrets file).
 - [ ] **Sentry** free account → DSN (crash reports).
 
 ## 3. Live switch (needs Joee's OK at each step, Joee present)
