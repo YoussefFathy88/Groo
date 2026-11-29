@@ -97,6 +97,8 @@ export default function RootLayout() {
         <Stack.Screen name="join/[code]" />
         {/* OAuth consent for Claude / ChatGPT (MCP). Signed out: sign in first, then back here. */}
         <Stack.Screen name="oauth/consent" />
+        {/* Waitlist email confirmation: public, signed in or out. */}
+        <Stack.Screen name="waitlist/confirm" />
       </Stack>
     </QueryClientProvider>
   );

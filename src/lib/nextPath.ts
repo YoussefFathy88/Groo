@@ -5,7 +5,8 @@
 import { packSaved, unpackSaved } from './savedValue';
 
 const KEY = 'groo.next';
-const SKIP = ['/', '/welcome', '/sign-in'];
+// /waitlist/confirm is public and carries a token: never keep it in storage.
+const SKIP = ['/', '/welcome', '/sign-in', '/waitlist/confirm'];
 
 /** Only same-site paths that are not the landing or sign-in pages. */
 export function isSafeNextPath(path: string | null | undefined): path is string {
