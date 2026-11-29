@@ -13,8 +13,8 @@
 //   SMTP_HOST/PORT/USER/PASS   otherwise SMTP (local: Mailpit at inbucket:1025 on the Docker
 //                          network; not "supabase_inbucket_Groo": underscores fail DNS lookups here)
 //   SMTP_FROM              sender, e.g. "Groo <hello@groo.example>" (used by both)
-//   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set by Supabase. The service role key is
-//   used only here, on the server.
+//   SUPABASE_URL and the admin key are set by Supabase (key choice: ../_shared/serviceKey.ts).
+//   The admin key is used only here, on the server.
 
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';

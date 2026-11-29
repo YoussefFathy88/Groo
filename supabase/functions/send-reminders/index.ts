@@ -4,8 +4,8 @@
 //
 // Env (function secrets; local: supabase/functions/.env, gitignored):
 //   REMINDERS_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto: or https:)
-//   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set by Supabase itself. The service role
-//   key is used only here, on the server; it never reaches the app.
+//   SUPABASE_URL and the admin key are set by Supabase itself (key choice: ../_shared/serviceKey.ts).
+//   The admin key is used only here, on the server; it never reaches the app.
 //
 // Body: {} for a real run. {"dryRun": true} builds and encrypts every push but sends nothing,
 // changes nothing, and returns the previews (for local testing).
