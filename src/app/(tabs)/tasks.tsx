@@ -4,12 +4,13 @@ import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'r
 
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
-import { Screen } from '@/components/Screen';
+import { MAIN_COLUMN_MAX_WIDTH, Screen, SIDE_PANEL_MIN_SCREEN } from '@/components/Screen';
 import { TaskAddInput } from '@/components/tasks/TaskAddInput';
 import { TaskRow } from '@/components/tasks/TaskRow';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import { addDayDate, type AddDay, groupTasks, nextAddDay, type Task } from '@/lib/tasks';
+import { useGroups } from '@/lib/useGroups';
 import { saveErrorKey } from '@/lib/useHabits';
 import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
@@ -20,6 +21,9 @@ export default function Tasks() {
   const lang = i18n.language as Language;
   const { width } = useWindowDimensions();
   const wide = width >= 768;
+  // Same column as Today: when Today shows the squad panel, Tasks keeps Today's main column width.
+  const myGroups = useGroups();
+  const side = width >= SIDE_PANEL_MIN_SCREEN && (myGroups.data?.length ?? 0) > 0;
   const today = useToday();
   const timeZone = useMemo(() => (today ? deviceTimeZone() : 'UTC'), [today]);
   const [error, showError] = useErrorLine();
@@ -59,7 +63,10 @@ export default function Tasks() {
   return (
     <View className="flex-1">
       <Screen>
-        <View className="w-full gap-5">
+        <View
+          className="w-full gap-5 self-start"
+          style={side ? { maxWidth: MAIN_COLUMN_MAX_WIDTH } : undefined}
+        >
           <View className="flex-row items-center justify-between">
             <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
               {t('tasks.title')}

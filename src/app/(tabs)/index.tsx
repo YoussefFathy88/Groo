@@ -12,7 +12,12 @@ import { HabitCard } from '@/components/HabitCard';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { type Celebration, MilestoneCelebration } from '@/components/MilestoneCelebration';
-import { Screen } from '@/components/Screen';
+import {
+  Screen,
+  SIDE_PANEL_GAP,
+  SIDE_PANEL_MIN_SCREEN,
+  SIDE_PANEL_WIDTH,
+} from '@/components/Screen';
 import { StatChips } from '@/components/StatChips';
 import { TodayTasks } from '@/components/tasks/TodayTasks';
 import { WelcomeBack } from '@/components/WelcomeBack';
@@ -49,7 +54,7 @@ export default function Today() {
   const columns = width >= 1024 ? 3 : 2;
   // Wide desktop: the squad panel sits on the end side (approved desktop design).
   const myGroups = useGroups();
-  const side = width >= 1280 && (myGroups.data?.length ?? 0) > 0;
+  const side = width >= SIDE_PANEL_MIN_SCREEN && (myGroups.data?.length ?? 0) > 0;
   const habits = useHabits();
   const today = useToday();
   // null = follow today (rolls over at local midnight).
@@ -159,7 +164,10 @@ export default function Today() {
   return (
     <View className="flex-1">
       <Screen>
-        <View className={side ? 'flex-row items-start gap-6' : 'gap-5'}>
+        <View
+          className={side ? 'flex-row items-start' : 'gap-5'}
+          style={side ? { gap: SIDE_PANEL_GAP } : undefined}
+        >
           <View className="min-w-0 flex-1 gap-5">
             <View className="flex-row items-center justify-between">
               <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
@@ -237,7 +245,7 @@ export default function Today() {
             )}
           </View>
           {side && (
-            <View className="w-[300px]">
+            <View style={{ width: SIDE_PANEL_WIDTH }}>
               <SquadPanel today={today} />
             </View>
           )}
