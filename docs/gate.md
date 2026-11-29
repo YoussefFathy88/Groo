@@ -13,7 +13,7 @@ Step-by-step live order: `docs/go-live.md`. Private live secrets: `C:\Users\yous
 - [ ] **Brevo** free account (300 emails/day) for reset + waitlist emails, before inviting people beyond friends (needs a domain for good delivery).
 - [ ] Google sign-in: later.
 - [x] **Turnstile** widget "Groo waitlist" made via the Cloudflare connector 2026-11-29 (site key in `.env`, secret only in the private secrets file).
-- [ ] **Sentry** free account → DSN (crash reports).
+- [x] **Sentry** free account, project `groo` (US region); DSN in `.env`, live since 2026-11-30, test error received.
 
 ## 3. Live switch (needs Joee's OK at each step, Joee present)
 **Went live 2026-11-29 (Joee: "Yes, go live").** Done items below; open: Brevo email, `main` branch, real checks by Joee.
