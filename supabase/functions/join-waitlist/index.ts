@@ -18,6 +18,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
+import { pickServiceKey } from '../_shared/serviceKey.ts';
 
 import {
   buildConfirmEmail,
@@ -112,7 +113,7 @@ Deno.serve(async (req) => {
   const input = parseRequest(await req.json().catch(() => null));
   if (input.action === 'bad') return json(400, { error: 'bad_request' });
 
-  const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+  const db = createClient(env('SUPABASE_URL'), pickServiceKey((n) => Deno.env.get(n)), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

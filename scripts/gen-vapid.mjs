@@ -27,7 +27,7 @@ export function insideGitWorkTree(file) {
   const r = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   // Unknown (git missing) or a .git segment in the path: treat as unsafe.
   if (r.error) return true;
-  if (resolve(file).split(/[\\/]/).includes('.git')) return true;
+  if (resolve(file).split(/[\\/]/).some((p) => p.toLowerCase() === '.git')) return true;
   return r.status === 0;
 }
 

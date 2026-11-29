@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { checkEnv, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
-import { generateVapid, insideGitWorkTree } from './gen-vapid.mjs';
+import { generateVapid, insideGitWorkTree, writeVapidFile } from './gen-vapid.mjs';
 import { tmpdir } from 'node:os';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,8 +59,19 @@ test('vapid format and pair match', () => {
   const pu = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x, y }, format: 'jwk' });
   assert.ok(verify('sha256', Buffer.from('m'), pu, sign('sha256', Buffer.from('m'), pk)));
 });
-test('gen-vapid never overwrites and refuses .git paths', () => {
+test('gen-vapid refuses .git paths (any case)', () => {
   assert.equal(insideGitWorkTree(join(tmpdir(), 'x', '.git', 'v.json')), true);
+  assert.equal(insideGitWorkTree(join(tmpdir(), 'x', '.GIT', 'v.json')), true);
+});
+test('gen-vapid never overwrites: second write fails with EEXIST', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vapid-'));
+  const file = join(dir, 'v.json');
+  try {
+    writeVapidFile(file);
+    assert.throws(() => writeVapidFile(file), { code: 'EEXIST' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 test('not inside a git work tree: temp dir', () => assert.equal(insideGitWorkTree(join(tmpdir(), 'x', 'v.json')), false));
 test('inside a git work tree: this repo', () => assert.equal(insideGitWorkTree(fileURLToPath(new URL('./v.json', import.meta.url))), true));

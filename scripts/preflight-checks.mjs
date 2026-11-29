@@ -1,5 +1,6 @@
 // Pure checks for the live web build. No I/O here, so they are easy to unit test.
 export const LIVE_SUPABASE_URL = 'https://rtbwhrcumpewcvkgixca.supabase.co';
+// Pinned: the live publishable key (public-safe). Update it here if the key is rotated.
 export const LIVE_PUBLISHABLE_KEY = 'sb_publishable_skwswQTbXWfmowbnbefwcQ_uJPoz2xP';
 export const LIVE_SITE_URL = 'https://groo.groo.workers.dev';
 export const DEV_VAPID_KEY =

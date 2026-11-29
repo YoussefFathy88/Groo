@@ -11,6 +11,7 @@
 // changes nothing, and returns the previews (for local testing).
 
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
+import { pickServiceKey } from '../_shared/serviceKey.ts';
 import webpush from 'npm:web-push@3.6.7';
 
 import { isPushEndpoint } from './endpoint.ts';
@@ -74,7 +75,7 @@ Deno.serve(async (req) => {
   const input = await req.json().catch(() => ({}));
   const dryRun = input?.dryRun === true;
 
-  const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+  const db = createClient(env('SUPABASE_URL'), pickServiceKey((n) => Deno.env.get(n)), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
