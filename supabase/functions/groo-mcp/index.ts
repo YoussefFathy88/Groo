@@ -18,6 +18,7 @@ import { z } from 'zod';
 import {
   checkDueOn,
   cleanTitle,
+  doneSince,
   localToday,
   nextLogCount,
   pickTasks,
@@ -170,10 +171,19 @@ function buildServer(db: Db): McpServer {
     },
     async ({ when, include_done }) => {
       const { date, timeZone } = await today(db);
+      // Filter in SQL, so old done tasks never push open ones past the row limit:
+      // the right list's days, open tasks always, done ones only when asked and recent.
       let query = db.from('tasks').select(TASK_COLUMNS);
-      query = when === 'later' ? query.is('due_date', null) : query.not('due_date', 'is', null);
-      if (!include_done) query = query.is('done_at', null);
-      const { data, error } = await query.order('created_at').limit(500);
+      if (when === 'later') query = query.is('due_date', null);
+      else if (when === 'today') query = query.lte('due_date', date);
+      else query = query.gt('due_date', date);
+      query = include_done
+        ? query.or(`done_at.is.null,done_at.gte.${doneSince(new Date()).toISOString()}`)
+        : query.is('done_at', null);
+      const { data, error } = await query
+        .order('done_at', { ascending: false, nullsFirst: true })
+        .order('created_at')
+        .limit(500);
       if (error) return fail('Could not load your tasks. Try again.');
       return json({ date, when, tasks: pickTasks(data as TaskRow[], when, date, timeZone, !!include_done) });
     },

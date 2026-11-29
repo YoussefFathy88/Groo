@@ -75,6 +75,14 @@ export type When = 'today' | 'upcoming' | 'later';
 /** Done tasks are listed (with include_done) when done in the last 30 days, like the Tasks tab. */
 export const DONE_DAYS = 30;
 
+/**
+ * Earliest done_at worth loading for list_tasks: DONE_DAYS local days back, plus one day so any
+ * timezone (UTC-12..+14) is covered. pickTasks then keeps the exact local days.
+ */
+export function doneSince(now: Date): Date {
+  return new Date(now.getTime() - (DONE_DAYS + 1) * 24 * 60 * 60 * 1000);
+}
+
 export function toTaskOut(t: TaskRow): TaskOut {
   return { id: t.id, title: t.title, due_on: t.due_date, done: t.done_at !== null };
 }

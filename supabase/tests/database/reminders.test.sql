@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(48);
 
 insert into auth.users (id, email) values
   ('51111111-1111-1111-1111-111111111111', 'rem-a@test.dev'),
@@ -16,12 +16,10 @@ insert into auth.users (id, email) values
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
 
-select is((select reminder_time from public.profiles where id = '51111111-1111-1111-1111-111111111111'),
-  null, 'reminder is off by default');
+select is(public.get_my_reminder_time(), null, 'reminder is off by default');
 
 update public.profiles set reminder_time = '07:30' where id = '51111111-1111-1111-1111-111111111111';
-select is((select reminder_time from public.profiles where id = '51111111-1111-1111-1111-111111111111'),
-  '07:30'::time, 'A can set a reminder time');
+select is(public.get_my_reminder_time(), '07:30'::time, 'A can set a reminder time');
 select throws_ok($$ update public.profiles set reminder_time = '07:20' where id = '51111111-1111-1111-1111-111111111111' $$,
   '23514', null, 'only 15-minute steps');
 select throws_ok($$ update public.profiles set reminder_time = '07:30:10' where id = '51111111-1111-1111-1111-111111111111' $$,
@@ -31,36 +29,37 @@ select throws_ok($$ update public.profiles set last_reminded_on = '2000-01-01' w
 
 -- A slot already passed today (00:00 always is) starts tomorrow: today counts as reminded.
 update public.profiles set reminder_time = '00:00' where id = '51111111-1111-1111-1111-111111111111';
+reset role;
 select is((select last_reminded_on from public.profiles where id = '51111111-1111-1111-1111-111111111111'),
   (now() at time zone 'UTC')::date, 'a time already passed today starts tomorrow');
+set local role authenticated;
 update public.profiles set reminder_time = null where id = '51111111-1111-1111-1111-111111111111';
-select is((select reminder_time from public.profiles where id = '51111111-1111-1111-1111-111111111111'),
-  null, 'A can turn the reminder off');
+select is(public.get_my_reminder_time(), null, 'A can turn the reminder off');
 
-insert into public.push_subscriptions (endpoint, p256dh, auth)
-values ('https://push.example.test/a1', 'p256-a1', 'auth-a1');
-select is((select user_id from public.push_subscriptions where endpoint = 'https://push.example.test/a1'),
+select isnt(public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a1', 'p256-a1', 'auth-a1'),
+  null, 'A registers a device');
+select is((select user_id from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/a1'),
   '51111111-1111-1111-1111-111111111111'::uuid, 'subscription belongs to A');
 select is((select count(*)::int from public.push_subscriptions), 1, 'A sees own subscription');
-select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth, user_id)
-  values ('https://push.example.test/x', 'p', 'a', '52222222-2222-2222-2222-222222222222') $$,
-  '42501', null, 'A cannot set user_id');
-select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth) values ('http://push.example.test/x', 'p', 'a') $$,
-  '23514', null, 'endpoint must be https');
+select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth)
+  values ('https://fcm.googleapis.com/fcm/send/x', 'p', 'a') $$,
+  '42501', null, 'plain inserts are closed (only through register_push_subscription)');
+select throws_ok($$ select public.register_push_subscription('http://fcm.googleapis.com/x', 'p', 'a') $$,
+  '22023', null, 'endpoint must be https on a push service');
 select throws_ok($$ update public.push_subscriptions set p256dh = 'x' $$,
   '42501', null, 'no updates to subscriptions');
 select throws_ok($$ update public.push_subscriptions set last_ok_at = now() $$,
   '42501', null, 'A cannot write last_ok_at');
-select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example.test/a1', 'p', 'a') $$,
-  '23505', null, 'endpoint is unique');
+select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a1', 'p256-a1b', 'auth-a1b');
+select is((select p256dh from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/a1'),
+  'p256-a1b', 'registering the same browser again replaces its keys, one row');
 
-insert into public.push_subscriptions (endpoint, p256dh, auth) values
-  ('https://push.example.test/a2', 'p', 'a'),
-  ('https://push.example.test/a3', 'p', 'a'),
-  ('https://push.example.test/a4', 'p', 'a'),
-  ('https://push.example.test/a5', 'p', 'a');
-select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example.test/a6', 'p', 'a') $$,
+select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a' || n, 'p', 'a')
+from generate_series(2, 5) n;
+select throws_ok($$ select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a6', 'p', 'a') $$,
   '54000', null, 'max 5 devices per user');
+select lives_ok($$ select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a5', 'p', 'a') $$,
+  'with 5 devices, an already saved one can still re-register');
 
 select throws_ok($$ select * from public.reminders_due() $$, '42501', null, 'users cannot list who is due');
 select throws_ok($$ select public.mark_reminded(array['51111111-1111-1111-1111-111111111111'::uuid]) $$,
@@ -75,15 +74,16 @@ update public.profiles set reminder_time = '09:00' where id = '51111111-1111-111
 
 set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
 select is((select count(*)::int from public.push_subscriptions), 5, 'B cannot remove A''s subscriptions');
-select is((select reminder_time from public.profiles where id = '51111111-1111-1111-1111-111111111111'),
-  null, 'B cannot set A''s reminder');
-delete from public.push_subscriptions where endpoint = 'https://push.example.test/a5';
+select is(public.get_my_reminder_time(), null, 'B cannot set A''s reminder');
+delete from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/a5';
 select is((select count(*)::int from public.push_subscriptions), 4, 'A can remove own subscription');
 
 set local role anon;
 select throws_ok($$ select * from public.push_subscriptions $$, '42501', null, 'anon cannot read subscriptions');
-select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://x.test/a', 'p', 'a') $$,
+select throws_ok($$ insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/a', 'p', 'a') $$,
   '42501', null, 'anon cannot add subscriptions');
+select throws_ok($$ select public.register_push_subscription('https://fcm.googleapis.com/a', 'p', 'a') $$,
+  '42501', null, 'anon cannot register a device');
 select throws_ok($$ select * from public.reminders_due() $$, '42501', null, 'anon cannot list who is due');
 
 -- ===== Who is due (as the server) ======================================================
@@ -105,9 +105,9 @@ update public.profiles set timezone = 'Not/A_Zone', reminder_time = '06:00'
 update public.profiles set last_reminded_on = null;
 
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values
-  ('53333333-3333-3333-3333-333333333333', 'https://push.example.test/berlin', 'p-berlin', 'a-berlin'),
-  ('55555555-5555-5555-5555-555555555555', 'https://push.example.test/ny', 'p-ny', 'a-ny'),
-  ('56666666-6666-6666-6666-666666666666', 'https://push.example.test/bad', 'p-bad', 'a-bad');
+  ('53333333-3333-3333-3333-333333333333', 'https://fcm.googleapis.com/fcm/send/berlin', 'p-berlin', 'a-berlin'),
+  ('55555555-5555-5555-5555-555555555555', 'https://web.push.apple.com/ny', 'p-ny', 'a-ny'),
+  ('56666666-6666-6666-6666-666666666666', 'https://updates.push.services.mozilla.com/wpush/v2/bad', 'p-bad', 'a-bad');
 
 insert into public.habits (id, user_id, name, icon, daily_target, created_at, archived_at) values
   ('b5000000-0000-0000-0000-000000000001', '53333333-3333-3333-3333-333333333333', 'Prayer', 'mosque', 5, '2026-01-01', null),
@@ -150,7 +150,7 @@ select is((select tasks from public.reminders_due('2026-03-29 06:00Z') where use
   '[{"title":"Pay rent","due_date":"2026-03-28"},{"title":"Call mama","due_date":"2026-03-29"}]'::jsonb,
   'lists open tasks due today or earlier, only the user''s own');
 select is((select subscriptions from public.reminders_due('2026-03-29 06:00Z') where user_id = '53333333-3333-3333-3333-333333333333'),
-  '[{"endpoint":"https://push.example.test/berlin","p256dh":"p-berlin","auth":"a-berlin"}]'::jsonb,
+  '[{"endpoint":"https://fcm.googleapis.com/fcm/send/berlin","p256dh":"p-berlin","auth":"a-berlin"}]'::jsonb,
   'includes the user''s devices');
 
 select is((select count(*)::int from public.reminders_due('2026-03-29 05:15Z') where user_id = '54444444-4444-4444-4444-444444444444'),

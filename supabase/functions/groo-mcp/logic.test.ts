@@ -3,6 +3,8 @@
 import {
   addDays,
   checkDueOn,
+  doneSince,
+  DONE_DAYS,
   cleanTitle,
   isLocalDate,
   localToday,
@@ -100,5 +102,14 @@ describe('pickTasks', () => {
     expect(pickTasks([row('a', today)], 'today', today, 'UTC')).toEqual([
       { id: 'a', title: 'a', due_on: today, done: false },
     ]);
+  });
+});
+
+describe('doneSince', () => {
+  it('reaches one day past DONE_DAYS, so every timezone keeps its last 30 local days', () => {
+    const now = new Date('2026-11-29T12:00:00Z');
+    const since = doneSince(now);
+    expect((now.getTime() - since.getTime()) / 86_400_000).toBe(DONE_DAYS + 1);
+    expect(since.toISOString()).toBe('2026-10-29T12:00:00.000Z');
   });
 });

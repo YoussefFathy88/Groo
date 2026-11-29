@@ -13,6 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import webpush from 'npm:web-push@3.6.7';
 
+import { isPushEndpoint } from './endpoint.ts';
 import { buildReminder, type DueHabit, type DueTask } from './message.ts';
 
 type Subscription = { endpoint: string; p256dh: string; auth: string };
@@ -84,7 +85,7 @@ Deno.serve(async (req) => {
   }
   const due = (data ?? []) as DueRow[];
 
-  const stats = { due: due.length, sent: 0, nothingToDo: 0, removed: 0, failed: 0 };
+  const stats = { due: due.length, sent: 0, nothingToDo: 0, removed: 0, failed: 0, badEndpoint: 0 };
   const done: string[] = []; // users to mark as reminded today
   const previews: unknown[] = [];
 
@@ -99,6 +100,12 @@ Deno.serve(async (req) => {
     let settled = false; // true when no retry is needed (sent, or the device is gone)
 
     for (const sub of user.subscriptions ?? []) {
+      // The DB only accepts known push services; check again so a bad row never gets a POST.
+      if (!isPushEndpoint(sub.endpoint)) {
+        stats.badEndpoint++;
+        if (!dryRun) await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+        continue;
+      }
       const target = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } };
       const options = { TTL: TTL_SECONDS, urgency: 'normal' as const, topic: 'daily-reminder' };
 

@@ -7,9 +7,11 @@ import { useSession } from './useSession';
 export type Profile = { display_name: string; avatar: string; locale: string; reminder_time: string | null };
 
 export const PROFILE_KEY = ['profile'] as const;
-const COLUMNS = 'display_name, avatar, locale, reminder_time';
+// reminder_time is not readable as a column (friends must not see it); the owner reads it
+// through get_my_reminder_time() (migration 20261129150000_server_hardening.sql).
+const COLUMNS = 'display_name, avatar, locale';
 
-/** The signed-in user's profile (name + avatar key). RLS limits it to their own row. */
+/** The signed-in user's profile (name + avatar key + reminder time). Only their own row. */
 export function useProfile() {
   const session = useSession();
   const uid = session.status === 'signedIn' ? session.session.user.id : undefined;
@@ -17,9 +19,13 @@ export function useProfile() {
     queryKey: [...PROFILE_KEY, uid],
     enabled: !!uid,
     queryFn: async (): Promise<Profile> => {
-      const { data, error } = await supabase.from('profiles').select(COLUMNS).eq('id', uid!).single();
-      if (error) throw error;
-      return data;
+      const [row, reminder] = await Promise.all([
+        supabase.from('profiles').select(COLUMNS).eq('id', uid!).single(),
+        supabase.rpc('get_my_reminder_time'),
+      ]);
+      if (row.error) throw row.error;
+      if (reminder.error) throw reminder.error;
+      return { ...row.data, reminder_time: (reminder.data as string | null) ?? null };
     },
   });
 }

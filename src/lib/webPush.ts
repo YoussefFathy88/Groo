@@ -52,9 +52,13 @@ export async function subscribeThisDevice(): Promise<SubscribeResult> {
     });
     const keys = sub.toJSON().keys ?? {};
     if (!keys.p256dh || !keys.auth) throw new Error('subscription without keys');
-    const { error } = await supabase
-      .from('push_subscriptions')
-      .insert({ endpoint: sub.endpoint, p256dh: keys.p256dh, auth: keys.auth });
+    // The RPC checks the push service host, the 5-device cap, and moves an endpoint another
+    // account saved on this browser to this account.
+    const { error } = await supabase.rpc('register_push_subscription', {
+      p_endpoint: sub.endpoint,
+      p_p256dh: keys.p256dh,
+      p_auth: keys.auth,
+    });
     if (error) {
       await sub.unsubscribe().catch(() => {});
       throw error;
