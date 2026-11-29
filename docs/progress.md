@@ -6,7 +6,8 @@ Last updated: 2026-11-29 · Branch: `feature/m1-launch` (from `claude/keen-ride-
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
-Now: **M1 demo approved by Joee (2026-11-29, no feedback).** Next: Phase F, the Gate before real users.
+Now: **M1 demo approved (2026-11-29).** Launch scope grew (D1-D5): **Tasks built** (gate passed: dev → test → review,
+2 rounds), demo pending. Next: reminders + MCP server (`docs/server-plan.md`, 5 decisions waiting), then the Gate.
 
 ## Done
 - Phase 0 + Slice 1 steps 1-4 (app frame, email-link sign-in, add habit, one-tap logging, day switcher).
@@ -18,7 +19,9 @@ Now: **M1 demo approved by Joee (2026-11-29, no feedback).** Next: Phase F, the 
 - **C. Habit detail**: calendar, stats, rest days, rename, target (floor = highest logged), archive.
 - **D. Profile**: 20 Avataaars (static SVGs), name, saved language switch, sign out → landing.
 - **E. Landing + waitlist**: `/welcome`, waitlist RPC (`20261126130000_waitlist.sql`), app icon + favicon from the logo.
-- Tests: 241 unit, 96 pgTAP, typecheck + lint clean. Full e2e AR/EN 390/1280 done; 1 bug (personal queries leaked
+- **Tasks** (2026-11-29): migration `20261129120000_tasks.sql` (owner-only RLS), Today's tasks under habits, 4th tab
+  Tasks (Coming up / Later / Done), "⋯" sheet. Now 265 unit, 114 pgTAP.
+- Tests (M1 base): 241 unit, 96 pgTAP, typecheck + lint clean. Full e2e AR/EN 390/1280 done; 1 bug (personal queries leaked
   group mates' rows) fixed and re-checked.
 - Local Supabase ports moved to 553xx (Windows reserved 54168-54667 after a restart). Mailpit: http://127.0.0.1:55324.
 - Rules: `Office\agents\developer.md` + `.claude/rules/collaboration.md` (planning → development phases).

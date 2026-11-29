@@ -116,6 +116,7 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | Reminders (D3A) | A task can have a day (no time). One morning reminder lists today's habits + tasks. Built together with the MCP server part (both need a server). Replaces the open "web daily reminder" question. |
 | 2026-11-29 | Tasks privacy (D4A) | Tasks are private: no points, no streaks, never shared with groups. |
 | 2026-11-29 | MCP scope (D5A) | Claude / ChatGPT via MCP: read + log habits, add / list / complete tasks. Each person reaches only their own account (OAuth). No groups, cheers or nudges in v1. |
+| 2026-11-29 | Tasks details (Developer default, review at demo) | On a past day, Today's tasks hides the add input (listed tasks still toggle). Tasks tab: add chip cycles Later / Today / Tomorrow; other days in the "⋯" sheet (can't pick before today). A task due today shows under "Coming up". Tasks column = Today's width on desktop. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)
