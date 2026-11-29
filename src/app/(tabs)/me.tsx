@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -13,6 +14,7 @@ import { needsReloadFor, setAppLanguage } from '@/i18n';
 import type { Language } from '@/i18n/language';
 import { validAvatarKey, validateDisplayName } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
+import { useIsAdmin } from '@/lib/useAdmin';
 import { useProfile, useUpdateProfile } from '@/lib/useProfile';
 import { useSession } from '@/lib/useSession';
 import { forgetThisDevice } from '@/lib/webPush';
@@ -24,6 +26,7 @@ export default function Me() {
   const session = useSession();
   const email = session.status === 'signedIn' ? session.session.user.email : undefined;
   const profile = useProfile();
+  const isAdmin = useIsAdmin().data === true;
   const update = useUpdateProfile();
   const updateLocale = useUpdateProfile(); // separate instance: its errors/rollbacks stay apart
 
@@ -201,6 +204,24 @@ export default function Me() {
       </View>
 
       <ReminderCard />
+
+      {isAdmin && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('admin.menuHint')}
+          onPress={() => router.push('/admin')}
+          className={`${card} min-h-12 flex-row items-center gap-3 active:translate-y-0.5`}
+        >
+          <Icon name="trophy" color="#157A42" size={24} />
+          <View className="min-w-0 flex-1">
+            <Text className="text-start font-extrabold text-lg text-ink">{t('admin.menu')}</Text>
+            <Text className="text-start font-semibold text-sm text-muted">{t('admin.menuHint')}</Text>
+          </View>
+          <View style={lang === 'ar' ? { transform: [{ scaleX: -1 }] } : undefined}>
+            <Icon name="forward" color="#6B7570" size={20} />
+          </View>
+        </Pressable>
+      )}
 
       <Pressable
         accessibilityRole="button"

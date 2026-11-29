@@ -3,6 +3,8 @@ import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { I18nManager, Platform } from 'react-native';
 
+import adminAr from './features/admin.ar.json';
+import adminEn from './features/admin.en.json';
 import ar from './ar.json';
 import en from './en.json';
 import groupsAr from './features/groups.ar.json';
@@ -63,8 +65,8 @@ export function needsReloadFor(language: Language): boolean {
 }
 
 // Each feature keeps its own strings file (top-level keys must not clash with ar.json / en.json).
-const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...oauthAr, ...profileAr, ...remindersAr, ...tasksAr };
-const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...oauthEn, ...profileEn, ...remindersEn, ...tasksEn };
+const arAll = { ...ar, ...adminAr, ...groupsAr, ...habitAr, ...landingAr, ...oauthAr, ...profileAr, ...remindersAr, ...tasksAr };
+const enAll = { ...en, ...adminEn, ...groupsEn, ...habitEn, ...landingEn, ...oauthEn, ...profileEn, ...remindersEn, ...tasksEn };
 
 const language = phoneLanguage();
 
