@@ -1,0 +1,97 @@
+// Web push for the morning reminder (web only; native shows nothing for now).
+// The service worker is public/sw.js. Pushes come from supabase/functions/send-reminders.
+
+import { Platform } from 'react-native';
+
+import { base64UrlToBytes, pushSupport } from './reminders';
+import { supabase } from './supabase';
+
+const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY ?? '';
+
+export type Support = 'supported' | 'needsHomeScreen' | 'unsupported';
+
+/** What this device can do. Native, the static export (no window) and a missing key: unsupported. */
+export function currentPushSupport(): Support {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !VAPID_PUBLIC_KEY) return 'unsupported';
+  const nav = window.navigator;
+  const isIOS =
+    /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (nav as Navigator & { standalone?: boolean }).standalone === true;
+  return pushSupport({
+    hasServiceWorker: 'serviceWorker' in nav,
+    hasPushManager: 'PushManager' in window,
+    hasNotification: 'Notification' in window,
+    isIOS,
+    isStandalone,
+  });
+}
+
+export type SubscribeResult = 'ok' | 'blocked' | 'failed';
+
+/**
+ * Ask for notification permission (call straight from the tap), then subscribe this browser
+ * and save it. A fresh subscription every time, so a browser shared by two accounts never
+ * keeps sending one person's reminders to the other.
+ */
+export async function subscribeThisDevice(): Promise<SubscribeResult> {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return 'blocked';
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    const registration = await navigator.serviceWorker.ready;
+    const old = await registration.pushManager.getSubscription();
+    if (old) {
+      await supabase.from('push_subscriptions').delete().eq('endpoint', old.endpoint);
+      await old.unsubscribe();
+    }
+    const sub = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToBytes(VAPID_PUBLIC_KEY),
+    });
+    const keys = sub.toJSON().keys ?? {};
+    if (!keys.p256dh || !keys.auth) throw new Error('subscription without keys');
+    const { error } = await supabase
+      .from('push_subscriptions')
+      .insert({ endpoint: sub.endpoint, p256dh: keys.p256dh, auth: keys.auth });
+    if (error) {
+      await sub.unsubscribe().catch(() => {});
+      throw error;
+    }
+    return 'ok';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** Turn reminders off everywhere: forget all of this user's devices and this browser's push. */
+export async function unsubscribeAllDevices(userId: string): Promise<void> {
+  const { error } = await supabase.from('push_subscriptions').delete().eq('user_id', userId);
+  if (error) throw error;
+  await unsubscribeBrowser();
+}
+
+/** Before sign-out: forget this browser only (best effort, never blocks signing out for long). */
+export async function forgetThisDevice(): Promise<void> {
+  if (currentPushSupport() !== 'supported') return;
+  const work = (async () => {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    const sub = await registration?.pushManager.getSubscription();
+    if (!sub) return;
+    await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+  })().catch(() => {});
+  await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 2000))]);
+}
+
+async function unsubscribeBrowser() {
+  if (currentPushSupport() !== 'supported') return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    const sub = await registration?.pushManager.getSubscription();
+    await sub?.unsubscribe();
+  } catch {
+    // The row is gone already, so no push reaches this browser anyway.
+  }
+}

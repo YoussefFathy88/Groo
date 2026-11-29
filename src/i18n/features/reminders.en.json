@@ -1,0 +1,14 @@
+{
+  "reminders": {
+    "title": "Daily reminder",
+    "subtitle": "One morning nudge with today's habits and tasks.",
+    "time": "Remind me at",
+    "earlier": "15 minutes earlier",
+    "later": "15 minutes later",
+    "turningOn": "Turning it on...",
+    "blocked": "Notifications are blocked for Groo. Allow them in your browser settings, then try again.",
+    "failed": "Could not turn it on. Check your connection and try again.",
+    "saveFailed": "Could not save. Check your connection and try again.",
+    "iosHint": "Add Groo to your home screen to get reminders"
+  }
+}

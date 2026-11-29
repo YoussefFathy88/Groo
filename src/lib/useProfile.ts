@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { useSession } from './useSession';
 
-export type Profile = { display_name: string; avatar: string; locale: string };
+/** reminder_time: local HH:MM:SS in 15-minute steps, null = reminder off. */
+export type Profile = { display_name: string; avatar: string; locale: string; reminder_time: string | null };
 
 export const PROFILE_KEY = ['profile'] as const;
-const COLUMNS = 'display_name, avatar, locale';
+const COLUMNS = 'display_name, avatar, locale, reminder_time';
 
 /** The signed-in user's profile (name + avatar key). RLS limits it to their own row. */
 export function useProfile() {
@@ -30,7 +31,7 @@ export function useUpdateProfile() {
   const uid = session.status === 'signedIn' ? session.session.user.id : undefined;
   const key = [...PROFILE_KEY, uid];
   return useMutation({
-    mutationFn: async (patch: Partial<Pick<Profile, 'display_name' | 'avatar' | 'locale'>>) => {
+    mutationFn: async (patch: Partial<Pick<Profile, 'display_name' | 'avatar' | 'locale' | 'reminder_time'>>) => {
       const { error } = await supabase.from('profiles').update(patch).eq('id', uid!);
       if (error) throw error;
     },

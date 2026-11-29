@@ -6,6 +6,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { AvatarPickerSheet } from '@/components/AvatarPickerSheet';
 import { Icon } from '@/components/Icon';
+import { ReminderCard } from '@/components/ReminderCard';
 import { Screen } from '@/components/Screen';
 import { AVATAR_KEYS } from '@/data/avatars';
 import { needsReloadFor, setAppLanguage } from '@/i18n';
@@ -14,6 +15,7 @@ import { validAvatarKey, validateDisplayName } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 import { useProfile, useUpdateProfile } from '@/lib/useProfile';
 import { useSession } from '@/lib/useSession';
+import { forgetThisDevice } from '@/lib/webPush';
 
 const card = 'rounded-3xl border-2 border-b-[6px] border-line bg-white p-5';
 
@@ -198,9 +200,12 @@ export default function Me() {
         )}
       </View>
 
+      <ReminderCard />
+
       <Pressable
         accessibilityRole="button"
-        onPress={() => void supabase.auth.signOut()}
+        // This browser stops getting the reminder first, so the next person here never gets it.
+        onPress={() => void forgetThisDevice().finally(() => supabase.auth.signOut())}
         className="min-h-12 flex-row items-center justify-center gap-2 self-start rounded-2xl border-2 border-b-[5px] border-line bg-white px-4 active:translate-y-0.5"
       >
         <Icon name="logout" color="#4A554F" size={22} />
