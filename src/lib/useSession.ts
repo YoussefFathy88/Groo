@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 
 export type SessionState = { status: 'loading' } | { status: 'signedOut' } | { status: 'signedIn'; session: Session };
 
-/** Current sign-in state. Updates when the user signs in (email link) or out. */
+/** Current sign-in state. Updates when the user signs in or out. */
 export function useSession(): SessionState {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
 

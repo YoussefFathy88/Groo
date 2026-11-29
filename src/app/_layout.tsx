@@ -101,7 +101,7 @@ export default function RootLayout() {
         <Stack.Screen name="join/[code]" />
         {/* OAuth consent for Claude / ChatGPT (MCP). Signed out: sign in first, then back here. */}
         <Stack.Screen name="oauth/consent" />
-        {/* Reset email link: signed in by the link, sets a new password. Signed out: gentle "link expired". */}
+        {/* Reset email link: form only after a confirmed recovery (recovery.ts); otherwise gentle "link expired". */}
         <Stack.Screen name="reset-password" />
         {/* Waitlist email confirmation: public, signed in or out. */}
         <Stack.Screen name="waitlist/confirm" />

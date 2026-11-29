@@ -1,5 +1,15 @@
 // Runs in the app's Jest (deno is not installed on this PC). logic.ts has no imports.
-import { buildConfirmEmail, clientIp, confirmLink, isValidEmail, parseFrom, parseRequest, toBase64Url, toHex } from './logic';
+import {
+  buildConfirmEmail,
+  clientIp,
+  confirmLink,
+  isValidEmail,
+  parseFrom,
+  parseRequest,
+  toBase64Url,
+  toHex,
+  turnstileMatchesSite,
+} from './logic';
 
 const headers = (h: Record<string, string>) => ({ get: (n: string) => h[n.toLowerCase()] ?? null });
 
@@ -33,14 +43,38 @@ describe('isValidEmail', () => {
 });
 
 describe('clientIp', () => {
-  it('prefers Cloudflare, then the first forwarded hop', () => {
+  it('prefers Cloudflare, then x-real-ip, then the first forwarded hop', () => {
     expect(clientIp(headers({ 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '9.9.9.9' }))).toBe('1.2.3.4');
+    expect(clientIp(headers({ 'x-real-ip': '7.7.7.7', 'x-forwarded-for': '9.9.9.9' }))).toBe('7.7.7.7');
     expect(clientIp(headers({ 'x-forwarded-for': ' 5.6.7.8 , 10.0.0.1' }))).toBe('5.6.7.8');
-    expect(clientIp(headers({ 'x-real-ip': '7.7.7.7' }))).toBe('7.7.7.7');
+    expect(clientIp(headers({ 'cf-connecting-ip': '2001:db8::1' }))).toBe('2001:db8::1');
     expect(clientIp(headers({}))).toBe('');
+  });
+  it('skips junk header values', () => {
+    expect(clientIp(headers({ 'cf-connecting-ip': 'not an ip', 'x-real-ip': '7.7.7.7' }))).toBe('7.7.7.7');
+    expect(clientIp(headers({ 'x-forwarded-for': '<script>' }))).toBe('');
   });
 });
 
+describe('turnstileMatchesSite', () => {
+  const site = 'https://groo.example';
+  it('accepts our host and action', () => {
+    expect(turnstileMatchesSite({ hostname: 'groo.example', action: 'waitlist' }, site, false)).toBe(true);
+    expect(turnstileMatchesSite({ hostname: 'Groo.Example', action: 'waitlist' }, `${site}/x`, false)).toBe(true);
+  });
+  it('refuses another host, another action, or no SITE_URL', () => {
+    expect(turnstileMatchesSite({ hostname: 'evil.example', action: 'waitlist' }, site, false)).toBe(false);
+    expect(turnstileMatchesSite({ hostname: 'groo.example', action: 'login' }, site, false)).toBe(false);
+    expect(turnstileMatchesSite({ hostname: 'groo.example' }, site, false)).toBe(false);
+    expect(turnstileMatchesSite({ hostname: 'groo.example', action: 'waitlist' }, '', false)).toBe(false);
+  });
+  it('skips the checks only for test keys when they are allowed', () => {
+    const test = { hostname: 'example.com', action: '', metadata: { result_with_testing_key: true } };
+    expect(turnstileMatchesSite(test, site, true)).toBe(true);
+    expect(turnstileMatchesSite(test, site, false)).toBe(false);
+    expect(turnstileMatchesSite({ hostname: 'example.com', action: 'waitlist' }, site, true)).toBe(false);
+  });
+});
 describe('tokens', () => {
   it('base64url has no padding or unsafe characters', () => {
     const t = toBase64Url(new Uint8Array(32).fill(255));

@@ -39,15 +39,51 @@ export function parseRequest(body: unknown): ParsedRequest {
   return { action: 'bad' };
 }
 
-/** The caller's IP from the proxy headers (first hop of x-forwarded-for), or '' when unknown. */
+// Loose IPv4 / IPv6 shape check, so a junk header value never becomes a rate-limit key.
+const IP_SHAPE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]{2,39}(?:%\w+)?)$/i;
+const ipOrEmpty = (v: string | null | undefined) => {
+  const ip = v?.trim() ?? '';
+  return IP_SHAPE.test(ip) ? ip : '';
+};
+
+/**
+ * The caller's IP for the per-IP limit, or '' when unknown. [Unsure: Supabase does not document
+ * which header carries it; check the live edge logs once deployed.] Order, most trusted first:
+ * cf-connecting-ip (set by Cloudflare in front of Supabase, a client cannot forge it through CF),
+ * x-real-ip (set by Supabase's proxy), then the first x-forwarded-for hop (client can prepend to it,
+ * so last resort). The limit is a soft brake; Turnstile is the real gate.
+ */
 export function clientIp(headers: { get(name: string): string | null }): string {
-  const cf = headers.get('cf-connecting-ip')?.trim();
-  if (cf) return cf;
-  const fwd = headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  return headers.get('x-real-ip')?.trim() ?? '';
+  return (
+    ipOrEmpty(headers.get('cf-connecting-ip')) ||
+    ipOrEmpty(headers.get('x-real-ip')) ||
+    ipOrEmpty(headers.get('x-forwarded-for')?.split(',')[0])
+  );
 }
 
+/**
+ * Checks a successful Turnstile siteverify answer belongs to OUR widget: the hostname it was solved on
+ * must be the host of SITE_URL, and the action must be the one the widget sets ('waitlist').
+ * Cloudflare's test keys answer with a fake hostname, so with test keys allowed (local only) both
+ * checks are skipped. Unknown SITE_URL = refuse (fail closed).
+ */
+export const TURNSTILE_ACTION = 'waitlist';
+export function turnstileMatchesSite(
+  out: { hostname?: unknown; action?: unknown; metadata?: { result_with_testing_key?: unknown } },
+  siteUrl: string,
+  allowTestKeys: boolean,
+): boolean {
+  if (allowTestKeys && out.metadata?.result_with_testing_key === true) return true;
+  let host = '';
+  try {
+    host = new URL(siteUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    typeof out.hostname === 'string' && out.hostname.toLowerCase() === host && out.action === TURNSTILE_ACTION
+  );
+}
 /** 32 random bytes → base64url (43 chars). `bytes` comes from crypto.getRandomValues. */
 export function toBase64Url(bytes: Uint8Array): string {
   let bin = '';

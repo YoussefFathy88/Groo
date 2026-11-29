@@ -1,6 +1,9 @@
 // Set a new password (G3, 2026-11-29). The reset email's link lands here: Supabase signs the
 // person in from the link (web: session in the URL), then they pick a new password.
-// No session (link expired, used twice, or opened bare): a gentle message and a way back.
+// The form shows ONLY after a confirmed recovery (Supabase's PASSWORD_RECOVERY event, see recovery.ts),
+// never just because someone is signed in. Otherwise (link expired, used twice, opened bare, or a
+// signed-in user typing the URL): a gentle message and a way back. After saving, every other session
+// of this account is signed out, so a session someone else made with this email dies (pre-account takeover).
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,12 +13,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BigButton, FieldLabel, NoticeBox, PasswordInput } from '@/components/AuthParts';
 import { Logo } from '@/components/Logo';
 import { passwordErrorKey, passwordProblem } from '@/lib/auth';
+import { recovery, useRecovery } from '@/lib/recovery';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/useSession';
 
 export default function ResetPassword() {
   const { t } = useTranslation();
   const session = useSession();
+  const recoveryState = useRecovery();
   const [password, setPassword] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,15 +35,21 @@ export default function ResetPassword() {
     if (passwordProblem(password, 'new')) return;
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setErrorKey(passwordErrorKey(error));
       return;
     }
+    // Kill every other session of this account (pre-account takeover). Best effort: the password
+    // is already changed either way.
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+    setBusy(false);
+    recovery.clear();
     router.replace('/');
   }
 
-  if (session.status === 'loading') return null;
+  if (session.status === 'loading' || recoveryState === 'pending') return null;
+  const canReset = session.status === 'signedIn' && recoveryState === 'recovery';
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -47,7 +58,7 @@ export default function ResetPassword() {
           <View className="items-center gap-1.5 pb-4">
             <Logo height={60} />
           </View>
-          {session.status === 'signedIn' ? (
+          {canReset ? (
             <>
               <Text accessibilityRole="header" className="text-center font-extrabold text-[26px] text-ink">
                 {t('signIn.newTitle')}

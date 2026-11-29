@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 -- Start from an empty app (the local stack may hold demo data). Rolled back at the end.
 delete from public.waitlist;
@@ -42,7 +42,13 @@ insert into public.group_members (group_id, user_id, role) values
   ('a9999999-0000-0000-0000-000000000001', 'a2222222-2222-2222-2222-222222222222', 'member');
 insert into public.waitlist (email) values ('w1@test.dev'), ('w2@test.dev');
 
+-- An old task (60 days ago, outside the 37-day activity window) must not change any number but the total.
+insert into public.tasks (user_id, title, created_at) values ('a3333333-3333-3333-3333-333333333333', 'Old', now() - interval '60 days');
+
 -- ===== Structure =====
+select has_index('public', 'check_ins', 'check_ins_updated_at_idx', 'index: check_ins.updated_at');
+select has_index('public', 'tasks', 'tasks_created_at_idx', 'index: tasks.created_at');
+select has_index('public', 'tasks', 'tasks_done_at_idx', 'index: tasks.done_at');
 select ok(not has_table_privilege('authenticated', 'private.admins', 'select'), 'admins table: no select for signed-in users');
 select ok(not has_table_privilege('anon', 'private.admins', 'select'), 'admins table: no select for anon');
 select ok(not has_function_privilege('anon', 'public.admin_metrics()', 'execute'), 'anon cannot call admin_metrics');
@@ -74,6 +80,7 @@ create temp table m on commit drop as select public.admin_metrics() as j;
 select is((select (j ->> 'total_users')::int from m), 3, 'admin: total users');
 select is((select (j ->> 'active_groups')::int from m), 1, 'admin: 1 active group');
 select is((select (j ->> 'total_check_ins')::int from m), 3, 'admin: total check-ins');
+select is((select (j ->> 'total_tasks')::int from m), 2, 'admin: total tasks (old one included)');
 select is((select (j ->> 'waitlist_total')::int from m), 2, 'admin: waitlist total');
 select is((select jsonb_array_length(j -> 'signups_by_day') from m), 30, 'admin: 30 signup days');
 select is(

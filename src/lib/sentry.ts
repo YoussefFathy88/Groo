@@ -1,10 +1,10 @@
 import { Platform } from 'react-native';
 
-import { scrubEmails } from './scrubEmails';
+import { scrubSensitive } from './scrubSensitive';
 
 /**
  * Crash reports (G2, Sentry free plan). Off unless EXPO_PUBLIC_SENTRY_DSN is set.
- * No session replay, no tracing, no default PII, and every email is stripped before sending
+ * No session replay, no tracing, no default PII, and every email and auth token is stripped before sending
  * [Official: docs.sentry.io/platforms/react-native/guides/expo/].
  *
  * The SDK is loaded with a dynamic import, so on web it is a separate chunk (~250 KB gzip)
@@ -31,8 +31,8 @@ export function startSentry() {
         replaysSessionSampleRate: 0,
         replaysOnErrorSampleRate: 0,
         enableLogs: false,
-        beforeSend: (event) => scrubEmails(event),
-        beforeBreadcrumb: (crumb) => scrubEmails(crumb),
+        beforeSend: (event) => scrubSensitive(event),
+        beforeBreadcrumb: (crumb) => scrubSensitive(crumb),
       });
     })
     .catch(() => {

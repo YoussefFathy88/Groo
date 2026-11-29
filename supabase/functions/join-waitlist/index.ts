@@ -19,7 +19,16 @@
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 
-import { buildConfirmEmail, clientIp, confirmLink, parseFrom, parseRequest, toBase64Url, toHex } from './logic.ts';
+import {
+  buildConfirmEmail,
+  clientIp,
+  confirmLink,
+  parseFrom,
+  parseRequest,
+  toBase64Url,
+  toHex,
+  turnstileMatchesSite,
+} from './logic.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -54,8 +63,14 @@ async function isHuman(token: string, ip: string): Promise<boolean> {
     }
     // Cloudflare's test secret passes ANY token (checked 2026-11-29). Refuse it unless this is
     // the local stack, so a test secret left in production can never open the gate.
-    if (out?.metadata?.result_with_testing_key === true && env('TURNSTILE_ALLOW_TEST_KEYS') !== 'true') {
+    const allowTest = env('TURNSTILE_ALLOW_TEST_KEYS') === 'true';
+    if (out?.metadata?.result_with_testing_key === true && !allowTest) {
       console.error('turnstile test secret in use without TURNSTILE_ALLOW_TEST_KEYS=true');
+      return false;
+    }
+    // A token solved on another site (or for another action) is not an answer for us.
+    if (!turnstileMatchesSite(out, env('SITE_URL'), allowTest)) {
+      console.warn('turnstile hostname/action mismatch', JSON.stringify({ hostname: out?.hostname, action: out?.action }));
       return false;
     }
     return true;

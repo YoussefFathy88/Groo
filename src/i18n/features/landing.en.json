@@ -8,7 +8,7 @@
       "sub": "Build a habit together. Check in with one tap and keep a streak going with your friends."
     },
     "cta": "Start now, it's free",
-    "ctaNote": "No password. We email you a sign-in link.",
+    "ctaNote": "Make an account with your email and a password in seconds.",
     "features": {
       "tap": {
         "title": "One tap, done",
@@ -46,7 +46,10 @@
     },
     "confirm": {
       "metaTitle": "Groo: confirm your email",
-      "loading": "Checking your link...",
+      "askTitle": "One last tap",
+      "askBody": "Tap the button to confirm your spot on the waitlist.",
+      "askButton": "Confirm my spot",
+      "loading": "Confirming your spot...",
       "doneTitle": "You're on the list!",
       "doneBody": "Thanks for confirming. We'll email you the day the Android & iPhone apps are ready.",
       "alreadyTitle": "You're already on the list!",

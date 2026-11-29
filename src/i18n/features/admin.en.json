@@ -27,7 +27,7 @@
     "activeChartHint": "People who logged a habit or a task that day",
     "chartLabel": "{{title}}: {{total}} in total, {{today}} today",
     "totals": "Everything so far",
-    "habits": "Habits",
+    "habits": "Active habits",
     "checkIns": "Check-ins",
     "tasks": "Tasks",
     "groups": "Groups",
