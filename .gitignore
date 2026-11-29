@@ -50,3 +50,6 @@ supabase/.temp/
 
 # Sub-agent git worktrees
 .claude/worktrees/
+
+# Local-only JWT signing key (private, never commit)
+supabase/signing_keys.json

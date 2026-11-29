@@ -11,6 +11,8 @@ import habitAr from './features/habit.ar.json';
 import habitEn from './features/habit.en.json';
 import landingAr from './features/landing.ar.json';
 import landingEn from './features/landing.en.json';
+import oauthAr from './features/oauth.ar.json';
+import oauthEn from './features/oauth.en.json';
 import profileAr from './features/profile.ar.json';
 import profileEn from './features/profile.en.json';
 import tasksAr from './features/tasks.ar.json';
@@ -59,8 +61,8 @@ export function needsReloadFor(language: Language): boolean {
 }
 
 // Each feature keeps its own strings file (top-level keys must not clash with ar.json / en.json).
-const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...profileAr, ...tasksAr };
-const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...profileEn, ...tasksEn };
+const arAll = { ...ar, ...groupsAr, ...habitAr, ...landingAr, ...oauthAr, ...profileAr, ...tasksAr };
+const enAll = { ...en, ...groupsEn, ...habitEn, ...landingEn, ...oauthEn, ...profileEn, ...tasksEn };
 
 const language = phoneLanguage();
 
