@@ -47,7 +47,8 @@
     "prettier-plugin-tailwindcss": "^0.6.14",
     "supabase": "^3.0.0",
     "tailwindcss": "^3.4.19",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "wrangler": "4.169.1"
   },
   "scripts": {
     "start": "expo start",
@@ -56,8 +57,11 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "export:web": "expo export -p web"
+    "test": "jest && npm run test:scripts",
+    "test:scripts": "node --test scripts/scripts.test.mjs",
+    "export:web": "expo export -p web",
+    "preflight": "node scripts/preflight.mjs",
+    "deploy:web": "node scripts/preflight.mjs && wrangler deploy"
   },
   "private": true
 }

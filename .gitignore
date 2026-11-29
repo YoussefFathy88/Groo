@@ -56,3 +56,4 @@ supabase/functions/.env
 
 # Local-only JWT signing key (private, never commit)
 supabase/signing_keys.json
+.wrangler/
