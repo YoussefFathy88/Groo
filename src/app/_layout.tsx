@@ -17,8 +17,10 @@ import { Platform } from 'react-native';
 import { clearPendingJoin } from '@/lib/groupPrompts';
 import { clearNextPath, saveNextPath, takeNextPath } from '@/lib/nextPath';
 import { queryClient } from '@/lib/queryClient';
+import { startSentry } from '@/lib/sentry';
 import { useSession } from '@/lib/useSession';
 
+startSentry();
 void SplashScreen.preventAutoHideAsync();
 
 const IS_WEB = Platform.OS === 'web';
@@ -82,6 +84,8 @@ export default function RootLayout() {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="habit/[id]" />
+          {/* Admin dashboard: the screen itself shows "Not found" to non-admins. */}
+          <Stack.Screen name="admin" />
           <Stack.Screen
             name="add-habit"
             options={{ presentation: 'transparentModal', animation: 'fade' }}
