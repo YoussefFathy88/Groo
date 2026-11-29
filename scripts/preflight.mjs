@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkEnv, parseEnv, scanFiles } from './preflight-checks.mjs';
+import { checkEnv, effectiveEnv, forbiddenSources, hasLiveHost, scanFiles } from './preflight-checks.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const fail = (msg) => {
@@ -11,14 +11,18 @@ const fail = (msg) => {
   process.exit(1);
 };
 
-const envPath = join(root, '.env');
-const env = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
-const problems = checkEnv(env, { hasEnvLocal: existsSync(join(root, '.env.local')) });
+const names = readdirSync(root).filter((n) => n.startsWith('.env'));
+const forbidden = forbiddenSources(names, process.env);
+if (forbidden.files.length) fail(`delete ${forbidden.files.join(', ')} (local/dev env files would leak into the live build)`);
+if (forbidden.shell.length) fail(`unset shell variables ${forbidden.shell.join(', ')} (they override .env in the build)`);
+const files = {};
+for (const n of names) files[n] = readFileSync(join(root, n), 'utf8');
+const problems = checkEnv(effectiveEnv(files, process.env));
 if (problems.length) fail(problems.join('; '));
 console.log('ok  env');
 
 for (const script of ['typecheck', 'lint', 'test', 'export:web']) {
-  const r = spawnSync('npm', ['run', script, '--silent'], { cwd: root, shell: true, encoding: 'utf8' });
+  const r = spawnSync('npm', ['run', script, '--silent'], { cwd: root, shell: true, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' } });
   if (r.status !== 0) {
     const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-8).join('\n');
     fail(`npm run ${script}\n${tail}`);
@@ -27,18 +31,19 @@ for (const script of ['typecheck', 'lint', 'test', 'export:web']) {
 }
 
 const TEXT = new Set(['.html', '.js', '.json', '.css', '.txt', '.map', '.webmanifest', '.xml', '']);
-const files = [];
+const dfiles = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p);
-    else if (TEXT.has(extname(name))) files.push({ path: p.slice(root.length + 1), text: readFileSync(p, 'utf8') });
+    else if (TEXT.has(extname(name))) dfiles.push({ path: p.slice(root.length + 1), text: readFileSync(p, 'utf8') });
   }
 };
 const dist = join(root, 'dist');
 if (!existsSync(dist)) fail('dist/ missing after export');
 walk(dist);
-const hits = scanFiles(files);
+const hits = scanFiles(dfiles);
 if (hits.length) fail(`dev values in dist: ${hits.slice(0, 5).join(', ')}${hits.length > 5 ? ' ...' : ''}`);
-console.log(`ok  dist scan (${files.length} files)`);
+if (!hasLiveHost(dfiles)) fail('the live Supabase host is not in the JS bundle (wrong env at build?)');
+console.log(`ok  dist scan (${dfiles.length} files)`);
 console.log('PREFLIGHT PASSED');

@@ -4,12 +4,20 @@ export const LIVE_SITE_URL = 'https://groo.groo.workers.dev';
 export const DEV_VAPID_KEY =
   'BEocINh5f3ss_q3wgQBEZC5x0JyNfwYoWR_qHzwcKH6YnID311SYHdbEPCPxjDxIMWYgwVfRfUjKlFSL4kkocHw';
 export const TEST_TURNSTILE_PREFIXES = ['1x0000', '2x0000', '3x0000'];
+export const LOCAL_PUBLISHABLE_KEY = 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
+export const LIVE_HOST = 'rtbwhrcumpewcvkgixca.supabase.co';
+// Real secret keys look like sb_secret_<20+ chars>; supabase-js ships the bare prefix and a localhost:9999 default.
+export const SECRET_KEY_RE = /sb_secret_[A-Za-z0-9_-]{16,}/;
+// URL-shaped needles: supabase-js itself ships the bare strings "localhost" and "127.0.0.1".
 export const DIST_FORBIDDEN = [
-  '127.0.0.1',
+  'http://127.0.0.1:',
+  '127.0.0.1:553',
   'localhost:55',
   'groo.test',
   DEV_VAPID_KEY,
   '1x00000000000000000000',
+  '2x00000000000000000000',
+  '3x00000000000000000000',
 ];
 
 /** Parse a .env file body into an object (KEY=value lines, # comments, optional quotes). */
@@ -27,6 +35,44 @@ export function parseEnv(text) {
   return out;
 }
 
+/**
+ * The env Expo uses for `expo export` (NODE_ENV=production):
+ * .env < .env.production < .env.local < .env.production.local; shell EXPO_PUBLIC_* wins over all.
+ * files: { '.env': text, ... } (missing = undefined).
+ */
+export function effectiveEnv(files, shellEnv = {}) {
+  const out = {};
+  for (const name of ['.env', '.env.production', '.env.local', '.env.production.local'])
+    if (files[name] != null) Object.assign(out, parseEnv(files[name]));
+  for (const [k, v] of Object.entries(shellEnv)) if (k.startsWith('EXPO_PUBLIC_')) out[k] = v;
+  return out;
+}
+
+/** Names of forbidden local/dev env files and shell EXPO_PUBLIC_* vars. */
+export function forbiddenSources(fileNames, shellEnv = {}) {
+  const bad = [];
+  for (const n of fileNames)
+    if (n === '.env.local' || /^\.env\..*\.local$/.test(n) || /^\.env\.development/.test(n)) bad.push(n);
+  const shell = Object.keys(shellEnv).filter((k) => k.startsWith('EXPO_PUBLIC_'));
+  return { files: bad, shell };
+}
+
+export function isValidVapidPublic(key) {
+  if (!/^[A-Za-z0-9_-]+$/.test(key)) return false;
+  const b = Buffer.from(key, 'base64url');
+  return b.length === 65 && b[0] === 0x04;
+}
+
+function jwtRole(v) {
+  const m = /^eyJ[\w-]+\.([\w-]+)\.[\w-]+$/.exec(v);
+  if (!m) return null;
+  try {
+    return JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')).role ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Returns a list of problems (empty = fine). */
 export function checkEnv(env, { hasEnvLocal = false } = {}) {
   const problems = [];
@@ -35,6 +81,12 @@ export function checkEnv(env, { hasEnvLocal = false } = {}) {
     problems.push(`EXPO_PUBLIC_SUPABASE_URL must be ${LIVE_SUPABASE_URL}`);
   if (env.EXPO_PUBLIC_SITE_URL !== LIVE_SITE_URL)
     problems.push(`EXPO_PUBLIC_SITE_URL must be ${LIVE_SITE_URL}`);
+  const key = env.EXPO_PUBLIC_SUPABASE_KEY;
+  if (!key || !key.startsWith('sb_publishable_')) problems.push('EXPO_PUBLIC_SUPABASE_KEY must start with sb_publishable_');
+  else if (key === LOCAL_PUBLISHABLE_KEY) problems.push('EXPO_PUBLIC_SUPABASE_KEY is the local dev key');
+  for (const [k, v] of Object.entries(env))
+    if (k.startsWith('EXPO_PUBLIC_') && (String(v).includes('sb_secret_') || jwtRole(String(v)) === 'service_role'))
+      problems.push(`${k} holds a secret key`);
   const ts = env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
   if (!ts) problems.push('EXPO_PUBLIC_TURNSTILE_SITE_KEY is missing');
   else if (TEST_TURNSTILE_PREFIXES.some((p) => ts.startsWith(p)))
@@ -42,13 +94,21 @@ export function checkEnv(env, { hasEnvLocal = false } = {}) {
   const vapid = env.EXPO_PUBLIC_VAPID_PUBLIC_KEY;
   if (!vapid) problems.push('EXPO_PUBLIC_VAPID_PUBLIC_KEY is missing');
   else if (vapid === DEV_VAPID_KEY) problems.push('EXPO_PUBLIC_VAPID_PUBLIC_KEY is the local dev key');
+  else if (!isValidVapidPublic(vapid)) problems.push('EXPO_PUBLIC_VAPID_PUBLIC_KEY is not a valid VAPID key (65-byte base64url)');
   return problems;
 }
 
 /** files: [{ path, text }] -> list of "path: needle" findings. */
 export function scanFiles(files) {
   const found = [];
-  for (const f of files)
+  for (const f of files) {
     for (const needle of DIST_FORBIDDEN) if (f.text.includes(needle)) found.push(`${f.path}: ${needle}`);
+    if (SECRET_KEY_RE.test(f.text)) found.push(`${f.path}: sb_secret_ key`);
+  }
   return found;
+}
+
+/** Positive check: the live Supabase host must appear in a JS file of the bundle. */
+export function hasLiveHost(files) {
+  return files.some((f) => f.path.endsWith('.js') && f.text.includes(LIVE_HOST));
 }
