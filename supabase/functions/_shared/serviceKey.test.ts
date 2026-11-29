@@ -23,6 +23,10 @@ describe('pickServiceKey', () => {
       'legacy',
     );
   });
+  it('falls through when the JSON is not an object', () => {
+    expect(pickServiceKey(from({ SUPABASE_SECRET_KEYS: 'null', SUPABASE_SERVICE_ROLE_KEY: 'legacy' }))).toBe('legacy');
+    expect(pickServiceKey(from({ SUPABASE_SECRET_KEYS: '[]', SUPABASE_SERVICE_ROLE_KEY: 'legacy' }))).toBe('legacy');
+  });
   it('throws a clear error naming variables, never values, when nothing exists', () => {
     let msg = '';
     try {
