@@ -97,6 +97,8 @@ export default function RootLayout() {
         <Stack.Screen name="join/[code]" />
         {/* OAuth consent for Claude / ChatGPT (MCP). Signed out: sign in first, then back here. */}
         <Stack.Screen name="oauth/consent" />
+        {/* Reset email link: signed in by the link, sets a new password. Signed out: gentle "link expired". */}
+        <Stack.Screen name="reset-password" />
       </Stack>
     </QueryClientProvider>
   );

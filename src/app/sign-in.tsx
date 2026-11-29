@@ -1,7 +1,8 @@
+import { useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -9,15 +10,15 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BigButton, EmailInput, FieldLabel, LinkButton, MailBadge, NoticeBox, PasswordInput } from '@/components/AuthParts';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/icons';
 import { Logo } from '@/components/Logo';
 import { formatNumber } from '@/i18n';
-import { authErrorKey, isValidEmail } from '@/lib/auth';
+import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
 const TILES: { icon: IconName; color: string; tilt: string }[] = [
@@ -26,21 +27,11 @@ const TILES: { icon: IconName; color: string; tilt: string }[] = [
   { icon: 'dumbbell', color: '#F08A00', tilt: '8deg' },
 ];
 
-// Animated views take plain styles (NativeWind classNames don't reach them).
-const MAIL_BADGE = {
-  width: 104,
-  height: 104,
-  borderRadius: 32,
-  alignItems: 'center',
-  justifyContent: 'center',
-  backgroundColor: '#EE9603',
-  borderBottomWidth: 6,
-  borderBottomColor: '#C97C00',
-} as const;
-
-function redirectUrl(): string {
-  // Web: come back to this same site. Native: deep link into the app.
-  return Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : Linking.createURL('/');
+/** Where the reset email's link lands: the set-new-password page. */
+function resetRedirectUrl(): string {
+  return Platform.OS === 'web' && typeof window !== 'undefined'
+    ? `${window.location.origin}/reset-password`
+    : Linking.createURL('/reset-password');
 }
 
 function BobbingTiles() {
@@ -64,23 +55,6 @@ function BobbingTiles() {
         </View>
       ))}
     </Animated.View>
-  );
-}
-
-function BigButton({ label, onPress, busy, variant = 'primary' }: { label: string; onPress: () => void; busy?: boolean; variant?: 'primary' | 'plain' }) {
-  const primary = variant === 'primary';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      disabled={busy}
-      className={`min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-2xl border-2 border-b-[6px] px-4 active:translate-y-0.5 ${
-        primary ? 'border-green-dark bg-green' : 'border-line bg-white'
-      }`}
-    >
-      {busy && <ActivityIndicator color={primary ? '#FFFFFF' : '#157A42'} />}
-      <Text className={`font-extrabold text-lg ${primary ? 'text-white' : 'text-ink'}`}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -119,86 +93,127 @@ function BrandPanel() {
   );
 }
 
+type Mode = 'signIn' | 'forgot' | 'resetSent';
+type Busy = null | 'signIn' | 'create' | 'reset';
+
 export default function SignIn() {
   const { t } = useTranslation();
   const wide = useWindowDimensions().width >= 900;
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(params.mode === 'forgot' ? 'forgot' : 'signIn');
   const [email, setEmail] = useState('');
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [resent, setResent] = useState(false);
+  const [password, setPassword] = useState('');
+  const [tried, setTried] = useState<null | 'signIn' | 'new' | 'reset'>(null);
+  const [busy, setBusy] = useState<Busy>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [resetTo, setResetTo] = useState<string | null>(null);
 
-  const showInvalid = tried && !isValidEmail(email);
+  const address = email.trim().toLowerCase();
+  const emailInvalid = tried !== null && !isValidEmail(email);
+  const passwordKey = tried === 'signIn' || tried === 'new' ? passwordProblem(password, tried) : null;
 
-  async function sendLink(address: string) {
-    setBusy(true);
+  async function onSignIn() {
+    if (busy) return;
+    setTried('signIn');
     setErrorKey(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: redirectUrl() },
-    });
-    setBusy(false);
+    if (!isValidEmail(email) || passwordProblem(password, 'signIn')) return;
+    setBusy('signIn');
+    const { error } = await supabase.auth.signInWithPassword({ email: address, password });
+    setBusy(null);
+    // Success: the session listener in the root layout moves on to the app.
+    if (error) setErrorKey(passwordErrorKey(error));
+  }
+
+  async function onCreate() {
+    if (busy) return;
+    setTried('new');
+    setErrorKey(null);
+    if (!isValidEmail(email) || passwordProblem(password, 'new')) return;
+    setBusy('create');
+    // Email confirmations are off (G3: instant sign-up), so this returns a session right away.
+    const { data, error } = await supabase.auth.signUp({ email: address, password });
+    setBusy(null);
+    if (error) setErrorKey(passwordErrorKey(error));
+    // No session and no error = the email already has an account (when confirmations are on, Supabase hides this).
+    else if (!data.session) setErrorKey('signIn.errors.accountExists');
+  }
+
+  async function onSendReset() {
+    if (busy) return;
+    setTried('reset');
+    setErrorKey(null);
+    if (!isValidEmail(email)) return;
+    setBusy('reset');
+    const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: resetRedirectUrl() });
+    setBusy(null);
     if (error) {
       setErrorKey(authErrorKey(error));
-      return false;
+      return;
     }
-    return true;
+    setResetTo(address);
+    setMode('resetSent');
   }
 
-  async function onSend() {
-    setTried(true);
-    if (!isValidEmail(email)) return;
-    const address = email.trim().toLowerCase();
-    if (await sendLink(address)) {
-      setSentTo(address);
-      setResent(false);
-    }
+  function goTo(next: Mode) {
+    setMode(next);
+    setTried(null);
+    setErrorKey(null);
   }
 
-  async function onResend() {
-    if (sentTo && !resent && (await sendLink(sentTo))) setResent(true);
-  }
-
-  const errorBox = errorKey && (
-    <View accessibilityLiveRegion="polite" className="rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3">
-      <Text className="font-bold text-base text-[#7A5A12]">{t(errorKey)}</Text>
-    </View>
+  const emailField = (onSubmit: () => void) => (
+    <>
+      <FieldLabel id="email-label" text={t('signIn.emailLabel')} />
+      <EmailInput
+        labelId="email-label"
+        label={t('signIn.emailLabel')}
+        value={email}
+        onChangeText={setEmail}
+        onSubmitEditing={onSubmit}
+        invalid={emailInvalid}
+      />
+      {emailInvalid && <Text className="font-bold text-sm text-[#8A5A00]">{t('signIn.invalid')}</Text>}
+    </>
   );
 
   return (
     <SafeAreaView className="flex-1 flex-row bg-white">
       {wide && <BrandPanel />}
+      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <View className="w-full max-w-[440px] flex-1 self-center px-[22px] py-6">
-        {sentTo ? (
+        {mode === 'resetSent' ? (
           <View className="flex-1 items-center justify-center gap-3">
-            <Animated.View entering={ZoomIn.springify()} style={MAIL_BADGE}>
-              <Icon name="mail" color="#FFFFFF" size={56} />
-            </Animated.View>
+            <MailBadge />
             <Text accessibilityRole="header" className="text-center font-extrabold text-3xl text-ink">
-              {t('signIn.sentTitle')}
+              {t('signIn.resetSentTitle')}
             </Text>
-            <Text className="text-center font-semibold text-lg text-[#4A554F]">{t('signIn.sentBody')}</Text>
+            <Text className="text-center font-semibold text-lg text-[#4A554F]">{t('signIn.resetSentBody')}</Text>
             <View className="rounded-xl bg-[#F2F4F2] px-3.5 py-1.5">
               <Text className="font-extrabold text-base text-ink" style={{ writingDirection: 'ltr' }}>
-                {sentTo}
+                {resetTo}
               </Text>
             </View>
             <View className="mt-2 w-full rounded-2xl border-2 border-banner-line bg-banner px-3.5 py-3">
-              <Text className="font-bold text-base text-[#7A5A12]">{t('signIn.tip')}</Text>
+              <Text className="font-bold text-base text-[#7A5A12]">{t('signIn.resetTip')}</Text>
             </View>
-            {errorBox}
-            <View className="mt-4 w-full flex-row gap-2.5">
-              <BigButton label={t(resent ? 'signIn.resent' : 'signIn.resend')} onPress={onResend} busy={busy} variant="plain" />
-              <BigButton
-                label={t('signIn.change')}
-                variant="plain"
-                onPress={() => {
-                  setSentTo(null);
-                  setErrorKey(null);
-                }}
-              />
+            <View className="mt-4 w-full flex-row">
+              <BigButton label={t('signIn.back')} variant="plain" onPress={() => goTo('signIn')} />
             </View>
+          </View>
+        ) : mode === 'forgot' ? (
+          <View className="flex-1 justify-center gap-3">
+            <View className="items-center gap-1.5 pb-4">
+              {!wide && <Logo height={60} />}
+              <Text accessibilityRole="header" className="text-center font-extrabold text-[26px] text-ink">
+                {t('signIn.resetTitle')}
+              </Text>
+              <Text className="max-w-[320px] text-center font-semibold text-base text-[#4A554F]">{t('signIn.resetSub')}</Text>
+            </View>
+            {emailField(onSendReset)}
+            <NoticeBox text={errorKey && t(errorKey)} />
+            <View className="flex-row">
+              <BigButton label={t(busy === 'reset' ? 'signIn.sending' : 'signIn.resetSend')} onPress={onSendReset} busy={busy === 'reset'} />
+            </View>
+            <LinkButton label={t('signIn.back')} onPress={() => goTo('signIn')} />
           </View>
         ) : (
           <View className="flex-1 justify-center gap-3">
@@ -208,37 +223,41 @@ export default function SignIn() {
               <Text accessibilityRole="header" className="text-center font-extrabold text-[26px] text-ink">
                 {t('signIn.title')}
               </Text>
-              <Text className="max-w-[300px] text-center font-semibold text-base text-[#4A554F]">{t('signIn.sub')}</Text>
+              <Text className="max-w-[320px] text-center font-semibold text-base text-[#4A554F]">{t('signIn.sub')}</Text>
             </View>
-            <Text nativeID="email-label" className="font-extrabold text-[15px] text-ink">
-              {t('signIn.emailLabel')}
-            </Text>
-            <TextInput
-              accessibilityLabelledBy="email-label"
-              aria-label={t('signIn.emailLabel')}
-              value={email}
-              onChangeText={setEmail}
-              onSubmitEditing={onSend}
-              placeholder="name@email.com"
-              placeholderTextColor="#8C948F"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              inputMode="email"
-              returnKeyType="send"
-              className={`min-h-[54px] rounded-2xl border-2 bg-white px-3.5 font-semibold text-[17px] text-ink ${showInvalid ? 'border-amber' : 'border-line'}`}
-              style={{ textAlign: 'left', writingDirection: 'ltr' }}
+            {emailField(onSignIn)}
+            <FieldLabel id="password-label" text={t('signIn.passwordLabel')} />
+            <PasswordInput
+              labelId="password-label"
+              label={t('signIn.passwordLabel')}
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={onSignIn}
+              invalid={passwordKey !== null}
             />
-            {showInvalid && <Text className="font-bold text-sm text-[#8A5A00]">{t('signIn.invalid')}</Text>}
-            {errorBox}
+            {passwordKey ? (
+              <Text className="font-bold text-sm text-[#8A5A00]">{t(passwordKey)}</Text>
+            ) : (
+              <Text className="font-semibold text-sm text-muted">{t('signIn.passwordHint')}</Text>
+            )}
+            <NoticeBox text={errorKey && t(errorKey)} />
             <View className="flex-row">
-              <BigButton label={t(busy ? 'signIn.sending' : 'signIn.send')} onPress={onSend} busy={busy} />
+              <BigButton label={t(busy === 'signIn' ? 'signIn.signingIn' : 'signIn.signIn')} onPress={onSignIn} busy={busy === 'signIn'} />
             </View>
-            <Text className="text-center font-semibold text-sm text-muted">{t('signIn.noPassword')}</Text>
+            <View className="flex-row">
+              <BigButton
+                label={t(busy === 'create' ? 'signIn.creating' : 'signIn.create')}
+                onPress={onCreate}
+                busy={busy === 'create'}
+                variant="plain"
+              />
+            </View>
+            <LinkButton label={t('signIn.forgot')} onPress={() => goTo('forgot')} />
+            <Text className="text-center font-semibold text-sm text-muted">{t('signIn.linkUsers')}</Text>
           </View>
         )}
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

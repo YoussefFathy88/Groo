@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Groo reset-password email (G3). Local stack: supabase/config.toml [auth.email.template.recovery].
+     Live: paste into Dashboard > Authentication > Email Templates > Reset Password (Gate §3). Arabic first, then English. -->
+<html>
+  <body style="margin:0;padding:0;background:#F6F8F6;font-family:Arial,Helvetica,sans-serif;color:#1B2620;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8F6;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#FFFFFF;border:2px solid #E3E8E4;border-radius:20px;">
+            <tr>
+              <td dir="rtl" lang="ar" style="padding:28px 24px 8px;text-align:right;">
+                <p style="margin:0 0 6px;font-size:24px;font-weight:bold;color:#15A655;">Groo</p>
+                <p style="margin:0 0 12px;font-size:18px;font-weight:bold;">حط باسورد جديد</p>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">دوس على الزرار وحط باسورد جديد لحسابك. اللينك شغال مرة واحدة ولمدة ساعة (افتحه على نفس الجهاز).</p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:0 24px;">
+                <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;background:#15A655;border-bottom:5px solid #157A42;border-radius:16px;color:#FFFFFF;font-size:18px;font-weight:bold;text-decoration:none;">غيّر الباسورد · Reset password</a>
+              </td>
+            </tr>
+            <tr>
+              <td dir="rtl" lang="ar" style="padding:16px 24px 8px;text-align:right;font-size:15px;line-height:1.6;">
+                <p style="margin:0;color:#6B756F;">مطلبتش تغيّر الباسورد؟ تجاهل الإيميل ده، وحسابك هيفضل زي ما هو.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:8px 24px;"><hr style="border:none;border-top:1px solid #E3E8E4;margin:0;" /></td>
+            </tr>
+            <tr>
+              <td dir="ltr" lang="en" style="padding:8px 24px 28px;text-align:left;font-size:15px;line-height:1.6;">
+                <p style="margin:0 0 8px;font-weight:bold;">Set a new Groo password</p>
+                <p style="margin:0 0 8px;">Tap the button above to pick a new password. The link works once, for 1 hour (open it on the same device).</p>
+                <p style="margin:0;color:#6B756F;">Didn't ask for this? Ignore this email and your account stays the same.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
