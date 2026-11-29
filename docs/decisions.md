@@ -117,6 +117,11 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | Tasks privacy (D4A) | Tasks are private: no points, no streaks, never shared with groups. |
 | 2026-11-29 | MCP scope (D5A) | Claude / ChatGPT via MCP: read + log habits, add / list / complete tasks. Each person reaches only their own account (OAuth). No groups, cheers or nudges in v1. |
 | 2026-11-29 | Tasks details (Developer default, review at demo) | On a past day, Today's tasks hides the add input (listed tasks still toggle). Tasks tab: add chip cycles Later / Today / Tomorrow; other days in the "⋯" sheet (can't pick before today). A task due today shows under "Coming up". Tasks column = Today's width on desktop. |
+| 2026-11-29 | Server host (S1A) | Reminders + MCP run on Supabase Edge Functions; Supabase Auth OAuth 2.1 server (beta) signs Claude / ChatGPT in. Plan: `docs/server-plan.md`. |
+| 2026-11-29 | Server libraries (S2A) | Approved: official MCP TypeScript SDK, `@supabase/server` + `@supabase/middleware`, a web-push library (Developer picks the safest maintained one, logs it), MCP Inspector (dev only). |
+| 2026-11-29 | JWT signing keys (S3A) | Live project moves to asymmetric JWT signing keys (needed by the OAuth server). Done at the Gate, with Joee present; users may sign in again once. |
+| 2026-11-29 | Client registration (S4A) | Dynamic client registration on (live at the Gate). Each person still approves on Groo's consent screen. |
+| 2026-11-29 | Reminder time (S5A) | Picked in 15-minute steps; cron runs every 15 minutes. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)

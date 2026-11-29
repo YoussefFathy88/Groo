@@ -1,12 +1,12 @@
-# Groo server plan: morning reminder + MCP server (research 2026-11-29, not built yet)
+﻿# Groo server plan: morning reminder + MCP server (research 2026-11-29, not built yet)
 
-Scope: `docs/prd-m1.md` sections 9, 11, 12 (D3A reminders, D5A MCP). Status: PROPOSED until Joee answers the DECISION items below.
+Scope: `docs/prd-m1.md` sections 9, 11, 12 (D3A reminders, D5A MCP). Status: DECIDED 2026-11-29 (S1A-S5A, see docs/decisions.md). Live steps (keys, OAuth on, VAPID secret) happen at the Gate.
 
 ## Architecture (default)
 - **One host: Supabase Edge Functions** for both parts. Free plan: 500k invocations/month [Official]. A Cloudflare Worker would need its own token issuer and stored Supabase tokens [Unsure], so not chosen.
 - **MCP server** `groo-mcp`: official MCP TS SDK, stateless Streamable HTTP, every tool runs under the caller's own JWT so RLS applies [Official: supabase.com/docs/guides/getting-started/byo-mcp].
 - **Auth**: Supabase Auth OAuth 2.1 server (beta, all plans) [Official] + new app route `/oauth/consent` (sign in, tap Approve).
-- **Reminder**: pg_cron every 15 min → SQL builds each due user's list (habits not done + today's tasks, in their timezone) → pg_net posts to `send-reminders` with a shared secret → Web Push (VAPID). Dead endpoints (404/410) removed.
+- **Reminder**: pg_cron every 15 min â†’ SQL builds each due user's list (habits not done + today's tasks, in their timezone) â†’ pg_net posts to `send-reminders` with a shared secret â†’ Web Push (VAPID). Dead endpoints (404/410) removed.
 
 ## Data model (migration + pgTAP)
 - `profiles.reminder_time time null` (null = off), `profiles.last_reminded_on date` (server only).
@@ -14,14 +14,14 @@ Scope: `docs/prd-m1.md` sections 9, 11, 12 (D3A reminders, D5A MCP). Status: PRO
 - Restrictive RLS on group tables for tokens with a `client_id` claim, so AI clients reach only habits + tasks (D5A).
 
 ## MCP tools
-- `list_habits {}` → `{date, habits:[{id,name,icon,target,count,done}]}`
-- `log_habit {habit_id}` → +1 today → `{count,target,done}`
-- `list_tasks {when: today|upcoming|later, include_done?}` → `[{id,title,due_on,done}]`
-- `add_task {title, due_on?}` → task
-- `complete_task {task_id, done=true}` → task
+- `list_habits {}` â†’ `{date, habits:[{id,name,icon,target,count,done}]}`
+- `log_habit {habit_id}` â†’ +1 today â†’ `{count,target,done}`
+- `list_tasks {when: today|upcoming|later, include_done?}` â†’ `[{id,title,due_on,done}]`
+- `add_task {title, due_on?}` â†’ task
+- `complete_task {task_id, done=true}` â†’ task
 
 ## Build + test order
-1. Migration + pgTAP. 2. `config.toml` `[auth.oauth_server]` (local only). 3. Consent route. 4. `supabase functions serve` + MCP Inspector. 5. Web push on localhost Chrome (`public/sw.js`, manifest `display: standalone`). 6. Tunnel to test real Claude + ChatGPT. 7. local-e2e. Every step through Developer → Tester → Reviewer.
+1. Migration + pgTAP. 2. `config.toml` `[auth.oauth_server]` (local only). 3. Consent route. 4. `supabase functions serve` + MCP Inspector. 5. Web push on localhost Chrome (`public/sw.js`, manifest `display: standalone`). 6. Tunnel to test real Claude + ChatGPT. 7. local-e2e. Every step through Developer â†’ Tester â†’ Reviewer.
 
 ## DECISION (Joee)
 1. Supabase OAuth server although beta (vs Cloudflare Worker).
