@@ -99,6 +99,8 @@ export default function RootLayout() {
         <Stack.Screen name="oauth/consent" />
         {/* Reset email link: signed in by the link, sets a new password. Signed out: gentle "link expired". */}
         <Stack.Screen name="reset-password" />
+        {/* Waitlist email confirmation: public, signed in or out. */}
+        <Stack.Screen name="waitlist/confirm" />
       </Stack>
     </QueryClientProvider>
   );

@@ -10,9 +10,18 @@
     "cta": "Start now, it's free",
     "ctaNote": "No password. We email you a sign-in link.",
     "features": {
-      "tap": { "title": "One tap, done", "body": "Pray, read, work out. Tap once and it's logged. No forms, no fuss." },
-      "streak": { "title": "Streaks that cheer you on", "body": "Watch your streak grow. Miss a day? No shame, just a friendly nudge. Big days get confetti." },
-      "squad": { "title": "Your squad", "body": "Make a group with your friends. Cheer them, nudge them, and see who's winning the week." }
+      "tap": {
+        "title": "One tap, done",
+        "body": "Pray, read, work out. Tap once and it's logged. No forms, no fuss."
+      },
+      "streak": {
+        "title": "Streaks that cheer you on",
+        "body": "Watch your streak grow. Miss a day? No shame, just a friendly nudge. Big days get confetti."
+      },
+      "squad": {
+        "title": "Your squad",
+        "body": "Make a group with your friends. Cheer them, nudge them, and see who's winning the week."
+      }
     },
     "waitlist": {
       "title": "Get notified when the Android & iPhone apps launch",
@@ -21,16 +30,32 @@
       "placeholder": "name@email.com",
       "button": "Notify me",
       "sending": "Sending...",
-      "doneTitle": "You're on the list!",
-      "doneBody": "We'll email you when the apps are ready.",
+      "doneTitle": "Check your inbox!",
+      "doneBody": "We sent you a link. Tap it to confirm your spot on the list.",
       "errors": {
         "invalid": "That email looks incomplete. Check it again.",
         "offline": "Looks like you're offline. Try again in a moment.",
-        "generic": "Something went wrong on our side. Try again in a bit."
-      }
+        "generic": "Something went wrong on our side. Try again in a bit.",
+        "captcha": "We couldn't check you're human. Try again in a moment.",
+        "rateLimited": "Too many tries. Take a break and try again in an hour."
+      },
+      "checking": "Making sure you are human..."
     },
     "footer": {
       "privacy": "We only use your email to sign you in and to tell you about the apps. No spam, never sold."
+    },
+    "confirm": {
+      "metaTitle": "Groo: confirm your email",
+      "loading": "Checking your link...",
+      "doneTitle": "You're on the list!",
+      "doneBody": "Thanks for confirming. We'll email you the day the Android & iPhone apps are ready.",
+      "alreadyTitle": "You're already on the list!",
+      "alreadyBody": "Your email was confirmed before. Nothing else to do.",
+      "invalidTitle": "This link does not work anymore",
+      "invalidBody": "It may be old, or a newer email replaced it. Join again from the home page.",
+      "errorTitle": "Something went wrong",
+      "errorBody": "We could not check your link right now. Try opening it again in a bit.",
+      "home": "Go to Groo"
     }
   }
 }

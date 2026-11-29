@@ -46,7 +46,7 @@ describe('isSafeNextPath', () => {
     expect(isSafeNextPath('/habit/5?x=1')).toBe(true);
   });
   it('rejects landing, sign-in and root', () => {
-    for (const p of ['/', '/welcome', '/sign-in', '/sign-in?x=1', '/welcome#a'])
+    for (const p of ['/', '/welcome', '/sign-in', '/sign-in?x=1', '/welcome#a', '/waitlist/confirm?token=abc'])
       expect(isSafeNextPath(p)).toBe(false);
   });
   it('rejects empty and off-site paths', () => {

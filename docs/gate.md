@@ -21,6 +21,7 @@ Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs
 - [ ] Supabase dashboard: SMTP → Brevo, Auth rate limit up, email templates (code), Site URL + redirect URLs = domain, Google provider on.
 - [ ] Server: asymmetric JWT signing keys (users may sign in again once), OAuth 2.1 server + dynamic registration on, consent URL = `https://<domain>/oauth/consent`.
 - [ ] Functions: deploy `groo-mcp` + `send-reminders`; secrets (VAPID keys, reminder secret) + Vault secrets for pg_net; real VAPID pair (not the dev one).
+- [ ] Waitlist: deploy `join-waitlist`; secrets `TURNSTILE_SECRET_KEY` (real, never the test one), `WAITLIST_IP_SALT` (random), `SITE_URL` (domain), `BREVO_API_KEY`, `SMTP_FROM` (verified Brevo sender). Never set `TURNSTILE_ALLOW_TEST_KEYS` live. Web build env `EXPO_PUBLIC_TURNSTILE_SITE_KEY` = real site key. (Hosted functions block SMTP ports 25/587, so live mail goes through Brevo's HTTP API.)
 - [ ] Cloudflare Workers deploy of the static web build (`npm run export:web`) on the domain; `_headers` active.
 - [ ] Real checks: sign up with a code, Google sign-in, waitlist + confirm mail, reminder on a phone, connect Claude (claude.ai custom connector) + ChatGPT to the live MCP URL.
 
