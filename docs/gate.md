@@ -3,10 +3,10 @@
 Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs. Owner: **Joee** (accounts, money, live OK) or **Dev** (code, local tests, guided steps). Every Dev item goes through the gate Developer → Tester → Reviewer.
 
 ## 1. Code we can do now (Dev, local, no accounts)
-- [ ] AI tokens can't lower past check-in counts (last reviewer minor before live).
-- [ ] Sign-in: email + password, instant sign-up, forgot password (G3, 2026-11-29; replaces the 6-digit code).
-- [ ] Admin dashboard `/admin` (signups, D1/D7, active groups) for admin accounts only, linked from Joee Office (G2). Sentry hook, off until a DSN is set.
-- [ ] Waitlist: Cloudflare Turnstile on the form (test keys locally) + double opt-in (confirm email before we ever email anyone).
+- [x] AI tokens can't lower past check-in counts (last reviewer minor before live).
+- [x] Sign-in: email + password, instant sign-up, forgot password (G3, 2026-11-29; replaces the 6-digit code).
+- [x] Admin dashboard `/admin` (signups, D1/D7, active groups) for admin accounts only, linked from Joee Office (G2). Sentry hook, off until a DSN is set.
+- [x] Waitlist: Cloudflare Turnstile on the form (test keys locally) + double opt-in (confirm email before we ever email anyone).
 
 ## 2. Accounts (Joee, with Dev guiding step by step)
 - [ ] ~~Domain~~ later (G1): launch on the free `*.workers.dev` address.

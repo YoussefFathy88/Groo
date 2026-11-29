@@ -7,9 +7,9 @@ Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Work
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
 Now: **M1 demo approved (2026-11-29).** Launch scope grew (D1-D5, S1-S5). **Tasks + morning reminder + MCP server
-built locally**, each through the gate (dev → test → review, fixes looped). Demo pending. Next: the Gate.
-- Before the Gate: block AI tokens from lowering past check-in counts (reviewer minor), then the live steps in
-  `docs/server-plan.md` (JWT signing keys, OAuth server + DCR on, VAPID secret, Vault secrets for pg_net, deploy functions).
+built locally**, each through the gate (dev → test → review, fixes looped). Gate §1 code done 2026-11-29 (email + password sign-in, waitlist bot check + opt-in, admin `/admin`,
+Sentry hook, AI check-in guard), each through the gate. Next: Gate §2 accounts, then §3 live switch with Joee (`docs/gate.md`).
+- Demo users (local): a.demo@groo.test / b.demo@groo.test, password Demopass1234. a.demo is admin locally.
 
 ## Done
 - Phase 0 + Slice 1 steps 1-4 (app frame, email-link sign-in, add habit, one-tap logging, day switcher).
