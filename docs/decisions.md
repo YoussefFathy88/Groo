@@ -124,6 +124,9 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | Reminder time (S5A) | Picked in 15-minute steps; cron runs every 15 minutes. |
 | 2026-11-29 | Web push library (S2A, Developer pick) | `npm:web-push@3.6.7` in the `send-reminders` Edge Function only (not the app bundle): the most used and maintained Web Push library (web-push-libs), VAPID + aes128gcm, checked locally in the Supabase edge runtime (v1.77.9). |
 | 2026-11-29 | Reminder rules (Developer default, review at demo) | Due when the picked slot was reached in the user's timezone less than 2 hours ago and not sent yet that local day. Lists habits not full today + open tasks due today or earlier. Nothing left = no push. Picking a time already passed today starts tomorrow. Max 5 devices per user. Turning it off removes all devices. |
+| 2026-11-29 | Domain (G1) | Launch on the free Cloudflare address (`*.workers.dev`); real domain later. |
+| 2026-11-29 | Analytics (G2) | Own admin dashboard from our own database (signups/day, D1/D7 return, active groups), no outside analytics service. Sentry free plan for crash reports only. Replaces the PostHog + Sentry proposal. |
+| 2026-11-29 | Sign-in (G3) | Email + password (Supabase Auth, free), instant sign-up (no confirmation email), "Forgot password" by email link. Replaces the 6-digit code target and the email-link sign-in. Phone/SMS: not now (paid). Google: later. Reset emails to strangers need Brevo before going beyond friends. Joee: "I want sign up to be easy". No self-built auth (security). |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
 
 ## Open: must close before coding (from PRD)

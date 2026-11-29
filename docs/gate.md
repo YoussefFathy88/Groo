@@ -4,15 +4,16 @@ Order matters: the domain unlocks Brevo (sender check) and the real sign-in URLs
 
 ## 1. Code we can do now (Dev, local, no accounts)
 - [ ] AI tokens can't lower past check-in counts (last reviewer minor before live).
-- [ ] Sign-in by 6-digit code (email templates with `{{ .Token }}`, code entry screen), keep the link as fallback.
+- [ ] Sign-in: email + password, instant sign-up, forgot password (G3, 2026-11-29; replaces the 6-digit code).
+- [ ] Admin dashboard `/admin` (signups, D1/D7, active groups) for admin accounts only, linked from Joee Office (G2). Sentry hook, off until a DSN is set.
 - [ ] Waitlist: Cloudflare Turnstile on the form (test keys locally) + double opt-in (confirm email before we ever email anyone).
 
 ## 2. Accounts (Joee, with Dev guiding step by step)
-- [ ] **Domain**: pick a name, buy at Cloudflare Registrar (at-cost, same account as hosting).
-- [ ] **Brevo** free account (300 emails/day) → verify the domain (SPF/DKIM records, Dev gives exact values).
-- [ ] **Google Cloud** OAuth client (free) for "Continue with Google".
+- [ ] ~~Domain~~ later (G1): launch on the free `*.workers.dev` address.
+- [ ] **Brevo** free account (300 emails/day) for reset + waitlist emails, before inviting people beyond friends (needs a domain for good delivery).
+- [ ] Google sign-in: later.
 - [ ] **Turnstile** site key in the Cloudflare dashboard.
-- [ ] Analytics + error tracking (PostHog + Sentry, free tiers) if Joee says yes.
+- [ ] **Sentry** free account → DSN (crash reports).
 
 ## 3. Live switch (needs Joee's OK at each step, Joee present)
 - [ ] `main` branch from `feature/m1-launch`; Supabase GitHub integration production branch → `main`.
