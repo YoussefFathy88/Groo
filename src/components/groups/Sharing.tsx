@@ -5,7 +5,7 @@ import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 
 import { clearShareAsk, clearShareAskAt, type SharePlace, useShareAsk } from '@/lib/groupPrompts';
 import { groupErrorKey, shareChanges } from '@/lib/groupView';
-import type { Habit } from '@/lib/habits';
+import { type Habit, habitDisplayName } from '@/lib/habits';
 import { type Group, useGroups, useMyShares, useSetShares, useShareHabit } from '@/lib/useGroups';
 import { useHabits } from '@/lib/useHabits';
 
@@ -22,7 +22,8 @@ export function ShareAskCard({ place }: { place: SharePlace }) {
 
 /** The offer element, or null when there is nothing to offer (see GroupBanners). */
 export function useShareBanner(place: SharePlace) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   const ask = useShareAsk();
   const groups = useGroups();
   const share = useShareHabit();
@@ -78,7 +79,7 @@ export function useShareBanner(place: SharePlace) {
               <IconBox icon={habit.icon} size={40} />
               <View className="min-w-0 flex-1">
                 <Text className="text-start font-extrabold text-base text-ink">
-                  {t('groups.shareAsk.title', { name: habit.name })}
+                  {t('groups.shareAsk.title', { name: habitDisplayName(habit, lang) })}
                 </Text>
                 <Text className="text-start font-semibold text-sm text-muted">
                   {t('groups.shareAsk.body')}
@@ -131,7 +132,8 @@ function PickGroupsSheet({
   onClose: () => void;
   onSave: (ids: string[]) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   // Remounted on open (key), so it starts with every group picked.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(groups.map((g) => g.id)));
   const toggle = (id: string) =>
@@ -144,7 +146,7 @@ function PickGroupsSheet({
   return (
     <Sheet visible={visible} onClose={onClose}>
       <SheetHeader
-        title={t('groups.shareAsk.sheetTitle', { name: habit.name })}
+        title={t('groups.shareAsk.sheetTitle', { name: habitDisplayName(habit, lang) })}
         onClose={onClose}
       />
       <Text className="text-start font-semibold text-base text-muted">
@@ -198,7 +200,8 @@ function EditSharesForm({
   current: string[];
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   const habits = useHabits();
   const save = useSetShares();
   const [picked, setPicked] = useState<Set<string>>(() => new Set(current));
@@ -238,7 +241,7 @@ function EditSharesForm({
           {list.map((h) => (
             <CheckRow
               key={h.id}
-              label={h.name}
+              label={habitDisplayName(h, lang)}
               checked={picked.has(h.id)}
               onToggle={() => toggle(h.id)}
               leading={<IconBox icon={h.icon} size={36} />}

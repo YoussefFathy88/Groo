@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { formatNumber, type Language } from '@/i18n/language';
-import { cleanName, NAME_MAX, TARGET_MAX, TARGET_MIN, type Habit } from '@/lib/habits';
+import { cleanName, habitDisplayName, NAME_MAX, TARGET_MAX, TARGET_MIN, type Habit } from '@/lib/habits';
 import type { HabitPatch } from '@/lib/useHabitSettings';
 
 import { Icon } from './Icon';
@@ -25,7 +25,7 @@ export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving =
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const n = (v: number) => formatNumber(v, lang);
-  const [name, setName] = useState(habit.name);
+  const [name, setName] = useState(habitDisplayName(habit, lang));
   const [confirming, setConfirming] = useState(false);
   const custom = habit.category_key === null;
   const saving = habit.id.startsWith('temp-');
@@ -34,7 +34,7 @@ export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving =
 
   const cleaned = cleanName(name);
   const tooLong = [...name.trim()].length > NAME_MAX;
-  const canSave = cleaned !== null && cleaned !== habit.name && !saving;
+  const canSave = cleaned !== null && cleaned !== habitDisplayName(habit, lang) && !saving;
 
   return (
     <View className="gap-5 rounded-3xl border-2 border-b-[6px] border-line bg-white p-4">
@@ -147,7 +147,7 @@ export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving =
           className="gap-3 rounded-2xl border-2 border-banner-line bg-banner p-4"
         >
           <Text className="text-start font-extrabold text-base text-[#7A5A12]">
-            {t('habit.archiveAsk', { name: habit.name })}
+            {t('habit.archiveAsk', { name: habitDisplayName(habit, lang) })}
           </Text>
           <Text className="text-start font-semibold text-sm text-[#7A5A12]">{t('habit.archiveBody')}</Text>
           <View className="flex-row gap-2">

@@ -12,7 +12,7 @@ import Animated, {
 import type { Language } from '@/i18n/language';
 import { formatNumber } from '@/i18n/language';
 import { habitColor } from '@/lib/habitIcons';
-import type { Habit } from '@/lib/habits';
+import { type Habit, habitDisplayName } from '@/lib/habits';
 
 import { Flame, SparkleRays } from './Flame';
 import { Icon } from './Icon';
@@ -121,7 +121,7 @@ export function HabitCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
-          t('today.cardLabel', { name: habit.name, count: n(count), target: n(target) }),
+          t('today.cardLabel', { name: habitDisplayName(habit, lang), count: n(count), target: n(target) }),
           streakText,
         ]
           .filter(Boolean)
@@ -171,7 +171,7 @@ export function HabitCard({
         </View>
         <View className="gap-1">
           <Text numberOfLines={2} className="text-start font-extrabold text-lg text-ink">
-            {habit.name}
+            {habitDisplayName(habit, lang)}
           </Text>
           {multi && !done && (
             <View className="flex-row items-center gap-2">
