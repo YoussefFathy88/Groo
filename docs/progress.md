@@ -1,6 +1,6 @@
 # Groo: Progress (read first, every session)
 
-Last updated: 2026-11-29 · Branch: `feature/m1-launch` (from `claude/keen-ride-3fn08i`, not pushed) · Keep this file under ~80 lines.
+Last updated: 2026-12-01 · Branch: `feature/m1-launch` (pushed to `claude/keen-ride-3fn08i` at go-live; later commits not pushed) · Keep this file under ~80 lines.
 
 ## Where we are
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
@@ -14,6 +14,7 @@ Sentry hook, AI check-in guard), each through the gate. Go-live prep 2026-11-29:
 file in `Office\secrets\`, live public values in `.env`. **LIVE 2026-11-29: https://groo.groo.workers.dev** (11 migrations,
 auth settings, 3 functions + secrets, Vault, web, Joee admin). Brevo email wired (reset via Auth SMTP, waitlist via API). Open: Joee's
 real checks (set password via "Forgot password?", log a habit, /admin, reminder, Claude MCP), `main` branch later.
+**2026-12-01 friends feedback (Joee)** built, merged locally, not live yet: nudge removed (encouragement epic in parking lot), "Who showed up most this week" list (everyone shows, counts from join day) replaces the points leaderboard, separate Create account page (name, avatar, email, password x2), "⋯" menu on Today tasks, ready-made habit names follow the app language. 399 unit + 309 pgTAP, e2e AR/EN pass; gate: dev ✓ test ✓ review ✓. Follow-up: reminder push + MCP still use the stored habit name.
 - Demo users (local): a.demo@groo.test / b.demo@groo.test, password Demopass1234. a.demo is admin locally.
 
 ## Done
