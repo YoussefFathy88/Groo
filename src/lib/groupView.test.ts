@@ -128,8 +128,9 @@ describe('memberCards', () => {
     expect(me).toMatchObject({ isMe: true, isOwner: true, logged: false, action: null });
     expect(ali).toMatchObject({ logged: true, action: 'cheer', streak: 3, name: 'Ali' });
     expect(ali.habits).toEqual([{ habitId: 'h-ali', icon: 'mosque', done: true }]);
-    expect(sara).toMatchObject({ logged: false, action: 'nudge', name: '', streak: 0 });
-    // Shares nothing: nothing to cheer or nudge.
+    // Has not logged: nothing to do (nudge was removed 2026-12-01).
+    expect(sara).toMatchObject({ logged: false, action: null, name: '', streak: 0 });
+    // Shares nothing: nothing to cheer.
     expect(nobody).toMatchObject({ habits: [], action: null });
   });
 
@@ -143,22 +144,12 @@ describe('memberCards', () => {
         local_date: TODAY,
         created_at: 'x',
       },
-      {
-        group_id: 'g',
-        from_user: 'me',
-        to_user: 'sara',
-        kind: 'nudge',
-        local_date: TODAY,
-        created_at: 'x',
-      },
     ];
     const cards = memberCards(data(), 'me', rows.map(toReaction), TODAY, NOW);
     expect(cards[1].action).toBe('cheered');
-    expect(cards[2].action).toBe('nudged');
     const yesterday = rows.map((r) => ({ ...r, local_date: '2026-11-25' })).map(toReaction);
     const next = memberCards(data(), 'me', yesterday, TODAY, NOW);
     expect(next[1].action).toBe('cheer');
-    expect(next[2].action).toBe('nudge');
   });
 
   it('counts a revived late day for the group streak', () => {
@@ -186,7 +177,7 @@ describe('receivedToday', () => {
     created_at: at,
   });
 
-  it('groups by kind, cheers first, newest sender first, each once', () => {
+  it('shows cheers only (old nudge rows are ignored), newest sender first, each once', () => {
     const out = receivedToday(
       [
         row('ali', 'nudge', '2026-11-26T09:00:00Z'),
@@ -200,7 +191,6 @@ describe('receivedToday', () => {
     );
     expect(out).toEqual([
       { kind: 'cheer', from: ['ali', 'sara'], latest: '2026-11-26T10:00:00Z' },
-      { kind: 'nudge', from: ['ali'], latest: '2026-11-26T09:00:00Z' },
     ]);
   });
 

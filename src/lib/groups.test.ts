@@ -1,7 +1,6 @@
 import { addDays, type LocalDate } from './dates';
 import {
   canCheer,
-  canNudge,
   categoryWeeksWon,
   type GroupMember,
   leaderboardCategories,
@@ -9,6 +8,7 @@ import {
   memberToday,
   type Reaction,
   reviveOffer,
+  showedUpThisWeek,
   type SharedHabit,
   todaySummary,
   weeklyLeaderboard,
@@ -241,38 +241,14 @@ describe('categoryWeeksWon', () => {
   });
 });
 
-describe('canNudge and canCheer', () => {
+describe('canCheer', () => {
   const myToday = '2026-10-14';
   const waiting = member('b', [habit('sport', [ci('2026-10-13')])]);
   const done = member('c', [habit('sport', [ci('2026-10-14')])]);
-  const nudge = (to: string, localDate = myToday): Reaction => ({
-    fromUser: 'a',
-    toUser: to,
-    kind: 'nudge',
-    localDate,
-  });
-
-  test('nudge a friend who has not logged today', () => {
-    expect(canNudge('a', waiting, [], myToday)).toBe(true);
-    expect(canNudge('a', done, [], myToday)).toBe(false);
-  });
-
-  test('once per friend per day; a new day allows it again', () => {
-    expect(canNudge('a', waiting, [nudge('b')], myToday)).toBe(false);
-    expect(canNudge('a', waiting, [nudge('b', '2026-10-13')], myToday)).toBe(true);
-    expect(canNudge('a', waiting, [{ ...nudge('b'), fromUser: 'x' }], myToday)).toBe(true);
-    expect(canNudge('a', waiting, [{ ...nudge('b'), kind: 'cheer' }], myToday)).toBe(true);
-  });
-
-  test('never yourself, never a friend sharing nothing', () => {
-    expect(canNudge('b', waiting, [], myToday)).toBe(false);
-    expect(canNudge('a', member('z', []), [], myToday)).toBe(false);
-  });
 
   test('friend in another timezone: judged on their day', () => {
     // My day is 10-14, theirs is already 10-15 and they logged 10-14 only.
     const ahead = member('d', [habit('sport', [ci('2026-10-14')])], { today: '2026-10-15' });
-    expect(canNudge('a', ahead, [], myToday)).toBe(true);
     expect(canCheer('a', ahead, [], myToday)).toBe(false);
   });
 
@@ -288,6 +264,73 @@ describe('canNudge and canCheer', () => {
       ),
     ).toBe(false);
     expect(canCheer('c', done, [], myToday)).toBe(false);
+  });
+
+  test('an old nudge row does not block a cheer', () => {
+    const nudge: Reaction = { fromUser: 'a', toUser: 'c', kind: 'nudge', localDate: myToday };
+    expect(canCheer('a', done, [nudge], myToday)).toBe(true);
+  });
+});
+
+describe('showedUpThisWeek', () => {
+  // Week: Sat 2026-10-10 .. Fri 2026-10-16. Wednesday 10-14 is day 5.
+  const wed = '2026-10-14';
+  const days = (...d: LocalDate[]) => d.map((x) => ci(x));
+
+  test('counts days with at least one shared log, out of days elapsed', () => {
+    const a = member('a', [
+      habit('prayer', days('2026-10-10', '2026-10-11')),
+      habit(null, days('2026-10-11', '2026-10-13'), 1, 'h2'),
+    ]);
+    const out = showedUpThisWeek([a], wed);
+    expect(out.elapsed).toBe(5);
+    expect(out.rows).toEqual([{ userId: 'a', days: 3, rank: 1 }]);
+  });
+
+  test('resets on Saturday: only the new week counts, 1 day elapsed', () => {
+    const a = member('a', [habit('sport', days('2026-10-09', '2026-10-10'))]);
+    const sat = showedUpThisWeek([a], '2026-10-10');
+    expect(sat.elapsed).toBe(1);
+    expect(sat.rows[0].days).toBe(1);
+    const fri = showedUpThisWeek([a], '2026-10-16');
+    expect(fri.elapsed).toBe(7);
+    expect(fri.rows[0].days).toBe(1);
+    // The previous Friday (10-09) belongs to last week.
+    expect(showedUpThisWeek([a], '2026-10-09').rows[0].days).toBe(1);
+  });
+
+  test('ties share a rank and zero sorts last; members sharing nothing are left out', () => {
+    const a = member('a', [habit('sport', days('2026-10-10', '2026-10-12'))]);
+    const b = member('b', [habit('sport', days('2026-10-11', '2026-10-13'))]);
+    const c = member('c', [habit('sport', days('2026-10-14'))]);
+    const none = member('n', [habit('sport', [])]);
+    const nothing = member('z', []);
+    const out = showedUpThisWeek([none, c, a, nothing, b], wed);
+    expect(out.rows.map((r) => [r.userId, r.days, r.rank])).toEqual([
+      ['a', 2, 1],
+      ['b', 2, 1],
+      ['c', 1, 3],
+      ['n', 0, 4],
+    ]);
+  });
+
+  test('late logs count only within 2 days; revived or later ones do not', () => {
+    const a = member('a', [
+      habit('sport', [
+        ci('2026-10-10', 1, 2), // on time (2 days late)
+        ci('2026-10-11', 1, 3), // too late for the group
+        ci('2026-10-12', 0), // nothing logged
+      ]),
+    ]);
+    expect(showedUpThisWeek([a], wed).rows[0].days).toBe(1);
+  });
+
+  test('a day with several habits counts once; future days are ignored', () => {
+    const a = member('a', [
+      habit('sport', days('2026-10-13')),
+      habit(null, days('2026-10-13', '2026-10-15'), 1, 'h2'),
+    ]);
+    expect(showedUpThisWeek([a], wed).rows[0].days).toBe(1);
   });
 });
 

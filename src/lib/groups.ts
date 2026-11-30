@@ -1,9 +1,18 @@
-// Group rules: who logged today, weekly leaderboard per category, cheer/nudge, revive offer.
+// Group rules: who logged today, "who showed up most this week", cheer, revive offer.
+// (The points leaderboard and weeks-won helpers stay as pure code but the UI no longer uses them;
+// nudge was removed from the client 2026-12-01.)
 // Source of truth: docs/decisions.md and docs/streak-rules.md. Streak and point rules are
 // reused from streaks.ts and scoring.ts, never repeated here.
-import { addDays, type LocalDate, toLocalDate, weekStart } from './dates';
+import { addDays, daysBetween, type LocalDate, toLocalDate, weekStart } from './dates';
 import { type LeaderboardMember, type ScoredCheckIn, weeklyScores, weeksWon } from './scoring';
-import { canRevive, type CheckIn, type Revive, revivesLeft, type StreakRules } from './streaks';
+import {
+  canRevive,
+  type CheckIn,
+  isOnTimeForGroup,
+  type Revive,
+  revivesLeft,
+  type StreakRules,
+} from './streaks';
 
 /** One habit a member shared with the group, with that habit's check-ins. */
 export type SharedHabit = {
@@ -141,18 +150,48 @@ export function categoryWeeksWon(
   return weeksWon(categoryMembers(members, categoryKey), today);
 }
 
+export type ShowedUpRow = {
+  userId: string;
+  /** Days this week (Saturday to the viewer's today) with at least one on-time shared log. */
+  days: number;
+  /** 1-based. Ties share a rank (1, 1, 3). */
+  rank: number;
+};
+
+export type ShowedUpWeek = {
+  /** Days elapsed this week including today (1 on Saturday, up to 7 on Friday). */
+  elapsed: number;
+  rows: ShowedUpRow[];
+};
+
 /**
- * Nudge: a co-member who shares habits, has not logged today (their day), and was not
- * already nudged by me today (my day). The DB also allows only 1 per friend per day.
+ * "Who showed up most this week" (decided 2026-12-01): every member who shares at least one
+ * habit, ranked by the number of days this week (starts Saturday, the viewer's day) on which
+ * they logged at least one shared habit. Only logs that count for the group streak count
+ * (logged within 2 days, isOnTimeForGroup). Ties share a rank; zero days sort last.
  */
-export function canNudge(
-  me: string,
-  friend: GroupMember,
-  reactions: Reaction[],
-  myToday: LocalDate,
-): boolean {
-  if (friend.userId === me || friend.habits.length === 0 || loggedToday(friend)) return false;
-  return !sentToday(me, friend.userId, 'nudge', reactions, myToday);
+export function showedUpThisWeek(members: GroupMember[], today: LocalDate): ShowedUpWeek {
+  const week = weekStart(today);
+  const elapsed = daysBetween(week, today) + 1;
+  const counted = members
+    .filter((m) => m.habits.length > 0)
+    .map((m) => {
+      const days = new Set<LocalDate>();
+      for (const h of m.habits) {
+        for (const c of h.checkIns) {
+          if (c.count >= 1 && c.date >= week && c.date <= today && isOnTimeForGroup(c)) {
+            days.add(c.date);
+          }
+        }
+      }
+      return { userId: m.userId, days: days.size };
+    })
+    .sort((a, b) => b.days - a.days);
+  const rows = counted.map((r) => ({
+    ...r,
+    rank: counted.filter((o) => o.days > r.days).length + 1,
+  }));
+  return { elapsed, rows };
 }
 
 /** Cheer: a co-member who logged today and was not already cheered by me today. */

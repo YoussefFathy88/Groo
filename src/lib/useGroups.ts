@@ -160,7 +160,7 @@ async function pagedCheckIns(
   return out;
 }
 
-/** Cheers and nudges I sent or received since yesterday (RLS: sender and receiver only). */
+/** Cheers I sent or received since yesterday (RLS: sender and receiver only). */
 export function useReactions(today: LocalDate) {
   return useQuery({
     queryKey: reactionsKey(today),
@@ -257,46 +257,11 @@ export function useLeaveGroup() {
   });
 }
 
-/** Show or hide me on this group's leaderboard. Optimistic. */
-export function useSetLeaderboardOptIn(groupId: string, today: LocalDate) {
-  const qc = useQueryClient();
-  const key = groupKey(groupId, today);
-  return useMutation({
-    mutationFn: async (show: boolean) => {
-      const me = await myId();
-      const { error } = await supabase
-        .from('group_members')
-        .update({ show_on_leaderboard: show })
-        .eq('group_id', groupId)
-        .eq('user_id', me);
-      if (error) throw error;
-    },
-    onMutate: async (show) => {
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<GroupData>(key);
-      const me = qc.getQueryData<string>(ME_KEY);
-      qc.setQueryData<GroupData>(key, (old) =>
-        old && me
-          ? {
-              ...old,
-              members: old.members.map((m) =>
-                m.user_id === me ? { ...m, show_on_leaderboard: show } : m,
-              ),
-            }
-          : old,
-      );
-      return { previous };
-    },
-    onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
-  });
-}
-
 const UNIQUE_VIOLATION = '23505';
 
-export type ReactInput = { groupId: string; toUser: string; kind: 'cheer' | 'nudge' };
+export type ReactInput = { groupId: string; toUser: string; kind: 'cheer' };
 
-/** Cheer or nudge a friend. Optimistic; "already sent today" counts as sent. */
+/** Cheer a friend. Optimistic; "already sent today" counts as sent. */
 export function useReact(today: LocalDate) {
   const qc = useQueryClient();
   const key = reactionsKey(today);

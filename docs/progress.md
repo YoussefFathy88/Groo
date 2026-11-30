@@ -21,8 +21,8 @@ real checks (set password via "Forgot password?", log a habit, /admin, reminder,
 - **A. Feedback + streaks** (2026-11-26): rotating messages, pop + sparkle, full-screen milestones, welcome back,
   streak flame on cards, header chips (best streak, week points), 400-day history query.
 - **B. Groups** (2026-11-27): migration `20261126120000_groups.sql` (groups, members, shares, reactions, revives,
-  RLS + RPCs), Squad tab, create/join, invite link `/join/CODE`, cheer/nudge, n-of-m, everyone-logged, weekly
-  leaderboard + opt-in, share after add, revive offer, desktop squad panel.
+  RLS + RPCs), Squad tab, create/join, invite link `/join/CODE`, cheer, n-of-m, everyone-logged, "Who showed up
+  most this week" list (2026-12-01: nudge + points leaderboard removed from the UI after friends testing), share after add, revive offer, desktop squad panel.
 - **C. Habit detail**: calendar, stats, rest days, rename, target (floor = highest logged), archive.
 - **D. Profile**: 20 Avataaars (static SVGs), name, saved language switch, sign out → landing.
 - **E. Landing + waitlist**: `/welcome`, waitlist RPC (`20261126130000_waitlist.sql`), app icon + favicon from the logo.

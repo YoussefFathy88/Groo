@@ -18,7 +18,7 @@ export function SquadPanel({ today }: { today: LocalDate }) {
   const n = (v: number) => formatNumber(v, lang);
   const groups = useGroups();
   const group = groups.data?.[0] ?? null;
-  const { view } = useGroupView(group?.id ?? null, today, null);
+  const { view } = useGroupView(group?.id ?? null, today);
   if (!group || !view) return null;
   const { summary } = view;
   const sharing = view.cards.filter((c) => c.habits.length > 0);
@@ -53,12 +53,12 @@ export function SquadPanel({ today }: { today: LocalDate }) {
         )}
         <Btn kind="amber" icon="squad" label={t('groups.panel.open')} onPress={open} />
       </View>
-      {view.board.length > 0 && (
+      {view.weekly.rows.some((r) => r.days > 0) && (
         <View className="gap-2.5 rounded-[20px] border-2 border-b-[5px] border-line bg-white p-4">
           <Text className="text-start font-extrabold text-xl text-ink">
-            {t('groups.panel.board', { category: t(`groups.categories.${view.category}`) })}
+            {t('groups.board.title')}
           </Text>
-          {view.board.slice(0, BOARD_ROWS).map((r) => (
+          {view.weekly.rows.slice(0, BOARD_ROWS).map((r) => (
             <View key={r.userId} className="flex-row items-center gap-2.5">
               <View className="h-7 w-7 items-center justify-center rounded-full bg-[#F0F0F0]">
                 <Text className="font-extrabold text-sm text-[#4A554F]">{n(r.rank)}</Text>
@@ -66,7 +66,9 @@ export function SquadPanel({ today }: { today: LocalDate }) {
               <Text numberOfLines={1} className="flex-1 text-start font-bold text-base text-ink">
                 {r.userId === view.me ? `${nameOf(r.userId)} ${t('groups.you')}` : nameOf(r.userId)}
               </Text>
-              <Text className="font-extrabold text-base text-green-dark">{n(r.points)}</Text>
+              <Text className="font-extrabold text-base text-green-dark">
+                {n(r.days)}/{n(view.weekly.elapsed)}
+              </Text>
             </View>
           ))}
         </View>

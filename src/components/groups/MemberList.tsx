@@ -24,7 +24,7 @@ type Props = {
   wide: boolean;
 };
 
-/** Who logged today: avatar, name, group streak, shared habits done / not yet, cheer / nudge. */
+/** Who logged today: avatar, name, group streak, shared habits done / not yet, cheer. */
 export function MemberList({ members, nameOf, onAct, wide }: Props) {
   return (
     <View className="gap-2">
@@ -120,27 +120,22 @@ function ActionButton({
   const { t } = useTranslation();
   const scale = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
-  const sent = action === 'cheered' || action === 'nudged';
-  const cheer = action === 'cheer' || action === 'cheered';
+  const sent = action === 'cheered';
   const press = () => {
     if (sent) return;
     scale.set(withSequence(withTiming(1.12, { duration: 140 }), withSpring(1, { damping: 7 })));
     onPress();
   };
   const text = t(`groups.${action}`);
-  const icon: IconName = sent ? 'check' : cheer ? 'clap' : 'bell';
-  const box = sent
-    ? 'border-line bg-[#F2F4F2]'
-    : cheer
-      ? 'border-b-[5px] border-amber-dark bg-amber'
-      : 'border-b-[5px] border-green-line bg-white';
-  const color = sent ? '#6B7570' : cheer ? '#2A1A00' : '#157A42';
+  const icon: IconName = sent ? 'check' : 'clap';
+  const box = sent ? 'border-line bg-[#F2F4F2]' : 'border-b-[5px] border-amber-dark bg-amber';
+  const color = sent ? '#6B7570' : '#2A1A00';
   return (
     <Animated.View style={style}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          sent ? text : t(cheer ? 'groups.cheerLabel' : 'groups.nudgeLabel', { name })
+          sent ? text : t('groups.cheerLabel', { name })
         }
         accessibilityState={{ disabled: sent }}
         disabled={sent}

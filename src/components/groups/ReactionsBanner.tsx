@@ -11,7 +11,7 @@ import { useMyId, useProfiles, useReactions } from '@/lib/useGroups';
 import { Icon } from '../Icon';
 import { Btn } from './parts';
 
-/** "Ali cheered you!" / "Sara gave you a friendly nudge" until dismissed. Never shaming. */
+/** "Ali cheered you!" until dismissed. Never shaming. */
 export function ReactionsBanner({ today }: { today: LocalDate }) {
   return useReactionsBanner(today);
 }
@@ -48,14 +48,9 @@ export function useReactionsBanner(today: LocalDate) {
           return (
             <View key={s.kind} className="flex-row items-center gap-3">
               <View
-                className={`h-9 w-9 items-center justify-center rounded-full ${s.kind === 'cheer' ? 'bg-amber' : 'bg-green'}`}
+                className="h-9 w-9 items-center justify-center rounded-full bg-amber"
               >
-                <Icon
-                  name={s.kind === 'cheer' ? 'clap' : 'bell'}
-                  color="#FFFFFF"
-                  size={18}
-                  strokeWidth={2.4}
-                />
+                <Icon name="clap" color="#FFFFFF" size={18} strokeWidth={2.4} />
               </View>
               <Text className="min-w-0 flex-1 text-start font-extrabold text-base text-ink">
                 {t(`groups.received.${s.kind}`, {
