@@ -95,6 +95,7 @@ export default function RootLayout() {
           {/* First screen of this group is where signed-out users land: the landing page on web "/", sign-in for deep links and native. */}
           {LANDS_ON_WELCOME ? <Stack.Screen name="welcome" /> : null}
           <Stack.Screen name="sign-in" />
+          <Stack.Screen name="sign-up" />
           {LANDS_ON_WELCOME ? null : <Stack.Screen name="welcome" />}
         </Stack.Protected>
         {/* Invite links work signed in or out (signed out: sign in first, then join). */}
