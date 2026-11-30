@@ -1,11 +1,10 @@
 // Pure helpers for the Groups screens: invite codes, the member list view model, received
-// cheers/nudges, share changes and the revive candidate. No React, no network.
+// cheers, share changes and the revive candidate. No React, no network.
 // Rules live in groups.ts / streaks.ts / scoring.ts; this file only shapes data for the UI.
 
 import { addDays, daysBetween, type LocalDate, toLocalDate, weekStart } from './dates';
 import {
   canCheer,
-  canNudge,
   type GroupMember,
   loggedToday,
   memberToday,
@@ -113,7 +112,7 @@ export type GroupData = {
   revives: ReviveRow[];
 };
 
-/** A cheer or nudge row (sender or receiver is me). */
+/** A cheer row (sender or receiver is me); the DB may still hold old nudge rows. */
 export type ReactionRow = {
   group_id: string;
   from_user: string;
@@ -165,7 +164,7 @@ export function toGroupMembers(data: GroupData, now: Date): GroupMember[] {
 
 // Member list ----------------------------------------------------------------------------
 
-export type MemberAction = 'cheer' | 'nudge' | 'cheered' | 'nudged' | null;
+export type MemberAction = 'cheer' | 'cheered' | null;
 
 export type MemberCard = {
   userId: string;
@@ -200,12 +199,9 @@ function actionFor(
         r.kind === kind &&
         r.localDate === myToday,
     );
-  if (loggedToday(member)) {
-    if (canCheer(me, member, reactions, myToday)) return 'cheer';
-    return sent('cheer') ? 'cheered' : null;
-  }
-  if (canNudge(me, member, reactions, myToday)) return 'nudge';
-  return sent('nudge') ? 'nudged' : null;
+  if (!loggedToday(member)) return null;
+  if (canCheer(me, member, reactions, myToday)) return 'cheer';
+  return sent('cheer') ? 'cheered' : null;
 }
 
 /** The member list of one group: me first, then by join order. */
@@ -271,10 +267,10 @@ export function memberCards(
   );
 }
 
-// Received cheers and nudges ------------------------------------------------------------
+// Received cheers ------------------------------------------------------------
 
 export type ReceivedSummary = {
-  kind: 'cheer' | 'nudge';
+  kind: 'cheer';
   /** Senders, newest first, each once. */
   from: string[];
   /** Newest created_at among them (for "seen" tracking). */
@@ -282,8 +278,8 @@ export type ReceivedSummary = {
 };
 
 /**
- * Cheers and nudges I received today (my day), newer than `seenAt`, grouped by kind.
- * Cheers come first: a nudge never shows alone above a cheer.
+ * Cheers I received today (my day), newer than `seenAt`. Nudges (removed from the client
+ * 2026-12-01) are ignored even if old rows exist.
  */
 export function receivedToday(
   rows: ReactionRow[],
@@ -293,14 +289,16 @@ export function receivedToday(
 ): ReceivedSummary[] {
   // The sender's day may differ by one from mine; "today" here means sent in the last day or so.
   const fresh = rows
-    .filter((r) => r.to_user === me && Math.abs(daysBetween(r.local_date, myToday)) <= 1)
+    .filter((r) => r.kind === 'cheer' && r.to_user === me && Math.abs(daysBetween(r.local_date, myToday)) <= 1)
     .filter((r) => !seenAt || r.created_at > seenAt)
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const out: ReceivedSummary[] = [];
-  for (const kind of ['cheer', 'nudge'] as const) {
-    const of = fresh.filter((r) => r.kind === kind);
-    if (of.length === 0) continue;
-    out.push({ kind, from: [...new Set(of.map((r) => r.from_user))], latest: of[0].created_at });
+  if (fresh.length > 0) {
+    out.push({
+      kind: 'cheer',
+      from: [...new Set(fresh.map((r) => r.from_user))],
+      latest: fresh[0].created_at,
+    });
   }
   return out;
 }

@@ -273,11 +273,6 @@ function TemplateCard({
           <Text className="rounded-lg bg-[#F2F4F2] px-2 py-0.5 font-bold text-xs text-muted">
             {times}
           </Text>
-          {template.categoryKey && (
-            <Text className="rounded-lg bg-banner px-2 py-0.5 font-bold text-xs text-[#8A5A00]">
-              {t('addHabit.leaderboard')}
-            </Text>
-          )}
         </View>
       </Pressable>
     </Animated.View>

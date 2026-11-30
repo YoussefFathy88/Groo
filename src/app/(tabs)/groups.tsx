@@ -14,10 +14,10 @@ import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 import { CreateJoinSheet, type CreateJoinMode } from '@/components/groups/CreateJoinSheet';
 import { EveryoneCelebration } from '@/components/groups/EveryoneCelebration';
 import { InviteSheet } from '@/components/groups/InviteSheet';
-import { Leaderboard } from '@/components/groups/Leaderboard';
 import { MemberList } from '@/components/groups/MemberList';
 import { Btn, DESKTOP_MIN_WIDTH } from '@/components/groups/parts';
 import { ReactionsBanner } from '@/components/groups/ReactionsBanner';
+import { ShowedUpBoard } from '@/components/groups/ShowedUpBoard';
 import { EditSharesSheet } from '@/components/groups/Sharing';
 import { Icon } from '@/components/Icon';
 import { IconBox } from '@/components/IconBox';
@@ -26,13 +26,7 @@ import { formatNumber, type Language } from '@/i18n/language';
 import type { LocalDate } from '@/lib/dates';
 import { readMarker, writeMarker } from '@/lib/groupPrompts';
 import { groupErrorKey, type GroupErrorKey, type MemberCard } from '@/lib/groupView';
-import {
-  type Group,
-  useGroups,
-  useLeaveGroup,
-  useReact,
-  useSetLeaderboardOptIn,
-} from '@/lib/useGroups';
+import { type Group, useGroups, useLeaveGroup, useReact } from '@/lib/useGroups';
 import { useGroupView } from '@/lib/useGroupView';
 import { useToday } from '@/lib/useToday';
 
@@ -166,13 +160,11 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   const n = (v: number) => formatNumber(v, lang);
   const wide = useWindowDimensions().width >= DESKTOP_MIN_WIDTH;
   const [tab, setTab] = useState<'today' | 'rank'>('today');
-  const [category, setCategory] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
-  const { view, data, reactions } = useGroupView(group.id, today, category);
+  const { view, data, reactions } = useGroupView(group.id, today);
   const react = useReact(today);
-  const optIn = useSetLeaderboardOptIn(group.id, today);
 
   const refetchData = data.refetch;
   const refetchReactions = reactions.refetch;
@@ -202,12 +194,10 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   const nameOf = (m: MemberCard) => m.name || t('groups.friend');
 
   const act = (m: MemberCard) => {
-    if (m.action !== 'cheer' && m.action !== 'nudge') return;
-    const kind = m.action;
-    const name = nameOf(m);
-    showToast(t(kind === 'cheer' ? 'groups.cheerToast' : 'groups.nudgeToast', { name }));
+    if (m.action !== 'cheer') return;
+    showToast(t('groups.cheerToast', { name: nameOf(m) }));
     react.mutate(
-      { groupId: group.id, toUser: m.userId, kind },
+      { groupId: group.id, toUser: m.userId, kind: 'cheer' },
       {
         onError: (e) =>
           showToast(
@@ -222,17 +212,12 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   };
 
   const board = view && (
-    <Leaderboard
+    <ShowedUpBoard
       titled={wide}
-      category={view.category}
-      onCategory={setCategory}
-      rows={view.board}
-      weeksWon={view.weeksWon}
+      week={view.weekly}
       me={view.me}
       nameOf={(id) => view.names.get(id) ?? t('groups.friend')}
       avatarOf={(id) => view.cards.find((c) => c.userId === id)?.avatar ?? ''}
-      optedIn={view.optedIn}
-      onToggleOptIn={() => optIn.mutate(!view.optedIn)}
     />
   );
 
