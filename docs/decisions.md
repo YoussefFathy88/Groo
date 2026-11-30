@@ -129,6 +129,11 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-11-29 | Sign-in (G3) | Email + password (Supabase Auth, free), instant sign-up (no confirmation email), "Forgot password" by email link. Replaces the 6-digit code target and the email-link sign-in. Phone/SMS: not now (paid). Google: later. Reset emails to strangers need Brevo before going beyond friends. Joee: "I want sign up to be easy". No self-built auth (security). |
 | 2026-11-29 | Email (E1A) | Brevo free plan (300/day) sends password-reset (Supabase Auth SMTP) and waitlist emails (join-waitlist via Brevo HTTP API), from Joee's Gmail as a verified sender until a domain exists. Risk: Gmail-sender mail may land in spam; a real domain fixes it later. |
 | 2026-10-09 | Unified logging | One place logs all habits (personal + shared). A shared habit is logged once and shows in every group it is shared with. |
+| 2026-12-01 | Nudge removed | Friends testing: "nudge" means nothing in Egypt. Nudge button removed from the app (cheer stays). A friendlier "encouragement" feature is a later epic (parking lot). |
+| 2026-12-01 | Task actions on Today | A task on Today gets the same "⋯" menu as the Tasks tab (edit, move day, delete). |
+| 2026-12-01 | Sign-up page | Separate "Create account" page like people expect: name, avatar, email, password + confirm password. Sign-in page = email + password with a "Create account" link. Replaces the one combined screen. |
+| 2026-12-01 | Group ranking | Points-per-category leaderboard was confusing (Joee + friends). Replaced by one weekly list "Who showed up most this week", ranked by days logged (Sat-Fri). Joee: "apply this comments". |
+| 2026-12-01 | Arabic names | Ready-made habits (Prayer at masjid etc.) show in the app language, not the language used when added. |
 
 ## Open: must close before coding (from PRD)
 Grouped by when they block us.
