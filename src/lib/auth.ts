@@ -1,4 +1,5 @@
 // Pure auth helpers (no network), easy to test.
+import { validateDisplayName } from './profile';
 
 /** Light check before we call the server. The server does the real validation. */
 export function isValidEmail(value: string): boolean {
@@ -55,4 +56,45 @@ export function passwordErrorKey(error: { status?: number; code?: string; name?:
     default:
       return authErrorKey(error);
   }
+}
+
+export type SignUpForm = { name: string; email: string; password: string; confirm: string };
+
+export type SignUpProblems = {
+  name?: 'profile.nameEmpty' | 'profile.nameTooLong';
+  email?: 'signIn.invalid';
+  password?: PasswordProblemKey;
+  confirm?: 'signUp.errors.confirmEmpty' | 'signUp.errors.mismatch';
+};
+
+/**
+ * Check the Create account form before calling the server. One i18n key per field with a problem
+ * ({} = ready to send). Name: the profile rules (1-30 characters). Password: at least 8.
+ * Confirm: must match exactly (no trimming: spaces are real password characters).
+ */
+export function signUpProblems(form: SignUpForm): SignUpProblems {
+  const problems: SignUpProblems = {};
+  const name = validateDisplayName(form.name);
+  if (!name.ok) problems.name = name.reason === 'empty' ? 'profile.nameEmpty' : 'profile.nameTooLong';
+  if (!isValidEmail(form.email)) problems.email = 'signIn.invalid';
+  const password = passwordProblem(form.password, 'new');
+  if (password) problems.password = password;
+  if (form.confirm.length === 0) problems.confirm = 'signUp.errors.confirmEmpty';
+  else if (form.confirm !== form.password) problems.confirm = 'signUp.errors.mismatch';
+  return problems;
+}
+
+export type SignUpErrorKey =
+  | Exclude<PasswordErrorKey, 'signIn.errors.wrongPassword' | 'signIn.errors.samePassword' | 'signIn.errors.passwordShort'>
+  | 'signUp.errors.weak';
+
+/**
+ * Map a sign-up error to a gentle i18n key. The server may refuse a password for more than its
+ * length (e.g. a known leaked password), so "weak" gets its own wording here.
+ */
+export function signUpErrorKey(error: { status?: number; code?: string; name?: string } | null | undefined): SignUpErrorKey {
+  const key = passwordErrorKey(error);
+  if (key === 'signIn.errors.passwordShort') return 'signUp.errors.weak';
+  if (key === 'signIn.errors.wrongPassword' || key === 'signIn.errors.samePassword') return 'signIn.errors.generic';
+  return key;
 }

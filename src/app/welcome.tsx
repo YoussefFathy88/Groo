@@ -205,7 +205,7 @@ export default function Welcome() {
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/sign-in')}
+              onPress={() => router.push('/sign-up')}
               className="mt-2 min-h-14 w-full max-w-[360px] items-center justify-center rounded-2xl border-2 border-b-[6px] border-green-dark bg-green px-6 active:translate-y-0.5"
             >
               <Text className="font-extrabold text-xl text-white">{t('landing.cta')}</Text>
@@ -213,6 +213,16 @@ export default function Welcome() {
             <Text className="text-center font-semibold text-sm text-muted">
               {t('landing.ctaNote')}
             </Text>
+            <View className="flex-row flex-wrap items-center justify-center">
+              <Text className="font-semibold text-base text-muted">{t('signUp.haveAccount')}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/sign-in')}
+                className="min-h-12 justify-center px-3"
+              >
+                <Text className="font-extrabold text-base text-green-dark underline">{t('signIn.signIn')}</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View className="gap-4 md:flex-row">

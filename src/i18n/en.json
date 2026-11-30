@@ -103,12 +103,11 @@
     }
   },
   "signIn": {
-    "title": "Sign in or create an account",
-    "sub": "Small steps, real growth. New here? Type an email and a password, then tap Create account.",
+    "title": "Welcome back!",
+    "sub": "Sign in with your email and password.",
     "emailLabel": "Your email",
     "invalid": "That email looks incomplete. Check it again.",
     "passwordLabel": "Password",
-    "passwordHint": "At least 8 characters for a new account.",
     "show": "Show password",
     "hide": "Hide password",
     "signIn": "Sign in",
@@ -116,6 +115,7 @@
     "create": "Create account",
     "creating": "Creating...",
     "forgot": "Forgot password?",
+    "newHere": "New to Groo?",
     "linkUsers": "Signed up before with an email link? Tap \"Forgot password?\" to set a password.",
     "resetTitle": "Reset your password",
     "resetSub": "Type your email. We'll send you a link to set a new password.",
@@ -139,7 +139,7 @@
       "generic": "Something small went wrong. Try again.",
       "passwordEmpty": "Type your password.",
       "passwordShort": "Pick a password with at least 8 characters.",
-      "wrongPassword": "Email or password isn't right. New here? Tap Create account. Forgot it? Tap Forgot password.",
+      "wrongPassword": "Email or password isn't right. Try again, or tap Forgot password.",
       "accountExists": "This email already has an account. Tap Sign in, or Forgot password if you don't remember it.",
       "samePassword": "That's your current password. Pick a new one."
     },
@@ -150,6 +150,21 @@
       "sport": "Daily workout",
       "days_one": "{{n}} day",
       "days_other": "{{n}} days"
+    }
+  },
+  "signUp": {
+    "title": "Create your account",
+    "sub": "Small steps, real growth. It takes a few seconds.",
+    "avatarLabel": "Pick your avatar",
+    "avatarPick": "Pick your avatar",
+    "avatarChange": "Change avatar",
+    "passwordHint": "At least 8 characters.",
+    "confirmLabel": "Confirm password",
+    "haveAccount": "Already have an account?",
+    "errors": {
+      "confirmEmpty": "Type your password again.",
+      "mismatch": "The two passwords don't match. Type them again.",
+      "weak": "Pick a stronger password: at least 8 characters, mixing letters and numbers."
     }
   },
   "welcome": {

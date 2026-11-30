@@ -1,4 +1,4 @@
-import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem } from './auth';
+import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem, signUpErrorKey, signUpProblems } from './auth';
 
 describe('isValidEmail', () => {
   it('accepts normal emails, ignoring spaces around', () => {
@@ -65,5 +65,67 @@ describe('passwordErrorKey', () => {
     expect(passwordErrorKey({ name: 'AuthRetryableFetchError', status: 0 })).toBe('signIn.errors.offline');
     expect(passwordErrorKey({ status: 500 })).toBe('signIn.errors.generic');
     expect(passwordErrorKey(null)).toBe('signIn.errors.generic');
+  });
+});
+
+describe('signUpProblems', () => {
+  const ok = { name: 'Joe', email: 'joe@groo.app', password: 'abcd1234', confirm: 'abcd1234' };
+
+  it('is empty for a good form', () => {
+    expect(signUpProblems(ok)).toEqual({});
+    expect(signUpProblems({ ...ok, name: '  جو  ', email: ' joe@gmail.com ' })).toEqual({});
+  });
+
+  it('needs a name of 1-30 characters', () => {
+    expect(signUpProblems({ ...ok, name: '   ' }).name).toBe('profile.nameEmpty');
+    expect(signUpProblems({ ...ok, name: 'a'.repeat(31) }).name).toBe('profile.nameTooLong');
+    expect(signUpProblems({ ...ok, name: 'a'.repeat(30) }).name).toBeUndefined();
+  });
+
+  it('needs a complete email', () => {
+    expect(signUpProblems({ ...ok, email: 'joe@gmail' }).email).toBe('signIn.invalid');
+  });
+
+  it('needs a new password of 8+ characters', () => {
+    expect(signUpProblems({ ...ok, password: '', confirm: '' }).password).toBe('signIn.errors.passwordEmpty');
+    expect(signUpProblems({ ...ok, password: '1234567', confirm: '1234567' }).password).toBe('signIn.errors.passwordShort');
+  });
+
+  it('needs the confirm field to match exactly', () => {
+    expect(signUpProblems({ ...ok, confirm: '' }).confirm).toBe('signUp.errors.confirmEmpty');
+    expect(signUpProblems({ ...ok, confirm: 'abcd123' }).confirm).toBe('signUp.errors.mismatch');
+    expect(signUpProblems({ ...ok, confirm: 'abcd1234 ' }).confirm).toBe('signUp.errors.mismatch');
+    expect(signUpProblems({ ...ok, confirm: 'ABCD1234' }).confirm).toBe('signUp.errors.mismatch');
+  });
+
+  it('reports every field at once', () => {
+    expect(Object.keys(signUpProblems({ name: '', email: '', password: '', confirm: 'x' })).sort()).toEqual([
+      'confirm',
+      'email',
+      'name',
+      'password',
+    ]);
+  });
+});
+
+describe('signUpErrorKey', () => {
+  it('suggests sign in / forgot password when the email has an account', () => {
+    expect(signUpErrorKey({ status: 422, code: 'user_already_exists' })).toBe('signIn.errors.accountExists');
+    expect(signUpErrorKey({ status: 422, code: 'email_exists' })).toBe('signIn.errors.accountExists');
+  });
+
+  it('says "stronger password" when the server refuses it', () => {
+    expect(signUpErrorKey({ status: 422, code: 'weak_password' })).toBe('signUp.errors.weak');
+  });
+
+  it('never shows sign-in-only wording', () => {
+    expect(signUpErrorKey({ status: 400, code: 'invalid_credentials' })).toBe('signIn.errors.generic');
+    expect(signUpErrorKey({ status: 422, code: 'same_password' })).toBe('signIn.errors.generic');
+  });
+
+  it('keeps network and rate-limit messages', () => {
+    expect(signUpErrorKey({ name: 'AuthRetryableFetchError', status: 0 })).toBe('signIn.errors.offline');
+    expect(signUpErrorKey({ status: 429 })).toBe('signIn.errors.tooMany');
+    expect(signUpErrorKey(null)).toBe('signIn.errors.generic');
   });
 });
