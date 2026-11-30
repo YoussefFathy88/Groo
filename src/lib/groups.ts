@@ -177,9 +177,11 @@ export function showedUpThisWeek(members: GroupMember[], today: LocalDate): Show
     .filter((m) => m.habits.length > 0)
     .map((m) => {
       const days = new Set<LocalDate>();
+      // Members count from the day they joined, not from the start of the week.
+      const from = m.joinedOn > week ? m.joinedOn : week;
       for (const h of m.habits) {
         for (const c of h.checkIns) {
-          if (c.count >= 1 && c.date >= week && c.date <= today && isOnTimeForGroup(c)) {
+          if (c.count >= 1 && c.date >= from && c.date <= today && isOnTimeForGroup(c)) {
             days.add(c.date);
           }
         }

@@ -134,6 +134,7 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-12-01 | Sign-up page | Separate "Create account" page like people expect: name, avatar, email, password + confirm password. Sign-in page = email + password with a "Create account" link. Replaces the one combined screen. |
 | 2026-12-01 | Group ranking | Points-per-category leaderboard was confusing (Joee + friends). Replaced by one weekly list "Who showed up most this week", ranked by days logged (Sat-Fri). Joee: "apply this comments". |
 | 2026-12-01 | Arabic names | Ready-made habits (Prayer at masjid etc.) show in the app language, not the language used when added. |
+| 2026-12-01 | Weekly list visibility | Everyone in the group who shares a habit shows in "Who showed up most this week" (opt-in toggle removed; friends already see who logged today). Joee: "1: Everyone shows". A member counts from the day they joined. |
 
 ## Open: must close before coding (from PRD)
 Grouped by when they block us.

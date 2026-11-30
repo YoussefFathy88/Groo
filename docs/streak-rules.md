@@ -29,6 +29,7 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - Replaces the weekly points leaderboard, "weeks won" and the opt-in toggle in the app (the old pure functions and DB columns stay, unused by the UI).
 - One list per group: every member who shares at least one habit, ranked by the number of days this week (starts Saturday, viewer's day) on which they logged at least one shared habit.
 - Only logs that count for the group streak count (logged within 2 days of the day). Several habits on one day = one day.
+- Everyone who shares a habit shows (no opt-in). A member counts only from the day they joined (max of week start and join day); the week and "days elapsed" follow the viewer's local day.
 - Shown as "days / days elapsed this week" (e.g. 3/4 on Tuesday). Ties share a rank. Members with 0 days sort last, muted, never shamed.
 
 ## Group today (`src/lib/groups.ts`)

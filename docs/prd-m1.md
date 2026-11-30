@@ -80,14 +80,14 @@ Acceptance:
 - Select which habits are shared with the group. `DECIDED`
 - **Shared streak**: each member's own streak shown together + "everyone checked in today" celebration. `DECIDED`
 - "Who checked in today" feed. `DECIDED`
-- Cheer (friend logged) and nudge (friend not logged yet), one tap each. Max 1 nudge per friend per day. `DECIDED`
+- Cheer (friend logged), one tap. `DECIDED`. Nudge removed 2026-12-01 (meant nothing to Egyptian testers); a friendlier "encouragement" is a later epic (parking lot). `DECIDED`
 - Group size limit: 50. `DECIDED`
 
 ### 7. Scoring and ranking
 - Score is per category, not one global score. `DECIDED`
 - Scoring formula: 1 point per unit done (3/5 = 3 points), per category. Never lost. `DECIDED`
-- Leaderboards are opt-in. `DECIDED`
-- Leaderboard timing: in M1, inside each friends group only. `DECIDED`. Late logs count only if logged within 2 days. Weekly (resets Saturday) + lifetime "weeks won" per member. `DECIDED`
+- ~~Leaderboards are opt-in~~ replaced 2026-12-01: one weekly list "Who showed up most this week" in each group, ranked by days with at least one shared habit logged (within 2 days), resets Saturday. Everyone who shares a habit shows (no opt-in, Joee 2026-12-01). `DECIDED`
+- ~~Points leaderboard + weeks won~~ removed 2026-12-01 (confusing). Points still exist per category but are not ranked in M1. `DECIDED`
 
 ### 8. Home dashboard
 - One clean screen: today's checklist, streaks, score, group snapshot. `DECIDED`

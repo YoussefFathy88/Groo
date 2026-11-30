@@ -212,7 +212,7 @@ export default function HabitDetail() {
   const settings = (
     <HabitSettings
       // New saved name (or a rollback) resets the text box to it.
-      key={habit.name}
+      key={`${habit.name}-${lang}`}
       habit={habit}
       onSave={(patch) => update.mutate({ id: habit.id, patch })}
       minTarget={minDailyTarget(done)}

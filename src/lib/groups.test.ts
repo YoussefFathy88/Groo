@@ -334,6 +334,17 @@ describe('showedUpThisWeek', () => {
   });
 });
 
+describe('showedUpThisWeek mid-week joiner', () => {
+  test('counts days only from the join day; elapsed stays the group week', () => {
+    const a = member('a', [habit('sport', [ci('2026-10-10'), ci('2026-10-12'), ci('2026-10-13')])], {
+      joinedOn: '2026-10-12',
+    });
+    const out = showedUpThisWeek([a], '2026-10-14');
+    expect(out.elapsed).toBe(5);
+    expect(out.rows[0].days).toBe(2);
+  });
+});
+
 describe('reviveOffer', () => {
   const rules: StreakRules = { startDate: '2026-10-03', restDaysPerWeek: 0 };
   // Done every day 10-10..10-14 on time, except 10-12 which was logged 3 days late (on 10-15).
