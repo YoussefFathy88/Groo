@@ -1,6 +1,6 @@
 import { TEMPLATES } from '@/data/templates';
 import { HABIT_ICONS, habitColor, habitTint, isHabitIcon } from '@/lib/habitIcons';
-import { clampTarget, cleanName, type Habit, isTemplateAdded, NAME_MAX, templateToInsert } from '@/lib/habits';
+import { clampTarget, cleanName, habitDisplayName, type Habit, isTemplateAdded, NAME_MAX, templateToInsert } from '@/lib/habits';
 
 const habit = (over: Partial<Habit>): Habit => ({
   id: 'h1',
@@ -96,5 +96,27 @@ describe('habit icons', () => {
   it('falls back to brand green for unknown icons', () => {
     expect(habitColor('nope')).toBe('#15A655');
     expect(habitTint('book')).toBe('#1C8CC41F');
+  });
+});
+
+describe('habitDisplayName', () => {
+  it('shows a ready-made habit in the current language, whichever language it was saved in', () => {
+    const prayerEn = habit({ name: 'Prayer at masjid', icon: 'mosque', category_key: 'prayer' });
+    const prayerAr = habit({ name: 'الصلاة في المسجد', icon: 'mosque', category_key: 'prayer' });
+    expect(habitDisplayName(prayerEn, 'ar')).toBe('الصلاة في المسجد');
+    expect(habitDisplayName(prayerAr, 'en')).toBe('Prayer at masjid');
+    expect(habitDisplayName(prayerEn, 'en')).toBe('Prayer at masjid');
+  });
+  it('translates personal templates too (no category)', () => {
+    const walk = habit({ name: 'Walk 30 min', icon: 'walk', category_key: null });
+    expect(habitDisplayName(walk, 'ar')).toBe('مشي ٣٠ دقيقة');
+  });
+  it('keeps a renamed habit exactly as the user wrote it', () => {
+    const renamed = habit({ name: 'My prayers', icon: 'mosque', category_key: 'prayer' });
+    expect(habitDisplayName(renamed, 'ar')).toBe('My prayers');
+  });
+  it('keeps a custom habit that only shares a template name but not its icon', () => {
+    const custom = habit({ name: 'Walk 30 min', icon: 'leaf', category_key: null });
+    expect(habitDisplayName(custom, 'ar')).toBe('Walk 30 min');
   });
 });

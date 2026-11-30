@@ -1,4 +1,4 @@
-import type { HabitTemplate } from '@/data/templates';
+import { type HabitTemplate, TEMPLATES } from '@/data/templates';
 
 export const NAME_MAX = 30;
 export const TARGET_MIN = 1;
@@ -57,4 +57,23 @@ export function isTemplateAdded(template: HabitTemplate, habits: readonly Habit[
   }
   const names = [template.name.ar, template.name.en];
   return habits.some((h) => h.category_key === null && h.icon === template.icon && names.includes(h.name));
+}
+
+/**
+ * The name to show for a habit. A ready-made habit (stored name equals a template's Arabic or English
+ * name, same icon, and same fixed category when it has one) follows the CURRENT language, because the
+ * stored name is in the language used when it was added (decision 2026-11-09). A renamed habit
+ * keeps the user's own text. No DB change needed.
+ */
+export function habitDisplayName(
+  habit: Pick<Habit, 'name' | 'icon' | 'category_key'>,
+  lang: Lang,
+): string {
+  const template = TEMPLATES.find(
+    (tpl) =>
+      tpl.categoryKey === habit.category_key &&
+      tpl.icon === habit.icon &&
+      (habit.name === tpl.name.ar || habit.name === tpl.name.en),
+  );
+  return template ? template.name[lang] : habit.name;
 }

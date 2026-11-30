@@ -51,6 +51,7 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
               task={task}
               today={date}
               hints="overdue"
+              menu
               onToggle={() => update.toggle(task)}
               onEdit={() => setEditId(task.id)}
             />

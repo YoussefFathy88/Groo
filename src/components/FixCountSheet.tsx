@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { formatNumber, type Language } from '@/i18n/language';
-import type { Habit } from '@/lib/habits';
+import { type Habit, habitDisplayName } from '@/lib/habits';
 
 import { Icon } from './Icon';
 import { IconBox } from './IconBox';
@@ -43,7 +43,7 @@ export function FixCountSheet({ habit, count, onChange, onClose, onDetails, subt
                 accessibilityRole="header"
                 className="text-start font-extrabold text-xl text-ink"
               >
-                {habit.name}
+                {habitDisplayName(habit, lang)}
               </Text>
               {(multi || subtitle) && (
                 <Text className="text-start font-bold text-sm text-muted">

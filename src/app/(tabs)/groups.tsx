@@ -23,6 +23,7 @@ import { Icon } from '@/components/Icon';
 import { IconBox } from '@/components/IconBox';
 import { Screen } from '@/components/Screen';
 import { formatNumber, type Language } from '@/i18n/language';
+import { habitDisplayName } from '@/lib/habits';
 import type { LocalDate } from '@/lib/dates';
 import { readMarker, writeMarker } from '@/lib/groupPrompts';
 import { groupErrorKey, type GroupErrorKey, type MemberCard } from '@/lib/groupView';
@@ -396,10 +397,11 @@ function SharedHabits({
   habits,
   onEdit,
 }: {
-  habits: { id: string; name: string; icon: string }[];
+  habits: { id: string; name: string; icon: string; category_key: string | null }[];
   onEdit: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   return (
     <View className="gap-3 rounded-[20px] border-2 border-b-[5px] border-line bg-white p-4">
       <View className="flex-row items-center justify-between gap-2">
@@ -424,7 +426,7 @@ function SharedHabits({
             >
               <IconBox icon={h.icon} size={28} />
               <Text numberOfLines={1} className="max-w-[160px] font-bold text-sm text-ink">
-                {h.name}
+                {habitDisplayName(h, lang)}
               </Text>
             </View>
           ))}

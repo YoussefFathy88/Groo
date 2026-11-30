@@ -22,6 +22,7 @@ import {
 } from '@/lib/habitStats';
 import { clampCount, formatDay, tapResult } from '@/lib/logging';
 import { habitStartDate, streaksByHabit } from '@/lib/history';
+import { habitDisplayName } from '@/lib/habits';
 import { useHistory, useSetCount } from '@/lib/useCheckIns';
 import { useArchiveHabit, useUpdateHabit } from '@/lib/useHabitSettings';
 import { saveErrorKey, useHabits } from '@/lib/useHabits';
@@ -119,7 +120,7 @@ export default function HabitDetail() {
           numberOfLines={2}
           className="text-start font-extrabold text-2xl text-ink"
         >
-          {habit?.name ?? t('habit.details')}
+          {habit ? habitDisplayName(habit, lang) : t('habit.details')}
         </Text>
         {habit && (
           <Text className="text-start font-semibold text-sm text-muted">

@@ -26,7 +26,7 @@ import { clearAddedToast, useAddedToast } from '@/lib/addedToast';
 import { addDays, type LocalDate } from '@/lib/dates';
 import { askToRevive } from '@/lib/groupPrompts';
 import { feedbackFor, isFreshStart, nextMessageIndex, shouldShowWelcomeBack } from '@/lib/feedback';
-import type { Habit } from '@/lib/habits';
+import { type Habit, habitDisplayName } from '@/lib/habits';
 import {
   anyLoggedOn,
   bestCurrentStreak,
@@ -148,7 +148,7 @@ export default function Today() {
         if (!celebrated.current.has(seen)) {
           celebrated.current.add(seen);
           hideMessage();
-          setCelebration({ habitName: habit.name, days: fb.days });
+          setCelebration({ habitName: habitDisplayName(habit, lang), days: fb.days });
         } else showMessage(target > 1 ? progressMsg(result.next, target) : cheer(), true);
       } else if (fb.kind === 'comeback') {
         showMessage(t('today.comeback'), true);
