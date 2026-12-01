@@ -268,24 +268,12 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
             <Icon name="plus" color="#157A42" size={20} strokeWidth={2.8} />
           </Pressable>
         </ScrollView>
-        <View className="flex-row items-center gap-1.5">
-          {isOwner && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('groups.rename.button')}
-              onPress={() => setRenaming(true)}
-              className="h-12 w-12 items-center justify-center rounded-xl border-2 border-green-line bg-green-tint active:translate-y-0.5"
-            >
-              <Icon name="pen" color="#157A42" size={20} strokeWidth={2.6} />
-            </Pressable>
-          )}
-          <Btn
-            kind="secondary"
-            icon="invite"
-            label={t('groups.invite.button')}
-            onPress={() => setInviting(true)}
-          />
-        </View>
+        <Btn
+          kind="secondary"
+          icon="invite"
+          label={t('groups.invite.button')}
+          onPress={() => setInviting(true)}
+        />
       </View>
 
       <ReactionsBanner today={today} />
@@ -376,7 +364,12 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
           )}
 
           <SharedHabits habits={view.myHabits} onEdit={() => setEditing(true)} />
-          <LeaveGroup groupId={group.id} onJoin={onJoin} onError={(key) => showToast(t(key))} />
+          <GroupActions
+            groupId={group.id}
+            onRename={isOwner ? () => setRenaming(true) : undefined}
+            onJoin={onJoin}
+            onError={(key) => showToast(t(key))}
+          />
         </>
       )}
 
@@ -437,13 +430,15 @@ function SharedHabits({
   );
 }
 
-/** Leave (two taps: the button asks once more). */
-function LeaveGroup({
+/** Bottom actions: rename (owner only, Joe 2026-12-01: keep the top row calm), join, leave (two taps). */
+function GroupActions({
   groupId,
+  onRename,
   onJoin,
   onError,
 }: {
   groupId: string;
+  onRename?: () => void;
   onJoin: () => void;
   onError: (key: GroupErrorKey) => void;
 }) {
@@ -457,6 +452,7 @@ function LeaveGroup({
   }, [confirm]);
   return (
     <View className="flex-row flex-wrap justify-center gap-2 pb-4">
+      {onRename && <Btn kind="secondary" icon="pen" label={t('groups.rename.button')} onPress={onRename} />}
       <Btn kind="tint" icon="invite" label={t('groups.empty.join')} onPress={onJoin} />
       <Btn
         kind="danger"

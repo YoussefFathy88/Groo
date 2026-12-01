@@ -141,6 +141,7 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-12-01 | Delete habit (4A) | "Delete habit" replaces "Archive": red confirm "This deletes all its history. You can't undo it." Check-ins and group shares are removed with it (DB cascade). Already archived habits stay hidden. |
 | 2026-12-01 | My progress (5A) | New page from the Me tab: Week / Month / Year filter with back/forward, calendar of done days, "% days done" bar per habit; tap a habit opens its page. |
 | 2026-12-01 | Squad buttons + rename | "Join with a code" green, "Leave group" soft red outline (confirm stays). Group owner renames the group with a pencil next to its name. |
+| 2026-12-01 | Rename place (A) | The pencil in the top row made it busy on phones. "Rename group" (owner only) moved to the bottom actions with Join and Leave; the top row keeps only group chips, +, Invite. Joee: "A". |
 | 2026-12-01 | My progress v2 (replaces 5A layout) | Per habit (habit chips on top) with Months / Years. Each month (and each year) is a small box with 3 numbers: days done, longest day streak inside it (rest days keep it alive; a streak crossing months is split), longest good-weeks streak (a week belongs to the month of its Friday; max 4-5 a month, 52 a year). Current month/year has a green border. The green "days you showed up" grid and Week view are removed. Loads the full history of the selected habit. Joee: "A, rules OK". |
 
 ## Open: must close before coding (from PRD)
