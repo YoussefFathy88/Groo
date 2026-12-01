@@ -82,7 +82,11 @@ describe('sortCategories', () => {
   test('defaults order when nothing is used yet, user ones after (oldest first)', () => {
     const later = cat('h', { name: 'Home', created_at: '2026-12-03T00:00:00.000Z' });
     expect(sortCategories([later, gym, family, study, work], []).map((c) => c.id)).toEqual([
-      'w', 's', 'f', 'g', 'h',
+      'w',
+      's',
+      'f',
+      'g',
+      'h',
     ]);
   });
   test('most used first, done tasks count too', () => {
@@ -92,7 +96,10 @@ describe('sortCategories', () => {
       task({ category_id: 'f' }),
     ];
     expect(sortCategories([work, study, family, gym], tasks).map((c) => c.id)).toEqual([
-      'g', 'f', 'w', 's',
+      'g',
+      'f',
+      'w',
+      's',
     ]);
   });
 });
@@ -100,7 +107,9 @@ describe('sortCategories', () => {
 describe('usesCategories', () => {
   test('only when an open task has a category that exists', () => {
     expect(usesCategories([task()], [work])).toBe(false);
-    expect(usesCategories([task({ category_id: 'w', done_at: '2026-12-01T00:00:00Z' })], [work])).toBe(false);
+    expect(
+      usesCategories([task({ category_id: 'w', done_at: '2026-12-01T00:00:00Z' })], [work]),
+    ).toBe(false);
     expect(usesCategories([task({ category_id: 'gone' })], [work])).toBe(false);
     expect(usesCategories([task({ category_id: 'w' })], [work])).toBe(true);
   });
@@ -150,7 +159,9 @@ describe('folded sections', () => {
 describe('cache helpers', () => {
   test('add, patch, remove a category', () => {
     expect(withCategory([work], gym).map((c) => c.id)).toEqual(['w', 'g']);
-    expect(withCategory([work, gym], { ...gym, name: 'X' }).find((c) => c.id === 'g')?.name).toBe('X');
+    expect(withCategory([work, gym], { ...gym, name: 'X' }).find((c) => c.id === 'g')?.name).toBe(
+      'X',
+    );
     expect(patchCategory([work], 'w', { color: 'teal' })[0].color).toBe('teal');
     expect(withoutCategory([work, gym], 'w')).toEqual([gym]);
     expect(withCategory(undefined, gym)).toEqual([gym]);

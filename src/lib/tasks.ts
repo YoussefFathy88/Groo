@@ -119,6 +119,18 @@ export function addDayDate(choice: AddDay, today: LocalDate): LocalDate | null {
   return choice === 'later' ? null : choice === 'today' ? today : addDays(today, 1);
 }
 
+/**
+ * A new task whose category does not exist (its new category failed to save, or was just
+ * deleted) fails with a foreign key error (23503): it is saved again without the category, so
+ * the typed task is never lost.
+ */
+export function shouldRetryWithoutCategory(
+  error: { code?: string } | null,
+  task: { category_id?: string | null },
+): boolean {
+  return error?.code === '23503' && !!task.category_id;
+}
+
 // Optimistic cache helpers ------------------------------------------------------
 
 export function withTask(tasks: readonly Task[] | undefined, task: Task): Task[] {
@@ -128,7 +140,9 @@ export function withTask(tasks: readonly Task[] | undefined, task: Task): Task[]
 export function patchTask(
   tasks: readonly Task[] | undefined,
   id: string,
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at' | 'category_id'>>,
+  patch: Partial<
+    Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at' | 'category_id'>
+  >,
 ): Task[] {
   return (tasks ?? []).map((t) => (t.id === id ? { ...t, ...patch } : t));
 }

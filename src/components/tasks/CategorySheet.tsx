@@ -10,11 +10,14 @@ import {
   CATEGORY_NAME_MAX,
   CATEGORY_PALETTE,
   type CategoryColor,
+  type CategoryLabelKey,
   categoryName,
   cleanCategoryName,
   nextColor,
+  reservedNames,
   type TaskCategory,
 } from '@/lib/taskCategories';
+import { showTaskToast } from '@/lib/taskToast';
 import { categoryErrorKey, useTaskCategoryMutation } from '@/lib/useTaskCategories';
 
 export type CategorySheetMode = { kind: 'new' } | { kind: 'edit'; category: TaskCategory } | null;
@@ -50,21 +53,31 @@ export function CategorySheet({ mode, categories, onClose, onCreated }: Props) {
 type FormProps = Omit<Props, 'mode'> & { mode: NonNullable<CategorySheetMode> };
 
 function CategoryForm({ mode, categories, onClose, onCreated }: FormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const editing = mode.kind === 'edit' ? mode.category : null;
   const shown = (c: TaskCategory) => categoryName(c, (k) => t(`tasks.categories.${k}`));
   const [name, setName] = useState(editing ? shown(editing) : '');
   const [color, setColor] = useState<CategoryColor>(editing?.color ?? nextColor(categories));
   const [problem, setProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // The sheet closes at once (optimistic); a failed save rolls back and says so in the task
+  // line, which lives outside the sheet.
   const save = useTaskCategoryMutation({
-    onError: (e) => setProblem(t(`tasks.categories.${categoryErrorKey(e)}`)),
+    onError: (e) => showTaskToast(t(`tasks.categories.${categoryErrorKey(e)}`), 'error'),
   });
   const full = !editing && categories.length >= CATEGORY_MAX;
 
   const submit = () => {
     if (full) return setProblem(t('tasks.categories.tooMany'));
-    const others = categories.filter((c) => c.id !== editing?.id).map(shown);
+    // Never the default names or "Other", in any app language (the DB refuses some of them too).
+    const reserved = reservedNames(
+      (['en', 'ar'] as const).map((lng) => {
+        const tr = i18n.getFixedT(lng);
+        return (k: CategoryLabelKey) => tr(`tasks.categories.${k}`);
+      }),
+      editing?.key ?? null,
+    );
+    const others = [...categories.filter((c) => c.id !== editing?.id).map(shown), ...reserved];
     const check = cleanCategoryName(name, others);
     if (!check.ok) return setProblem(t(`tasks.categories.${check.reason}`));
     if (editing) {

@@ -18,7 +18,7 @@ import {
   SIDE_PANEL_MIN_SCREEN,
   SIDE_PANEL_WIDTH,
 } from '@/components/Screen';
-import { TaskToast } from '@/components/tasks/TaskToast';
+import { TaskToast, TOAST_SLOT } from '@/components/tasks/TaskToast';
 import { TodayTasks } from '@/components/tasks/TodayTasks';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { formatNumber, type Language } from '@/i18n/language';
@@ -246,8 +246,11 @@ export default function Today() {
           }}
         />
       </Screen>
-      <LogMessage text={message} />
-      <TaskToast />
+      {/* One slot at the bottom: the check-in message and the task line stack, never overlap. */}
+      <View pointerEvents="box-none" style={TOAST_SLOT}>
+        <LogMessage text={message} />
+        <TaskToast inline />
+      </View>
       <MilestoneCelebration celebration={celebration} onClose={() => setCelebration(null)} />
     </View>
   );
@@ -285,7 +288,7 @@ function LogMessage({ text }: { text: Message | null }) {
       exiting={FadeOut}
       accessibilityLiveRegion="polite"
       pointerEvents="none"
-      style={{ position: 'absolute', bottom: 16, left: 16, right: 16, alignItems: 'center' }}
+      style={{ width: '100%', alignItems: 'center' }}
     >
       <View className="w-full max-w-[340px] flex-row items-center justify-center gap-2 rounded-[18px] border-2 border-b-[5px] border-line bg-white px-4 py-3">
         {text.cheer && (

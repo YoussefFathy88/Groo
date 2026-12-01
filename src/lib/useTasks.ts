@@ -2,7 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ownKey, ownRows } from './ownRows';
 import { supabase } from './supabase';
-import { DONE_DAYS, newTaskId, patchTask, type Task, withoutTask, withTask } from './tasks';
+import {
+  DONE_DAYS,
+  newTaskId,
+  patchTask,
+  shouldRetryWithoutCategory,
+  type Task,
+  withoutTask,
+  withTask,
+} from './tasks';
 import { useUserId } from './useUserId';
 
 export const tasksKey = (userId: string | undefined) => ownKey('tasks', userId);
@@ -81,13 +89,20 @@ export type NewTask = {
 };
 
 export type NewTaskExtras = Pick<NewTask, 'category_id' | 'remind_at'>;
-
 /** Add a task (the title is already cleaned). The id is made on the phone so it never changes. */
 export function useAddTask(options: Options = {}) {
   const m = useTaskMutation<NewTask>(
     async (v) => {
       const { error } = await supabase.from('tasks').insert(v);
-      if (error) throw error;
+      if (!error) return;
+      // Its new category failed to save (or was just deleted): keep the typed task, in Other.
+      if (shouldRetryWithoutCategory(error, v)) {
+        const { category_id: _dropped, ...rest } = v;
+        const retry = await supabase.from('tasks').insert(rest);
+        if (retry.error) throw retry.error;
+        return;
+      }
+      throw error;
     },
     (old, v) =>
       withTask(old, {
@@ -117,7 +132,9 @@ export function useAddTask(options: Options = {}) {
 
 export type TaskPatch = {
   id: string;
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at' | 'category_id'>>;
+  patch: Partial<
+    Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at' | 'category_id'>
+  >;
 };
 
 /** Rename, set / clear the day, the note or the reminder, or mark done / not done. */

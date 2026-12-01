@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 insert into auth.users (id, email) values
   ('71111111-1111-1111-1111-111111111111', 'cat-a@test.dev'),
@@ -66,6 +66,17 @@ select throws_ok(
 update public.task_categories set name = 'Job', color = 'teal' where key = 'work';
 select is((select name || ':' || color from public.task_categories where key = 'work'), 'Job:teal',
   'A can rename and recolor a default');
+select throws_ok($$ update public.task_categories set name = 'gym' where key = 'study' $$,
+  '23505', null, 'renaming a default to a name she already has is refused');
+
+-- updated_at moves on every change (now() is fixed inside this test's transaction, so start old).
+reset role;
+update public.task_categories set updated_at = '2000-01-01'
+  where user_id = '71111111-1111-1111-1111-111111111111' and key = 'study';
+set local role authenticated;
+update public.task_categories set color = 'pink' where key = 'study';
+select ok((select updated_at > '2000-01-02' from public.task_categories where key = 'study'),
+  'updated_at changes on update');
 
 -- ===== Tasks in categories =====
 insert into public.tasks (id, title, category_id)
@@ -101,6 +112,11 @@ select is((select name from public.task_categories where id = '7a000000-0000-000
 update public.tasks set category_id = null where id = '7b000000-0000-0000-0000-000000000002';
 select ok((select category_id is null from public.tasks where id = '7b000000-0000-0000-0000-000000000002'),
   'AI client can change a task''s category like other task fields');
+update public.tasks set category_id = (select id from public.task_categories where key = 'work')
+  where id = '7b000000-0000-0000-0000-000000000002';
+select is((select category_id from public.tasks where id = '7b000000-0000-0000-0000-000000000002'),
+  (select id from public.task_categories where key = 'work'),
+  'AI client can put a task in one of her own categories');
 
 -- ===== Delete a category: its tasks move to Other =====
 set local request.jwt.claims = '{"sub":"71111111-1111-1111-1111-111111111111","role":"authenticated"}';

@@ -3,16 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import type { LocalDate } from '@/lib/dates';
-import { categoryName } from '@/lib/taskCategories';
 import { tasksForDay } from '@/lib/tasks';
 import { dayPatch } from '@/lib/taskReminders';
-import { useTaskCategories } from '@/lib/useTaskCategories';
 import { useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
 
 import { TaskAddInput } from './TaskAddInput';
 import { TaskRow } from './TaskRow';
 import { TaskSheet } from './TaskSheet';
 import { useCheerToggle } from './TaskToast';
+import { usePop } from './usePop';
 
 type Props = {
   /** The day picked on Today (today or a past day). */
@@ -29,22 +28,17 @@ type Props = {
 export function TodayTasks({ date, today, timeZone, onError }: Props) {
   const { t } = useTranslation();
   const tasks = useTasks();
-  const categories = useTaskCategories();
   const update = useUpdateTask({ onError });
   const remove = useDeleteTask({ onError });
   const toggle = useCheerToggle(tasks.data, today, update.toggle);
   const [editId, setEditId] = useState<string | null>(null);
-  const [poppedId, setPoppedId] = useState<string | null>(null);
+  const [poppedId, pop] = usePop();
 
   const list = useMemo(
     () => tasksForDay(tasks.data ?? [], date, timeZone),
     [tasks.data, date, timeZone],
   );
   const editing = tasks.data?.find((x) => x.id === editId) ?? null;
-  const byId = useMemo(
-    () => new Map((categories.data ?? []).map((c) => [c.id, c])),
-    [categories.data],
-  );
 
   return (
     <View className="gap-2">
@@ -55,31 +49,24 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
       )}
       {list.length > 0 && (
         <View className="gap-0.5">
-          {list.map((task) => {
-            const c = task.category_id ? byId.get(task.category_id) : undefined;
-            return (
-              <TaskRow
-                key={task.id}
-                task={task}
-                today={date}
-                hints="overdue"
-                menu
-                pop={task.id === poppedId}
-                category={
-                  c
-                    ? { color: c.color, name: categoryName(c, (k) => t(`tasks.categories.${k}`)) }
-                    : null
-                }
-                onToggle={() => toggle(task)}
-                onEdit={() => setEditId(task.id)}
-              />
-            );
-          })}
+          {/* Today stays as it was (1A): no category dot here, only on the Tasks tab. */}
+          {list.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              today={date}
+              hints="overdue"
+              menu
+              pop={task.id === poppedId}
+              onToggle={() => toggle(task)}
+              onEdit={() => setEditId(task.id)}
+            />
+          ))}
         </View>
       )}
       {/* Past days: tick off what was listed; new tasks are for today and later (decided 2026-11-29). */}
       {date === today && (
-        <TaskAddInput today={today} day={date} onError={onError} onAdded={(id) => setPoppedId(id)} />
+        <TaskAddInput today={today} day={date} onError={onError} onAdded={(id) => pop(id)} />
       )}
       <TaskSheet
         task={editing}

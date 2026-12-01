@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
-import { isRTL, type Language } from '@/i18n/language';
+import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import { guessCategory } from '@/lib/categoryGuess';
 import { addDays, type LocalDate } from '@/lib/dates';
 import { formatSlot, toDbTime } from '@/lib/reminders';
@@ -14,6 +14,7 @@ import {
   categoryName,
   sortCategories,
   type TaskCategory,
+  visibleChips,
 } from '@/lib/taskCategories';
 import {
   defaultReminderMinutes,
@@ -27,7 +28,10 @@ import { useTaskCategories } from '@/lib/useTaskCategories';
 import { useAddTask, useTasks } from '@/lib/useTasks';
 import { currentPushSupport, ensureThisDevice, withTimeout } from '@/lib/webPush';
 
-import { CategorySheet } from './CategorySheet';
+import { CategorySheet, type CategorySheetMode } from './CategorySheet';
+
+/** Category chips shown before "More" (2026-12-02 fix round: keep the box calm). */
+const CHIPS_SHOWN = 4;
 
 type Props = {
   today: LocalDate;
@@ -73,7 +77,9 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
   const [pickDay, setPickDay] = useState<'later' | 'today' | 'tomorrow'>('later');
   const [remind, setRemind] = useState<number | null>(null);
   const [remindOpen, setRemindOpen] = useState(false);
-  const [newCategory, setNewCategory] = useState(false);
+  // "+ New" or a long-pressed chip (edit, so unused categories can be managed too).
+  const [sheet, setSheet] = useState<CategorySheetMode>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const list = useMemo(
     () => sortCategories(categories.data ?? [], tasks.data ?? []),
@@ -81,13 +87,16 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
   );
   const name = (c: TaskCategory) => categoryName(c, (k) => t(`tasks.categories.${k}`));
   const picked = list.find((c) => c.id === categoryId) ?? null;
-  const guess = useMemo(
-    () => (picked ? null : guessCategory(text, list)),
-    [picked, text, list],
-  );
+  const guess = useMemo(() => (picked ? null : guessCategory(text, list)), [picked, text, list]);
   const guessed = list.find((c) => c.id === guess) ?? null;
   const hasText = text.trim().length > 0;
   const showChips = hasText || picked !== null || remind !== null || pickDay !== 'later';
+  // Calm box: the top 4 (plus the guessed / picked one), the rest behind "More".
+  const chips = visibleChips(list, {
+    max: CHIPS_SHOWN,
+    expanded: moreOpen,
+    keep: [guessed?.id ?? null, picked?.id ?? null],
+  });
 
   const submit = () => {
     const check = cleanTitle(text);
@@ -131,6 +140,7 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
     icon?: 'calendar' | 'bell' | 'plus';
     ring?: boolean;
     hint?: string;
+    onLongPress?: () => void;
   }) => (
     <Pressable
       key={opts.key}
@@ -140,6 +150,8 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
       accessibilityLabel={opts.ring ? t('tasks.grooThinks', { name: opts.label }) : opts.label}
       accessibilityHint={opts.hint}
       onPress={opts.onPress}
+      onLongPress={opts.onLongPress}
+      delayLongPress={450}
       className={`${chipBase} ${opts.on && !opts.tint ? 'border-green-line bg-green-tint' : opts.on ? '' : 'border-line bg-white'}`}
       style={[
         opts.on && opts.tint
@@ -151,9 +163,7 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
       ]}
     >
       {opts.ring && !opts.on && <Icon name="sparkle" color="#EE9603" size={16} strokeWidth={2.2} />}
-      {opts.dot && (
-        <View className="h-3 w-3 rounded-full" style={{ backgroundColor: opts.dot }} />
-      )}
+      {opts.dot && <View className="h-3 w-3 rounded-full" style={{ backgroundColor: opts.dot }} />}
       {opts.icon && (
         <Icon
           name={opts.icon}
@@ -216,7 +226,7 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
 
         {showChips && (
           <View className="flex-row flex-wrap gap-2">
-            {list.map((c) => {
+            {chips.shown.map((c) => {
               const p = CATEGORY_PALETTE[c.color];
               return chip({
                 key: c.id,
@@ -227,15 +237,23 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
                 ring: c.id === guessed?.id,
                 hint: t('tasks.categoryHint'),
                 onPress: () => setCategoryId((v) => (v === c.id ? null : c.id)),
+                onLongPress: () => setSheet({ kind: 'edit', category: c }),
               });
             })}
+            {chips.hidden > 0 &&
+              chip({
+                key: 'more',
+                label: t('tasks.chipMore', { n: formatNumber(chips.hidden, lang) }),
+                on: false,
+                onPress: () => setMoreOpen(true),
+              })}
             {list.length < CATEGORY_MAX &&
               chip({
                 key: 'new',
                 label: t('tasks.chipNew'),
                 on: false,
                 icon: 'plus',
-                onPress: () => setNewCategory(true),
+                onPress: () => setSheet({ kind: 'new' }),
               })}
             {day === 'pick' &&
               chip({
@@ -280,9 +298,9 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
         </Text>
       )}
       <CategorySheet
-        mode={newCategory ? { kind: 'new' } : null}
+        mode={sheet}
         categories={categories.data ?? []}
-        onClose={() => setNewCategory(false)}
+        onClose={() => setSheet(null)}
         onCreated={(id) => setCategoryId(id)}
       />
       <RemindSheet

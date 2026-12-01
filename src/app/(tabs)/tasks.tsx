@@ -10,6 +10,7 @@ import { TaskAddInput } from '@/components/tasks/TaskAddInput';
 import { TaskRow } from '@/components/tasks/TaskRow';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { TaskToast, useCheerToggle } from '@/components/tasks/TaskToast';
+import { usePop } from '@/components/tasks/usePop';
 import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import {
   CATEGORY_PALETTE,
@@ -53,7 +54,7 @@ export default function Tasks() {
   const { folded, toggle: toggleFold } = useFoldedSections();
   const [showDone, setShowDone] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [poppedId, setPoppedId] = useState<string | null>(null);
+  const [poppedId, pop] = usePop();
   const [categoryEdit, setCategoryEdit] = useState<CategorySheetMode>(null);
   const editing = tasks.data?.find((x) => x.id === editId) ?? null;
 
@@ -112,7 +113,7 @@ export default function Tasks() {
             day="pick"
             onError={onError}
             onAdded={(id, categoryId) => {
-              setPoppedId(id);
+              pop(id);
               // A new task never hides in a folded section: open the one it lands in.
               const key = categoryId ?? 'other';
               if (folded.includes(key)) toggleFold(key);
@@ -163,6 +164,7 @@ export default function Tasks() {
                           today={s.today}
                           open={open}
                           lang={lang}
+                          menu={wide}
                           onPress={() => toggleFold(key)}
                           onLongPress={
                             s.category
@@ -241,45 +243,69 @@ type HeaderProps = {
   today: number;
   open: boolean;
   lang: Language;
+  /** Desktop: a small "⋯" button opens the edit sheet (long-press works too). */
+  menu?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 };
 
 /** A fold-out category header: chevron, color dot, name, count, and "N today" when any. */
-function CategoryHeader({ name, color, count, today, open, lang, onPress, onLongPress }: HeaderProps) {
+function CategoryHeader({
+  name,
+  color,
+  count,
+  today,
+  open,
+  lang,
+  menu,
+  onPress,
+  onLongPress,
+}: HeaderProps) {
   const { t } = useTranslation();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${name}, ${t('tasks.categories.count', { count, n: formatNumber(count, lang) })}${today > 0 ? `, ${t('tasks.categories.today', { n: formatNumber(today, lang) })}` : ''}`}
-      accessibilityHint={onLongPress ? t('tasks.categories.headerHint') : undefined}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={450}
-      className="min-h-12 flex-row items-center gap-2 rounded-2xl px-1 active:bg-green-tint"
-    >
-      <View
-        style={{
-          transform: open ? [{ rotate: '90deg' }] : [{ scaleX: isRTL(lang) ? -1 : 1 }],
-        }}
+    <View className="flex-row items-center gap-1">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${name}, ${t('tasks.categories.count', { count, n: formatNumber(count, lang) })}${today > 0 ? `, ${t('tasks.categories.today', { n: formatNumber(today, lang) })}` : ''}`}
+        accessibilityHint={onLongPress ? t('tasks.categories.headerHint') : undefined}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={450}
+        className="min-h-12 min-w-0 flex-1 flex-row items-center gap-2 rounded-2xl px-1 active:bg-green-tint"
       >
-        <Icon name="forward" color="#6B7570" size={18} strokeWidth={2.8} />
-      </View>
-      <View className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: color }} />
-      <Text
-        numberOfLines={1}
-        className="min-w-0 shrink text-start font-extrabold text-xl text-ink"
-      >
-        {name}
-      </Text>
-      <Text className="font-extrabold text-base text-muted">{formatNumber(count, lang)}</Text>
-      {today > 0 && (
-        <Text className="rounded-lg bg-green-tint px-2 font-bold text-sm text-green-dark">
-          {t('tasks.categories.today', { n: formatNumber(today, lang) })}
+        <View
+          style={{
+            transform: open ? [{ rotate: '90deg' }] : [{ scaleX: isRTL(lang) ? -1 : 1 }],
+          }}
+        >
+          <Icon name="forward" color="#6B7570" size={18} strokeWidth={2.8} />
+        </View>
+        <View className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: color }} />
+        <Text
+          numberOfLines={1}
+          className="min-w-0 shrink text-start font-extrabold text-xl text-ink"
+        >
+          {name}
         </Text>
+        <Text className="font-extrabold text-base text-muted">{formatNumber(count, lang)}</Text>
+        {today > 0 && (
+          <Text className="rounded-lg bg-green-tint px-2 font-bold text-sm text-green-dark">
+            {t('tasks.categories.today', { n: formatNumber(today, lang) })}
+          </Text>
+        )}
+      </Pressable>
+      {menu && onLongPress && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('tasks.categories.headerMore', { name })}
+          onPress={onLongPress}
+          className="h-12 w-12 items-center justify-center rounded-2xl active:bg-green-tint"
+        >
+          <Text className="font-extrabold text-xl text-muted">⋯</Text>
+        </Pressable>
       )}
-    </Pressable>
+    </View>
   );
 }
 

@@ -12,6 +12,7 @@ import { CATEGORY_PALETTE, categoryName, sortCategories } from '@/lib/taskCatego
 import { cleanTitle, TITLE_MAX, type Task } from '@/lib/tasks';
 import { useTaskCategories } from '@/lib/useTaskCategories';
 
+import { CategorySheet, type CategorySheetMode } from './CategorySheet';
 import { type ReminderPatch, TaskReminderRow } from './TaskReminderRow';
 
 type Props = {
@@ -92,6 +93,8 @@ function TaskSheetBody({
   const { t, i18n } = useTranslation();
   const categories = useTaskCategories();
   const categoryList = sortCategories(categories.data ?? [], []);
+  // Long-press a category: rename / recolor / delete it (also the ones with no tasks).
+  const [categoryEdit, setCategoryEdit] = useState<CategorySheetMode>(null);
   const lang = (i18n.language === 'en' ? 'en' : 'ar') as Language;
   const flip = isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined;
   const [draft, setDraft] = useState(task.title);
@@ -210,7 +213,13 @@ function TaskSheetBody({
                 role="radio"
                 aria-checked={on}
                 accessibilityState={{ selected: on }}
+                accessibilityLabel={t('tasks.categories.radioLabel', {
+                  name: categoryName(c, (k) => t(`tasks.categories.${k}`)),
+                })}
+                accessibilityHint={t('tasks.categories.headerHint')}
                 onPress={() => onSetCategory(task.id, c.id)}
+                onLongPress={() => setCategoryEdit({ kind: 'edit', category: c })}
+                delayLongPress={450}
                 className={`${chip} flex-row items-center gap-1.5`}
                 style={
                   on
@@ -237,6 +246,9 @@ function TaskSheetBody({
                 role="radio"
                 aria-checked={on}
                 accessibilityState={{ selected: on }}
+                accessibilityLabel={t('tasks.categories.radioLabel', {
+                  name: t('tasks.categories.none'),
+                })}
                 onPress={() => onSetCategory(task.id, null)}
                 className={`${chip} ${on ? 'border-green-line bg-green-tint' : 'border-line bg-white'}`}
               >
@@ -291,6 +303,11 @@ function TaskSheetBody({
       </View>
 
       <TaskReminderRow task={task} today={today} onSet={onSetReminder} />
+      <CategorySheet
+        mode={categoryEdit}
+        categories={categories.data ?? []}
+        onClose={() => setCategoryEdit(null)}
+      />
 
       {confirming ? (
         <View

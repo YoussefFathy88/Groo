@@ -44,8 +44,7 @@ export function categoryName(
 }
 
 export type CategoryNameCheck =
-  | { ok: true; name: string }
-  | { ok: false; reason: 'empty' | 'tooLong' | 'taken' };
+  { ok: true; name: string } | { ok: false; reason: 'empty' | 'tooLong' | 'taken' };
 
 /**
  * Trim a typed category name. Empty, over 20 characters, or the same as another category's shown
@@ -56,8 +55,37 @@ export function cleanCategoryName(raw: string, others: readonly string[]): Categ
   if (name.length === 0) return { ok: false, reason: 'empty' };
   if (Array.from(name).length > CATEGORY_NAME_MAX) return { ok: false, reason: 'tooLong' };
   const lower = name.toLocaleLowerCase();
-  if (others.some((o) => o.trim().toLocaleLowerCase() === lower)) return { ok: false, reason: 'taken' };
+  if (others.some((o) => o.trim().toLocaleLowerCase() === lower))
+    return { ok: false, reason: 'taken' };
   return { ok: true, name };
+}
+
+export type CategoryLabelKey = DefaultKey | 'other';
+
+/**
+ * Names a new or renamed category may not use, in every app language: the default keys and the
+ * default names (Work / شغل ...) and "Other" / "تانية". A default being edited may keep its own
+ * names (`exceptKey`). `translations` = one lookup per app language.
+ */
+export function reservedNames(
+  translations: readonly ((key: CategoryLabelKey) => string)[],
+  exceptKey: DefaultKey | null = null,
+): string[] {
+  const keys: CategoryLabelKey[] = [...DEFAULT_KEYS.filter((k) => k !== exceptKey), 'other'];
+  return keys.flatMap((k) => [k, ...translations.map((tr) => tr(k))]);
+}
+
+/**
+ * The chips shown under the add box: the first `max` (list is already most used first), plus the
+ * guessed and the picked one when they are further down. `hidden` = how many wait behind "More".
+ */
+export function visibleChips<T extends { id: string }>(
+  list: readonly T[],
+  opts: { max: number; expanded: boolean; keep: readonly (string | null)[] },
+): { shown: T[]; hidden: number } {
+  if (opts.expanded) return { shown: [...list], hidden: 0 };
+  const shown = list.filter((c, i) => i < opts.max || opts.keep.includes(c.id));
+  return { shown, hidden: list.length - shown.length };
 }
 
 /** A color for a new category: the first palette color not used yet (else the least used). */
@@ -66,7 +94,8 @@ export function nextColor(categories: readonly Pick<TaskCategory, 'color'>[]): C
   return [...CATEGORY_COLORS].sort((a, b) => uses(a) - uses(b))[0];
 }
 
-const defaultRank = (c: TaskCategory) => (c.key ? DEFAULT_KEYS.indexOf(c.key) : DEFAULT_KEYS.length);
+const defaultRank = (c: TaskCategory) =>
+  c.key ? DEFAULT_KEYS.indexOf(c.key) : DEFAULT_KEYS.length;
 
 /**
  * Chips under the add box: most used first (tasks loaded now, open or done); ties keep the
@@ -77,7 +106,8 @@ export function sortCategories(
   tasks: readonly Pick<Task, 'category_id'>[],
 ): TaskCategory[] {
   const uses = new Map<string, number>();
-  for (const t of tasks) if (t.category_id) uses.set(t.category_id, (uses.get(t.category_id) ?? 0) + 1);
+  for (const t of tasks)
+    if (t.category_id) uses.set(t.category_id, (uses.get(t.category_id) ?? 0) + 1);
   return [...categories].sort(
     (a, b) =>
       (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0) ||
@@ -96,7 +126,10 @@ export type CategorySection = {
 };
 
 /** The Tasks tab uses category sections once any open task has a category. */
-export function usesCategories(tasks: readonly Task[], categories: readonly TaskCategory[]): boolean {
+export function usesCategories(
+  tasks: readonly Task[],
+  categories: readonly TaskCategory[],
+): boolean {
   const ids = new Set(categories.map((c) => c.id));
   return tasks.some((t) => t.done_at === null && t.category_id !== null && ids.has(t.category_id));
 }
@@ -127,7 +160,12 @@ export function groupByCategory(
     today: list.filter((t) => t.due_date !== null && t.due_date <= today).length,
   });
   const sections = order
-    .map((c) => make(c, open.filter((t) => t.category_id === c.id)))
+    .map((c) =>
+      make(
+        c,
+        open.filter((t) => t.category_id === c.id),
+      ),
+    )
     .filter((s) => s.tasks.length > 0);
   const other = open.filter((t) => t.category_id === null || !known.has(t.category_id));
   return other.length > 0 ? [...sections, make(null, other)] : sections;
@@ -170,7 +208,10 @@ export function patchCategory(
   return (list ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c));
 }
 
-export function withoutCategory(list: readonly TaskCategory[] | undefined, id: string): TaskCategory[] {
+export function withoutCategory(
+  list: readonly TaskCategory[] | undefined,
+  id: string,
+): TaskCategory[] {
   return (list ?? []).filter((c) => c.id !== id);
 }
 
