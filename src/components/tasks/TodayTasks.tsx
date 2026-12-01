@@ -67,6 +67,7 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
         today={today}
         onRename={(title) => editing && update.mutate({ id: editing.id, patch: { title } })}
         onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: { due_date: day } })}
+        onSetNote={(id, note) => update.mutate({ id, patch: { note } })}
         onDelete={() => {
           if (editing) remove.mutate(editing.id);
           setEditId(null);

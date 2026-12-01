@@ -44,7 +44,11 @@
       "deleteAsk": "Delete this task for good?",
       "deleteYes": "Yes, delete",
       "deleteNo": "Keep it",
-      "close": "Close"
-    }
+      "close": "Close",
+      "note": "Note",
+      "notePlaceholder": "Add a note (optional)"
+    },
+    "hasNote": "Has a note",
+    "noteTooLong": "Keep the note under 2000 characters."
   }
 }

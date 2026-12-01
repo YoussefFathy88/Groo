@@ -42,9 +42,10 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
         role="checkbox"
         aria-checked={done}
         accessibilityState={{ checked: done }}
-        accessibilityLabel={t(done ? 'tasks.taskLabelDone' : 'tasks.taskLabel', {
-          title: task.title,
-        })}
+        accessibilityLabel={
+          t(done ? 'tasks.taskLabelDone' : 'tasks.taskLabel', { title: task.title }) +
+          (task.note ? `, ${t('tasks.hasNote')}` : '')
+        }
         accessibilityHint={t(done ? 'tasks.tapHintUndo' : 'tasks.tapHint')}
         onPress={onToggle}
         onLongPress={onEdit}
@@ -62,6 +63,8 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
         >
           {task.title}
         </Text>
+        {/* Small, quiet hint that a private note exists; open it with "⋯" / long-press. */}
+        {task.note ? <Icon name="notes" color="#9AA39E" size={18} strokeWidth={2.2} /> : null}
         {hint && (
           <Text
             className={`font-bold text-sm ${hint.amber ? 'rounded-lg bg-banner px-2 text-[#7A5A12]' : 'text-muted'}`}

@@ -47,6 +47,15 @@
     "deleteAsk": "Delete \"{{name}}\"?",
     "deleteBody": "This deletes all its history. You can't undo it.",
     "deleteYes": "Yes, delete it",
-    "deleteNo": "Keep it"
+    "deleteNo": "Keep it",
+    "note": {
+      "open": "Add a note",
+      "openHasNote": "Open your note",
+      "title": "Note",
+      "hint": "Only you can see this, even on a shared habit.",
+      "placeholder": "Write anything that helps you with this habit",
+      "close": "Done",
+      "tooLong": "Keep the note under 2000 characters."
+    }
   }
 }

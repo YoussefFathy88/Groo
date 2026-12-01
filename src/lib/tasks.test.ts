@@ -25,6 +25,7 @@ function task(p: Partial<Task> = {}): Task {
     title: `Task ${seq}`,
     due_date: null,
     done_at: null,
+    note: null,
     created_at: `2026-11-01T10:00:${String(seq % 60).padStart(2, '0')}.000Z`,
     ...p,
   };
