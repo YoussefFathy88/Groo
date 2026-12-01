@@ -203,6 +203,21 @@ export default function Me() {
         )}
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/progress')}
+        className={`${card} min-h-12 flex-row items-center gap-3 active:translate-y-0.5`}
+      >
+        <Icon name="calendar" color="#157A42" size={24} />
+        <View className="min-w-0 flex-1">
+          <Text className="text-start font-extrabold text-lg text-ink">{t('progress.title')}</Text>
+          <Text className="text-start font-semibold text-sm text-muted">{t('progress.menuHint')}</Text>
+        </View>
+        <View style={lang === 'ar' ? { transform: [{ scaleX: -1 }] } : undefined}>
+          <Icon name="forward" color="#6B7570" size={20} />
+        </View>
+      </Pressable>
+
       <ReminderCard />
 
       {isAdmin && (
