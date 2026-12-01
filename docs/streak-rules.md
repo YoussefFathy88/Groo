@@ -48,7 +48,12 @@ No overall or total numbers anywhere (the header chips are gone).
 - Cheer: a friend who logged today, once per friend per day (sender's day). Nudge was removed from the app 2026-12-01 (the DB still supports it, unused).
 
 ## My progress (`src/lib/progress.ts`)
-- Week / month / year view of active habits only: days of archived or deleted habits are not shown. "% days done" = days with a log / days so far from the habit's first day (its start day or an earlier backfilled log, never before the loaded 400 days). Today only counts once it is logged. Never 0% or 100% unless truly none or all. No points, no totals.
+v2 (decided 2026-12-01). One active habit at a time (chips on top, `?habit=<id>` from the habit page), Months / Years toggle. No points, no totals across habits. The selected habit's FULL history is loaded (not the 400-day window).
+- Boxes: one per month (or year) from the habit's first period to the one holding today. First day = the habit's start day or an earlier backfilled log. Months are grouped by year, oldest first (newest last). The box holding today has a green border.
+- Days done: days with count >= 1 in the period (a partial day counts). Days after today never count.
+- Days possible ("/ N"): from the first day (or the period start) to the period end (or today). Today counts only once it is logged, like "This month" on the habit page. 0 possible shows "No days yet".
+- Flame (longest day streak inside the period): the same walk as `personalStreak` (`walkDayStreak` in streaks.ts: weekly rest days, Saturday week start, a rest day keeps the run alive but adds nothing, misses earlier in a week that started in the previous month still count toward that week). A run crossing the month/year edge is split there: each side counts only its own done days.
+- Star (longest good-weeks streak inside the period): consecutive good weeks (same rule as `goodWeeks`, via `weekResults`). A week belongs to the month and year of its Friday, so a month has 4-5 weeks, a year 52-53. A run is split at the period edge. The current week counts only once it can't fail; if its Friday is in next month it shows there.
 
 ## Habit detail (`src/lib/habitStats.ts`)
 - Shows the two numbers (day streak, good weeks), "This month" and total days done.

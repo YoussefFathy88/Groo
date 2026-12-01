@@ -1,150 +1,162 @@
-// Pure helpers for the "My progress" screen: period maths (week / month / year) and the
-// "% of days done" per habit. No React, no network. Dates are LocalDate strings (see dates.ts).
-// Week starts Saturday. No points and no overall totals on purpose (Joe, 2026-12-01).
+// Pure helpers for the "My progress" screen (v2, Joe 2026-12-01): one habit at a time, one box
+// per month or per year, each with 3 numbers: days done, longest day streak inside it and longest
+// good-weeks streak inside it. No React, no network. Dates are LocalDate strings (see dates.ts).
+// No points and no totals across habits on purpose. Rules: docs/streak-rules.md "My progress".
 
-import { addDays, daysBetween, type LocalDate, weekStart } from './dates';
-import { addMonths, daysInMonth, lastOfMonth, type MonthKey } from './habitStats';
-import type { HistoryRow } from './history';
+import { addDays, daysBetween, type LocalDate } from './dates';
+import { lastOfMonth } from './habitStats';
+import { type StreakRules, walkDayStreak, weekResults } from './streaks';
 
-export type Range = 'week' | 'month' | 'year';
+/** One check_ins row of the selected habit, as the full-history query reads it. */
+export type DayRow = { local_date: LocalDate; count: number };
 
-/** First day of the period of `range` that contains `date`. */
-export function periodStart(range: Range, date: LocalDate): LocalDate {
-  if (range === 'week') return weekStart(date);
-  if (range === 'month') return `${date.slice(0, 7)}-01`;
-  return `${date.slice(0, 4)}-01-01`;
-}
+export type PeriodKind = 'month' | 'year';
 
-/** Last day of the period that starts on `start` (a value from `periodStart`). */
-export function periodEnd(range: Range, start: LocalDate): LocalDate {
-  if (range === 'week') return addDays(start, 6);
-  if (range === 'month') return lastOfMonth(start.slice(0, 7));
-  return `${start.slice(0, 4)}-12-31`;
-}
+export type PeriodBox = {
+  /** 'YYYY-MM' for a month, 'YYYY' for a year. */
+  key: string;
+  /** First and last calendar day of the period. */
+  start: LocalDate;
+  end: LocalDate;
+  /** Days with count >= 1 in the period (a partial day counts). Future days never count. */
+  done: number;
+  /**
+   * Days that could be done: from the habit's first day (or the period start) to the period end
+   * (or today). Today counts only once it is done, like the habit page's "This month".
+   */
+  possible: number;
+  /** Longest day-streak run inside the period (same rules as the flame, split at the edges). */
+  longestStreak: number;
+  /** Longest run of good weeks belonging to the period (a week belongs to its Friday's period). */
+  longestGoodWeeks: number;
+  /** The period that holds today (green border). */
+  current: boolean;
+};
 
-/** The period `delta` periods away from the one starting on `start`. */
-export function shiftPeriod(range: Range, start: LocalDate, delta: number): LocalDate {
-  if (range === 'week') return addDays(start, delta * 7);
-  if (range === 'month') return `${addMonths(start.slice(0, 7), delta)}-01`;
-  return `${Number(start.slice(0, 4)) + delta}-01-01`;
-}
-
-/** Every day of a period, in order. */
-export function periodDays(range: Range, start: LocalDate): LocalDate[] {
-  const count = daysBetween(start, periodEnd(range, start)) + 1;
-  return Array.from({ length: count }, (_, i) => addDays(start, i));
-}
-
-/** The 12 months of the year that starts on `start`. */
-export function yearMonths(start: LocalDate): MonthKey[] {
-  const y = start.slice(0, 4);
-  return Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
-}
-
-/** The days of one month (28-31 dates), for a year row. */
-export function monthDays(month: MonthKey): LocalDate[] {
-  return Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
-}
-
-/** True when the period starting on `start` is the one that holds `today` (or a later one). */
-export function isCurrentOrFuture(range: Range, start: LocalDate, today: LocalDate): boolean {
-  return start >= periodStart(range, today);
-}
-
-/** Days of the period where any of the given (active) habits has a check-in (count >= 1). */
-export function loggedDays(
-  rows: readonly HistoryRow[],
-  start: LocalDate,
-  end: LocalDate,
-  habitIds: ReadonlySet<string>,
-): Set<LocalDate> {
+/** The set of done days (count >= 1), never after today. */
+export function doneDaySet(rows: readonly DayRow[], today: LocalDate): Set<LocalDate> {
   const out = new Set<LocalDate>();
-  for (const r of rows) {
-    if (r.count >= 1 && habitIds.has(r.habit_id) && r.local_date >= start && r.local_date <= end) {
-      out.add(r.local_date);
+  for (const r of rows) if (r.count >= 1 && r.local_date <= today) out.add(r.local_date);
+  return out;
+}
+
+/** The habit's first day: its start day, or an earlier backfilled done day. */
+export function firstDay(done: ReadonlySet<LocalDate>, startDate: LocalDate): LocalDate {
+  let first = startDate;
+  for (const d of done) if (d < first) first = d;
+  return first;
+}
+
+function keyOf(kind: PeriodKind, day: LocalDate): string {
+  return kind === 'month' ? day.slice(0, 7) : day.slice(0, 4);
+}
+
+function startOf(kind: PeriodKind, key: string): LocalDate {
+  return kind === 'month' ? `${key}-01` : `${key}-01-01`;
+}
+
+function endOf(kind: PeriodKind, key: string): LocalDate {
+  return kind === 'month' ? lastOfMonth(key) : `${key}-12-31`;
+}
+
+function nextKey(kind: PeriodKind, key: string): string {
+  return keyOf(kind, addDays(endOf(kind, key), 1));
+}
+
+/**
+ * One box per month (or year) from the habit's first period to the period holding today,
+ * oldest first. Empty when the habit starts after today.
+ */
+export function periodBoxes(
+  kind: PeriodKind,
+  rows: readonly DayRow[],
+  rules: StreakRules,
+  today: LocalDate,
+): PeriodBox[] {
+  const done = doneDaySet(rows, today);
+  const first = firstDay(done, rules.startDate);
+  if (first > today) return [];
+
+  const boxes = new Map<string, PeriodBox>();
+  const lastKey = keyOf(kind, today);
+  for (let key = keyOf(kind, first); key <= lastKey; key = nextKey(kind, key)) {
+    const start = startOf(kind, key);
+    const end = endOf(kind, key);
+    const from = start > first ? start : first;
+    let to = end < today ? end : today;
+    if (to === today && !done.has(today)) to = addDays(today, -1);
+    boxes.set(key, {
+      key,
+      start,
+      end,
+      done: 0,
+      possible: from > to ? 0 : daysBetween(from, to) + 1,
+      longestStreak: 0,
+      longestGoodWeeks: 0,
+      current: key === lastKey,
+    });
+  }
+
+  for (const d of done) {
+    const box = boxes.get(keyOf(kind, d));
+    if (box) box.done += 1;
+  }
+
+  // Day streak: walk the flame's rules once; the run inside a period restarts at its first day.
+  let runKey = '';
+  let run = 0;
+  walkDayStreak(done, rules, today, (day, isDone, broken) => {
+    const key = keyOf(kind, day);
+    if (key !== runKey) {
+      runKey = key;
+      run = 0;
     }
+    if (isDone) {
+      run += 1;
+      const box = boxes.get(key);
+      if (box && run > box.longestStreak) box.longestStreak = run;
+    } else if (broken) {
+      run = 0;
+    }
+  });
+
+  // Good weeks: consecutive good weeks, a week belonging to the period of its Friday.
+  let weekKey = '';
+  let weeks = 0;
+  for (const w of weekResults(done, rules, today)) {
+    const key = keyOf(kind, addDays(w.week, 6));
+    if (key !== weekKey) {
+      weekKey = key;
+      weeks = 0;
+    }
+    weeks = w.good ? weeks + 1 : 0;
+    const box = boxes.get(key);
+    if (box && weeks > box.longestGoodWeeks) box.longestGoodWeeks = weeks;
+  }
+
+  return [...boxes.values()];
+}
+
+/** Month boxes grouped by year, oldest year first (each year's months oldest first). */
+export function groupByYear(boxes: readonly PeriodBox[]): { year: string; months: PeriodBox[] }[] {
+  const out: { year: string; months: PeriodBox[] }[] = [];
+  for (const b of boxes) {
+    const year = b.key.slice(0, 4);
+    const last = out[out.length - 1];
+    if (last && last.year === year) last.months.push(b);
+    else out.push({ year, months: [b] });
   }
   return out;
 }
 
-/** First day of one habit's data: its start day, or an earlier backfilled log. */
-function habitFirstDay(rows: readonly HistoryRow[], habitId: string, habitStart: LocalDate): LocalDate {
-  let first = habitStart;
-  for (const r of rows) if (r.habit_id === habitId && r.count >= 1 && r.local_date < first) first = r.local_date;
-  return first;
-}
-
-/** The oldest day worth showing: the earliest habit data, but never before the loaded history. */
-export function oldestDay(
-  rows: readonly HistoryRow[],
-  habits: readonly { id: string; start: LocalDate }[],
-  dataStart: LocalDate,
-  today: LocalDate,
-): LocalDate {
-  let oldest = today;
-  for (const h of habits) {
-    const f = habitFirstDay(rows, h.id, h.start);
-    if (f < oldest) oldest = f;
-  }
-  return oldest > dataStart ? oldest : dataStart;
-}
-
-/** Whether the period before `start` still has days worth showing. */
-export function canGoBack(range: Range, start: LocalDate, oldest: LocalDate): boolean {
-  return periodEnd(range, shiftPeriod(range, start, -1)) >= oldest;
-}
-
-export type HabitPeriod = {
-  /** Days with count >= 1 inside the counted window. */
-  done: number;
-  /** Days counted: from the habit's start (or the period start, or the first loaded day) to the
-   * period end or today, whichever is first. 0 when the habit did not exist yet. */
-  days: number;
-  /** Whole percent 0-100, or null when no day is counted. */
-  percent: number | null;
-};
-
 /**
- * "% days done" of one habit in a period.
- * Window = max(period start, habit first day, dataStart) .. min(period end, today).
- * The habit's first day is its start day, or an earlier backfilled log. `dataStart` is the first
- * day the history query loaded (older days are unknown, so not counted). Today only counts once
- * it is done (it can still be logged), like habitStats.monthConsistency.
+ * The full history with one day set to `count` (0 removes it), kept sorted by date.
+ * Used for the optimistic update of the selected habit's history.
  */
-export function habitPeriod(
-  rows: readonly HistoryRow[],
-  habitId: string,
-  habitStart: LocalDate,
-  start: LocalDate,
-  end: LocalDate,
-  today: LocalDate,
-  dataStart: LocalDate,
-): HabitPeriod {
-  const first = habitFirstDay(rows, habitId, habitStart);
-  const from = [start, first, dataStart].reduce((a, b) => (a > b ? a : b));
-  let to = end < today ? end : today;
-  const doneDates = new Set<LocalDate>();
-  for (const r of rows) {
-    if (r.habit_id === habitId && r.count >= 1 && r.local_date >= from && r.local_date <= to) {
-      doneDates.add(r.local_date);
-    }
-  }
-  if (to === today && !doneDates.has(today)) to = addDays(today, -1);
-  if (from > to) return { done: 0, days: 0, percent: null };
-  const days = daysBetween(from, to) + 1;
-  const done = doneDates.size;
-  // Never show 0% or 100% when something is (not) missing.
-  const raw = Math.round((done / days) * 100);
-  const percent = done > 0 && done < days ? Math.min(99, Math.max(1, raw)) : raw;
-  return { done, days, percent };
-}
-
-/** True when part of the period is older than the loaded history (Year view mostly). */
-export function isLimitedByHistory(
-  start: LocalDate,
-  end: LocalDate,
-  dataStart: LocalDate,
-  today: LocalDate,
-): boolean {
-  return start < dataStart && (end < today ? end : today) >= start;
+export function withDayCount(rows: readonly DayRow[], date: LocalDate, count: number): DayRow[] {
+  const rest = rows.filter((r) => r.local_date !== date);
+  if (count <= 0) return rest;
+  return [...rest, { local_date: date, count }].sort((a, b) =>
+    a.local_date < b.local_date ? -1 : a.local_date > b.local_date ? 1 : 0,
+  );
 }

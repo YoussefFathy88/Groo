@@ -14,6 +14,7 @@ describe('deletedHabitQueryKeys', () => {
     expect(covered(['history', 'u1', '2026-01-01'])).toBe(true);
     expect(covered(['group', 'g1', '2026-12-01'])).toBe(true);
     expect(covered(['groups'])).toBe(true);
+    expect(covered(['habitHistory', 'u1', 'h1'])).toBe(true);
   });
 
   it('does not touch another user cache entries', () => {

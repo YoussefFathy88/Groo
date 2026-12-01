@@ -197,6 +197,16 @@ export default function HabitDetail() {
           sub={all.late > 0 ? `${t('habit.lateDays')}: ${n(all.late)}` : undefined}
         />
       </View>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.push({ pathname: '/progress', params: { habit: habit.id } })}
+        className="min-h-12 flex-row items-center justify-center gap-1.5 self-center rounded-2xl px-4 active:opacity-70"
+      >
+        <Text className="font-extrabold text-base text-green-dark">{t('habit.seeProgress')}</Text>
+        <View style={isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined}>
+          <Icon name="forward" color="#157A42" size={18} strokeWidth={2.8} />
+        </View>
+      </Pressable>
     </View>
   );
 

@@ -38,13 +38,21 @@ export function isOnTimeForGroup(checkIn: CheckIn): boolean {
   return daysBetween(checkIn.date, checkIn.loggedOn) <= GROUP_WINDOW_DAYS;
 }
 
-function computeStreak(doneDays: Set<LocalDate>, rules: StreakRules, today: LocalDate): Streak {
+/**
+ * Walks the day-streak rules day by day, from the first day (habit start or an earlier done day)
+ * to today, and calls `visit` for each day. `broken` = this missed day used more than the week's
+ * rest days, so the run ends here. Today, when not done, is never visited (it can still be logged).
+ * Shared by personalStreak and the "My progress" boxes (progress.ts), so both follow one rule set.
+ */
+export function walkDayStreak(
+  doneDays: ReadonlySet<LocalDate>,
+  rules: StreakRules,
+  today: LocalDate,
+  visit: (day: LocalDate, done: boolean, broken: boolean) => void,
+): void {
   let first = rules.startDate;
   for (const day of doneDays) if (day < first) first = day;
 
-  let current = 0;
-  let longest = 0;
-  let currentStartDate: LocalDate | null = null;
   let week = '';
   let missesThisWeek = 0;
 
@@ -59,17 +67,29 @@ function computeStreak(doneDays: Set<LocalDate>, rules: StreakRules, today: Loca
     }
 
     if (done) {
+      visit(day, true, false);
+    } else {
+      missesThisWeek += 1;
+      visit(day, false, missesThisWeek > rules.restDaysPerWeek);
+    }
+  }
+}
+
+function computeStreak(doneDays: Set<LocalDate>, rules: StreakRules, today: LocalDate): Streak {
+  let current = 0;
+  let longest = 0;
+  let currentStartDate: LocalDate | null = null;
+
+  walkDayStreak(doneDays, rules, today, (day, done, broken) => {
+    if (done) {
       current += 1;
       currentStartDate ??= day;
       longest = Math.max(longest, current);
-    } else {
-      missesThisWeek += 1;
-      if (missesThisWeek > rules.restDaysPerWeek) {
-        current = 0;
-        currentStartDate = null;
-      }
+    } else if (broken) {
+      current = 0;
+      currentStartDate = null;
     }
-  }
+  });
 
   return { current, longest, currentStartDate, today: doneDays.has(today) ? 'done' : 'pending' };
 }
@@ -93,26 +113,38 @@ export function personalStreak(checkIns: CheckIn[], rules: StreakRules, today: L
  * loaded history (history.ts, 400 days). Check-ins after `today` are ignored.
  */
 export function goodWeeks(checkIns: CheckIn[], rules: StreakRules, today: LocalDate): number {
-  const done = new Set(
-    checkIns.filter((c) => c.count >= 1 && c.date <= today).map((c) => c.date),
-  );
-  let first = rules.startDate;
-  for (const day of done) if (day < first) first = day;
-  if (first > today) return 0;
+  const done = new Set(checkIns.filter((c) => c.count >= 1).map((c) => c.date));
+  return weekResults(done, rules, today).filter((w) => w.good).length;
+}
 
-  let good = 0;
+/**
+ * Every Saturday-Friday week from the week of the first day (habit start or an earlier done day)
+ * to this week, oldest first, with whether it is a good week (rule in `goodWeeks` above).
+ * Done days after `today` are ignored. Shared by goodWeeks and the "My progress" boxes.
+ */
+export function weekResults(
+  doneDays: ReadonlySet<LocalDate>,
+  rules: StreakRules,
+  today: LocalDate,
+): { week: LocalDate; good: boolean }[] {
+  let first = rules.startDate;
+  for (const day of doneDays) if (day <= today && day < first) first = day;
+  if (first > today) return [];
+
+  const out: { week: LocalDate; good: boolean }[] = [];
   const thisWeek = weekStart(today);
   for (let week = weekStart(first); week <= thisWeek; week = addDays(week, 7)) {
-    let doneDays = 0;
+    let doneCount = 0;
     let misses = 0;
     for (let i = 0; i < 7; i++) {
       const day = addDays(week, i);
       if (day < first) continue;
-      if (done.has(day)) doneDays += 1;
+      if (day <= today && doneDays.has(day)) doneCount += 1;
       // Before the habit existed, a day not logged is never a miss (a backfill only adds).
+      // Days still to come this week count as missed: the week counts only once it can't fail.
       else if (day >= rules.startDate) misses += 1;
     }
-    if (doneDays >= 1 && misses <= rules.restDaysPerWeek) good += 1;
+    out.push({ week, good: doneCount >= 1 && misses <= rules.restDaysPerWeek });
   }
-  return good;
+  return out;
 }

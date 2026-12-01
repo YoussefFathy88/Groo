@@ -6,6 +6,7 @@
     "currentStreak": "Current streak",
     "goodWeeks": "Good weeks",
     "goodWeeksHint": "Misses within your rest days",
+    "seeProgress": "See progress by month",
     "days_one": "{{n}} day",
     "days_other": "{{n}} days",
     "weeks_one": "{{n}} week",

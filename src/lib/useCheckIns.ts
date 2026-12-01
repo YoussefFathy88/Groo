@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { LocalDate } from './dates';
 import { historyStart, type HistoryRow, withHistoryCount } from './history';
 import { type DayCheckIn, withCount } from './logging';
+import { type DayRow, withDayCount } from './progress';
 import { ownKey, ownRows } from './ownRows';
 import { supabase } from './supabase';
 import { currentLocalDate } from './useToday';
@@ -39,6 +40,39 @@ export function useHistory(today: LocalDate) {
           .gte('local_date', from)
           .order('local_date', { ascending: true })
           .order('id', { ascending: true })
+          .range(offset, offset + PAGE - 1)
+          .abortSignal(signal);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < PAGE) return rows;
+      }
+    },
+  });
+}
+
+const habitHistoryPrefix = (userId: string | undefined) => ownKey('habitHistory', userId);
+export const habitHistoryKey = (userId: string | undefined, habitId: string) =>
+  [...habitHistoryPrefix(userId), habitId] as const;
+
+/**
+ * The FULL history of one of the user's habits (My progress): every check-in day, oldest first.
+ * Paged by 1000 rows (one row per day, so a habit older than ~3 years needs several pages).
+ * Filtered by user id too: RLS also shows group mates' shared rows.
+ */
+export function useHabitHistory(habitId: string | null) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: habitHistoryKey(userId, habitId ?? ''),
+    enabled: !!userId && !!habitId,
+    queryFn: async ({ signal }): Promise<DayRow[]> => {
+      const rows: DayRow[] = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const { data, error } = await ownRows(
+          supabase.from('check_ins').select('local_date, count'),
+          userId!,
+        )
+          .eq('habit_id', habitId!)
+          .order('local_date', { ascending: true })
           .range(offset, offset + PAGE - 1)
           .abortSignal(signal);
         if (error) throw error;
@@ -117,22 +151,29 @@ export function useSetCount({ onError }: { onError?: (error: unknown) => void } 
     scope: { id: 'setCount' },
     onMutate: async (input) => {
       const key = checkInsKey(userId, input.date);
+      const habitKey = habitHistoryKey(userId, input.habitId);
       await Promise.all([
         qc.cancelQueries({ queryKey: key }),
         qc.cancelQueries({ queryKey: HISTORY_KEY }),
+        qc.cancelQueries({ queryKey: habitKey }),
       ]);
       const previous = qc.getQueryData<DayCheckIn[]>(key);
       const previousHistory = qc.getQueriesData<HistoryRow[]>({ queryKey: HISTORY_KEY });
+      const previousHabitHistory = qc.getQueryData<DayRow[]>(habitKey);
       qc.setQueryData<DayCheckIn[]>(key, (old) => withCount(old ?? [], input.habitId, input.count));
       const today = currentLocalDate();
       qc.setQueriesData<HistoryRow[]>({ queryKey: HISTORY_KEY }, (old) =>
         old ? withHistoryCount(old, input.habitId, input.date, input.count, today) : old,
       );
-      return { previous, previousHistory };
+      qc.setQueryData<DayRow[]>(habitKey, (old) =>
+        old ? withDayCount(old, input.date, input.count) : old,
+      );
+      return { previous, previousHistory, previousHabitHistory };
     },
     onError: (error, input, ctx) => {
       qc.setQueryData(checkInsKey(userId, input.date), ctx?.previous);
       for (const [k, data] of ctx?.previousHistory ?? []) qc.setQueryData(k, data);
+      qc.setQueryData(habitHistoryKey(userId, input.habitId), ctx?.previousHabitHistory);
       onError?.(error);
     },
     onSettled: (_data, _error, input) => {
@@ -140,6 +181,7 @@ export function useSetCount({ onError }: { onError?: (error: unknown) => void } 
       if (qc.isMutating({ mutationKey: ['setCount'] }) <= 1) {
         void qc.invalidateQueries({ queryKey: checkInsKey(userId, input.date) });
         void qc.invalidateQueries({ queryKey: HISTORY_KEY });
+        void qc.invalidateQueries({ queryKey: habitHistoryPrefix(userId) });
         // Shared habits show in group views (unified logging).
         void qc.invalidateQueries({ queryKey: ['group'] });
       }

@@ -7,6 +7,7 @@ export function deletedHabitQueryKeys(userId: string | undefined): (readonly unk
     ['habits', userId ?? null],
     ['checkIns', userId ?? null],
     ['history', userId ?? null],
+    ['habitHistory', userId ?? null],
     ['group'],
     ['groups'],
     ['myShares'],
