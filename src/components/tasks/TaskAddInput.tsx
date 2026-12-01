@@ -126,6 +126,7 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
     setText('');
     setCategoryId(null);
     setRemind(null);
+    setMoreOpen(false);
     setRound((r) => r + 1);
     input.current?.focus();
   };

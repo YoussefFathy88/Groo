@@ -95,12 +95,29 @@ export function useTaskCategoryMutation({ onError }: Options = {}) {
             : withoutCategory(old, v.id),
       );
       if (v.kind === 'delete') qc.setQueryData<Task[]>(tKey, (old) => uncategorize(old, v.id));
-      return { before, tasksBefore, deleted: v.kind === 'delete' };
+      return { before, tasksBefore };
     },
-    onError: (error, _v, ctx) => {
+    onError: (error, v, ctx) => {
+      // Undo only this change, so other saves still waiting in the queue keep their optimistic state.
       if (ctx) {
-        qc.setQueryData(key, ctx.before);
-        if (ctx.deleted) qc.setQueryData(tKey, ctx.tasksBefore);
+        const was = ctx.before?.find((c) => c.id === v.id);
+        if (v.kind === 'add') {
+          qc.setQueryData<TaskCategory[]>(key, (old) => withoutCategory(old, v.id));
+        } else if (was) {
+          qc.setQueryData<TaskCategory[]>(key, (old) =>
+            v.kind === 'edit'
+              ? patchCategory(old, v.id, { name: was.name, color: was.color })
+              : withCategory(old, was),
+          );
+        }
+        if (v.kind === 'delete') {
+          const had = new Set(
+            (ctx.tasksBefore ?? []).filter((t) => t.category_id === v.id).map((t) => t.id),
+          );
+          qc.setQueryData<Task[]>(tKey, (old) =>
+            old?.map((t) => (had.has(t.id) && t.category_id == null ? { ...t, category_id: v.id } : t)),
+          );
+        }
       }
       onError?.(error);
     },
