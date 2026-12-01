@@ -34,6 +34,8 @@ Web first (Expo web). Code must also run on Android and iOS without UI rewrites.
 - Habit templates: ready-made habits added in one tap. Starter list in docs/decisions.md. `DECIDED`
 - After adding a habit: optional one-tap "share with groups". `DECIDED`
 - Habit frequency: daily only in M1. `DECIDED`
+- Delete a habit for good (with its history) from habit settings; replaces Archive (2026-12-01, 4A). `DECIDED`
+- "My progress" page from Me: Week / Month / Year filter, done-days calendar, % per habit (2026-12-01, 5A). `DECIDED`
 - Daily target: Prayer = 5, Quran = 1, Sport = 1. Custom habits pick 1-10. `DECIDED`
 - Multi-count logging: each tap +1 with a progress bar (3/5); long-press opens a −/+ fix sheet. Tapping a full habit only shows a hint. `DECIDED` 2026-11-22
 
@@ -69,7 +71,8 @@ Acceptance:
   - Rest days: each habit allows 0-3 missed days per week (default 1) without breaking the streak. Week starts Saturday. No carry-over.
   - Partial day (e.g. 1/5) counts as done for the streak.
   - Backfill: any past day; repairs the streak; marked "late".
-- Two streaks per habit `DECIDED`:
+- ~~Two streaks per habit~~ replaced 2026-12-01 (2A): one streak per habit everywhere, plus "good weeks" (weeks within the rest days, never lost). No overall numbers. Revives removed. `DECIDED`
+- Old rule (kept for history):
   - Personal streak: private, fully flexible (any past day counts).
   - Group streak: shown to friends; a day counts only if logged within 2 days.
   - Revives: 3 per calendar month, offered after a late log, one tap. Saves the group streak only, not points.
@@ -88,6 +91,7 @@ Acceptance:
 - Scoring formula: 1 point per unit done (3/5 = 3 points), per category. Never lost. `DECIDED`
 - ~~Leaderboards are opt-in~~ replaced 2026-12-01: one weekly list "Who showed up most this week" in each group, ranked by days with at least one shared habit logged (within 2 days), resets Saturday. Everyone who shares a habit shows (no opt-in, Joee 2026-12-01). `DECIDED`
 - ~~Points leaderboard + weeks won~~ removed 2026-12-01 (confusing). Points still exist per category but are not ranked in M1. `DECIDED`
+- Points hidden everywhere in the app (2026-12-01, 3A). `DECIDED`
 
 ### 8. Home dashboard
 - One clean screen: today's checklist, streaks, score, group snapshot. `DECIDED`

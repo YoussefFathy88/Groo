@@ -135,6 +135,12 @@ Status: `DECIDED` build it · `PROPOSED` ask first · `OPEN` never pick, ask Joe
 | 2026-12-01 | Group ranking | Points-per-category leaderboard was confusing (Joee + friends). Replaced by one weekly list "Who showed up most this week", ranked by days logged (Sat-Fri). Joee: "apply this comments". |
 | 2026-12-01 | Arabic names | Ready-made habits (Prayer at masjid etc.) show in the app language, not the language used when added. |
 | 2026-12-01 | Weekly list visibility | Everyone in the group who shares a habit shows in "Who showed up most this week" (opt-in toggle removed; friends already see who logged today). Joee: "1: Everyone shows". A member counts from the day they joined. |
+| 2026-12-01 | Habit numbers (1A) | Each habit shows two numbers: day streak (flame, with its weekly rest days) and "good weeks" (star): Sat-Fri weeks where missed days were not more than the rest days. Good weeks never drop, so one bad week does not wipe everything. No overall/total numbers. Joee: "make it simple number for each habit". |
+| 2026-12-01 | One streak (2A) | One streak per habit everywhere; friends see the same number. The 2-day group streak and revives are removed from the app. The weekly "Who showed up" list still counts only logs made within 2 days. |
+| 2026-12-01 | Points hidden (3A) | Points are hidden everywhere in the app (header gem chip removed with the best-streak chip). Still computable from check-ins; nothing deleted. |
+| 2026-12-01 | Delete habit (4A) | "Delete habit" replaces "Archive": red confirm "This deletes all its history. You can't undo it." Check-ins and group shares are removed with it (DB cascade). Already archived habits stay hidden. |
+| 2026-12-01 | My progress (5A) | New page from the Me tab: Week / Month / Year filter with back/forward, calendar of done days, "% days done" bar per habit; tap a habit opens its page. |
+| 2026-12-01 | Squad buttons + rename | "Join with a code" green, "Leave group" soft red outline (confirm stays). Group owner renames the group with a pencil next to its name. |
 
 ## Open: must close before coding (from PRD)
 Grouped by when they block us.
