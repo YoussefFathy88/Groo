@@ -43,34 +43,42 @@ const specs = [
   ['a18', 'bob', 'brown', 'black', {}],
   ['a19', 'bigHair', 'tan', 'black', {}],
   ['a20', 'frida', 'pale', 'red', {}],
-  // a21-a24 (2026-12-01, "Cap avatars 3A"): short hair + a baseball cap drawn by us (see drawCap).
-  ['a21', 'sides', 'tan', 'black', { facialHair: 'beardMedium', cap: '15a655' }],
-  ['a22', 'theCaesar', 'dark', 'black', { cap: '2f3437' }],
-  ['a23', 'theCaesarAndSidePart', 'light', 'brown', { facialHair: 'beardLight', cap: '1f3a68' }],
-  ['a24', 'shortRound', 'brown', 'black', { cap: 'e0393e' }],
+  // a21-a24 (2026-12-01, "Cap avatars 3A"): short hair + a backwards baseball cap drawn by us (see drawCap).
+  // gap = what shows through the snapback opening: 'hair' (default) or 'skin' (when hair and cap are both dark).
+  ['a21', 'sides', 'tan', 'black', { facialHair: 'beardLight', cap: '3a3f44' }],
+  ['a22', 'theCaesar', 'dark', 'black', { cap: '15a655' }],
+  ['a23', 'theCaesarAndSidePart', 'light', 'brown', { facialHair: 'beardMedium', cap: '1f3a68' }],
+  ['a24', 'shortRound', 'brown', 'black', { cap: '1b1b1d', gap: 'skin' }],
 ];
 
 // Avataaars has no baseball cap, so we draw one in the same flat style and layer it right after
-// the hair ("top") group, in the avatar's own coordinates (head centre x=132, top of head y=36).
-// Crown (cap colour) with seams and a top button, then the brim seen from the front (darker).
+// the hair ("top") group, in the avatar's own coordinates (head circle centre 132,92, radius 56).
+// The cap is worn BACKWARDS (Joee, 2026-12-01): a snug dome sitting above the eyebrows, the
+// snapback opening (arch) at the front with a thin strap and a light gray metal buckle, and only a
+// small sliver of the brim peeking out behind the head on one side. Flat fills, one darker shade.
 const shade = (hex, f) =>
-  '#' + [0, 2, 4].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
-const drawCap = (hex) => {
-  const c = `#${hex}`, dark = shade(hex, 0.72), seam = shade(hex, 0.82);
+  '#' + [0, 2, 4].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
+const drawCap = (hex, gapFill) => {
+  const c = `#${hex}`, dark = shade(hex, 0.62); // one darker shade for seams, binding, band and strap
   return (
     '<g>' +
-    // soft shadow of the brim on the forehead
-    '<path d="M76 92 Q132 84 188 92 L186 100 Q132 92 78 100Z" fill="#000" fill-opacity=".12"/>' +
-    // crown: a low dome over the hair, its front edge curving up a little above the brim
-    `<path d="M68 88 C66 48 94 20 132 20 C170 20 198 48 196 88 Q132 70 68 88Z" fill="${c}"/>` +
-    // seams + front panel highlight
-    `<path d="M132 22 C114 34 106 56 104 78 M132 22 C150 34 158 56 160 78" stroke="${seam}" stroke-width="2.5" fill="none" stroke-linecap="round"/>` +
-    '<path d="M132 24 C116 35 109 55 107 77 Q132 72 157 77 C155 55 148 35 132 24Z" fill="#fff" fill-opacity=".1"/>' +
-    // button on top
-    `<ellipse cx="132" cy="21" rx="7" ry="4" fill="${dark}"/>` +
-    // brim, seen from the front: thick in the middle (it points at you), thin at the sides
-    `<path d="M58 90 Q132 62 206 90 Q206 96 200 97 Q132 106 64 97 Q58 96 58 90Z" fill="${dark}"/>` +
-    `<path d="M62 90 Q132 66 202 90" stroke="#fff" stroke-opacity=".2" stroke-width="2" fill="none"/>` +
+    // brim sliver behind the head (right side), drawn first so the dome overlaps it
+    `<path d="M178 70 Q196 66 210 72 Q206 80 192 82Z" fill="${dark}"/>` +
+    // soft shadow of the cap edge on the forehead
+    '<path d="M72 84 Q132 70 192 84 L190 89 Q132 76 74 89Z" fill="#000" fill-opacity=".1"/>' +
+    // dome: hugs the head, front edge curves up a little in the middle, well above the eyebrows
+    `<path d="M70 85 C66 44 96 22 132 22 C168 22 198 44 194 85 Q132 70 70 85Z" fill="${c}"/>` +
+    // panel seams and top button
+    `<path d="M132 23 C110 34 100 52 96 79 M132 23 C154 34 164 52 168 79" stroke="${dark}" stroke-width="2.5" fill="none" stroke-linecap="round"/>` +
+    `<ellipse cx="132" cy="23" rx="7" ry="3.5" fill="${dark}"/>` +
+    // snapback opening: an arch showing hair/forehead, edged with darker binding tape
+    `<path d="M105 80 L105 58 Q105 38 132 38 Q159 38 159 58 L159 80Z" fill="${gapFill}" stroke="${dark}" stroke-width="3.5" stroke-linejoin="round"/>` +
+    // band along the bottom edge
+    `<path d="M70 85 Q132 70 194 85" stroke="${dark}" stroke-width="4" fill="none" stroke-linecap="round"/>` +
+    // strap across the opening + metal buckle on one side
+    `<rect x="101" y="64" width="62" height="9" rx="2" fill="${dark}"/>` +
+    '<rect x="137" y="59.5" width="18" height="18" rx="2" fill="#d4d7db"/>' +
+    '<rect x="142" y="64" width="8" height="9" rx="1" fill="#8a9097"/>' +
     '</g>'
   );
 };
@@ -100,7 +108,8 @@ specs.forEach(([key, top, s, h, ex], i) => {
     mouth: ['smile'],
     backgroundColor: [bg[i % bg.length]],
   }).toString().replace(/<metadata[\s\S]*?<\/metadata>/, '');
-  const out = ex.cap ? svg.replace('<g transform="translate(49 72)">', drawCap(ex.cap) + '$&') : svg;
+  const gap = ex.gap === 'skin' ? `#${skin[s]}` : `#${color}`;
+  const out = ex.cap ? svg.replace('<g transform="translate(49 72)">', drawCap(ex.cap, gap) + '$&') : svg;
   if (ex.cap && out === svg) throw new Error(`${key}: cap anchor not found`);
   writeFileSync(join(root, 'assets', 'avatars', `${key}.svg`), out);
   entries.push([key, out]);
