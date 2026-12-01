@@ -8,6 +8,7 @@
     "turningOn": "Turning it on...",
     "blocked": "Notifications are blocked for Groo. Allow them in your browser settings, then try again.",
     "failed": "Could not turn it on. Check your connection and try again.",
+    "noAnswer": "No answer yet. Allow notifications when your browser asks, then try again.",
     "saveFailed": "Could not save. Check your connection and try again.",
     "iosHint": "Add Groo to your home screen to get reminders"
   }

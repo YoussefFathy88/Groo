@@ -4,6 +4,7 @@ import {
   minutesOfDay,
   reminderDay,
   reminderPassed,
+  stepWithinDay,
 } from './taskReminders';
 
 const TODAY = '2026-12-01';
@@ -48,6 +49,29 @@ describe('reminderDay', () => {
     );
   });
 
+  it('moves a task due today to tomorrow when the default time wrapped past midnight (23:50)', () => {
+    const next = defaultReminderMinutes(at(23, 50));
+    expect(reminderDay(TODAY, next, TODAY, at(23, 50))).toEqual({
+      day: '2026-12-02',
+      picked: 'tomorrow',
+    });
+  });
+
+  it('keeps today for a task due today when the time is still ahead', () => {
+    expect(reminderDay(TODAY, at(18, 0), TODAY, at(12, 0))).toEqual({ day: TODAY, picked: null });
+  });
+
+  it('moves an overdue task to today (time ahead) or tomorrow (time gone)', () => {
+    expect(reminderDay('2026-11-28', at(18, 0), TODAY, at(12, 0))).toEqual({
+      day: TODAY,
+      picked: 'today',
+    });
+    expect(reminderDay('2026-11-28', at(9, 0), TODAY, at(12, 0))).toEqual({
+      day: '2026-12-02',
+      picked: 'tomorrow',
+    });
+  });
+
   it('rolls over the month end', () => {
     expect(reminderDay(null, at(1, 0), '2026-12-31', at(8, 0)).day).toBe('2027-01-01');
   });
@@ -76,5 +100,17 @@ describe('dayPatch', () => {
 describe('minutesOfDay', () => {
   it('reads the local clock', () => {
     expect(minutesOfDay(new Date(2026, 11, 1, 7, 45))).toBe(at(7, 45));
+  });
+});
+
+describe('stepWithinDay', () => {
+  it('steps by 15 minutes', () => {
+    expect(stepWithinDay(at(10, 0), 1)).toBe(at(10, 15));
+    expect(stepWithinDay(at(10, 0), -1)).toBe(at(9, 45));
+  });
+
+  it('stops at 23:45 and 00:00 instead of wrapping past midnight', () => {
+    expect(stepWithinDay(at(23, 45), 1)).toBe(at(23, 45));
+    expect(stepWithinDay(at(0, 0), -1)).toBe(0);
   });
 });

@@ -5,15 +5,16 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import type { Language } from '@/i18n/language';
 import type { LocalDate } from '@/lib/dates';
-import { formatSlot, parseDbTime, stepSlot, toDbTime } from '@/lib/reminders';
+import { formatSlot, parseDbTime, toDbTime } from '@/lib/reminders';
 import {
   defaultReminderMinutes,
   minutesOfDay,
   reminderDay,
   reminderPassed,
+  stepWithinDay,
 } from '@/lib/taskReminders';
 import type { Task } from '@/lib/tasks';
-import { currentPushSupport, ensureThisDevice } from '@/lib/webPush';
+import { currentPushSupport, ensureThisDevice, withTimeout } from '@/lib/webPush';
 
 export type ReminderPatch = Partial<Pick<Task, 'due_date' | 'remind_at'>>;
 
@@ -24,8 +25,9 @@ type Props = {
   onSet: (id: string, patch: ReminderPatch) => void;
 };
 
-type Problem = 'blocked' | 'failed' | 'unsupported' | 'iosHint' | null;
+type Problem = 'blocked' | 'failed' | 'unsupported' | 'iosHint' | 'noAnswer' | null;
 
+const PERMISSION_WAIT_MS = 20_000; // an ignored browser prompt stops waiting after this
 const SAVE_DELAY_MS = 700; // stepping the time saves once, after the last tap
 const stepButton =
   'h-12 w-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-line bg-white active:translate-y-0.5';
@@ -76,7 +78,8 @@ export function TaskReminderRow({ task, today, onSet }: Props) {
     setBusy(true);
     try {
       // Permission is asked inside this tap (browsers refuse it otherwise).
-      const result = await ensureThisDevice();
+      const result = await withTimeout(ensureThisDevice(), PERMISSION_WAIT_MS);
+      if (result === 'timeout') return setProblem('noAnswer');
       if (result !== 'ok') return setProblem(result);
       const now = minutesOfDay(new Date());
       const next = defaultReminderMinutes(now);
@@ -95,8 +98,11 @@ export function TaskReminderRow({ task, today, onSet }: Props) {
 
   const step = (delta: number) => {
     if (shown === null) return;
-    const next = stepSlot(shown, delta);
+    const next = stepWithinDay(shown, delta);
+    if (next === shown) return; // stops at 00:00 / 23:45, never wraps past midnight
     setMinutes(next);
+    setPicked(null);
+    setProblem(null);
     if (pending.current) clearTimeout(pending.current.timer);
     const id = task.id;
     const save = () => {

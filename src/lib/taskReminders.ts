@@ -14,13 +14,15 @@ export function defaultReminderMinutes(nowMinutes: number): number {
 export type ReminderPlace = {
   /** The task's day after setting the reminder. */
   day: LocalDate;
-  /** Set when the task had no day and the app picked one (the UI says so). */
+  /** Set when the app picked or moved the day (no day, overdue, or the time passed today). */
   picked: 'today' | 'tomorrow' | null;
 };
 
 /**
- * A reminder needs a day. A task with a day keeps it. A task without one gets today, or tomorrow
- * when that time already passed today (or is right now).
+ * A reminder needs a day and a time still ahead. A task due later keeps its day; a task due
+ * today keeps it while the time is ahead. A task with no day, an overdue day, or today with the
+ * time already gone gets today (time still ahead) or tomorrow (so 23:50 + the default 00:15
+ * lands on tomorrow 00:15, never on a time that already passed).
  */
 export function reminderDay(
   due: LocalDate | null,
@@ -28,10 +30,17 @@ export function reminderDay(
   today: LocalDate,
   nowMinutes: number,
 ): ReminderPlace {
-  if (due !== null) return { day: due, picked: null };
+  if (due !== null && due > today) return { day: due, picked: null };
+  if (due === today && toSlot(minutes) > nowMinutes) return { day: due, picked: null };
   return toSlot(minutes) > nowMinutes
     ? { day: today, picked: 'today' }
     : { day: addDays(today, 1), picked: 'tomorrow' };
+}
+
+/** One 15-minute step inside the day: stops at 00:00 and 23:45, never wraps past midnight. */
+export function stepWithinDay(minutes: number, steps: number): number {
+  const last = DAY_MINUTES - STEP_MINUTES;
+  return Math.min(last, Math.max(0, toSlot(minutes) + steps * STEP_MINUTES));
 }
 
 /** The reminder's day + time is already behind us (it will not be sent). */

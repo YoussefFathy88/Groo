@@ -13,12 +13,14 @@ import {
   hasPendingTaskReminders,
   subscribeThisDevice,
   unsubscribeAllDevices,
+  withTimeout,
 } from '@/lib/webPush';
 
 const card = 'rounded-3xl border-2 border-b-[6px] border-line bg-white p-5';
+const PERMISSION_WAIT_MS = 20_000; // an ignored browser prompt stops waiting after this
 const SAVE_DELAY_MS = 700; // stepping the time saves once, after the last tap
 
-type Problem = 'blocked' | 'failed' | 'saveFailed' | null;
+type Problem = 'blocked' | 'failed' | 'saveFailed' | 'noAnswer' | null;
 
 /** Profile row: daily morning reminder (web push). Off by default; native shows nothing yet. */
 export function ReminderCard() {
@@ -65,16 +67,20 @@ export function ReminderCard() {
     try {
       if (!on) {
         // Permission is asked inside this tap (browsers refuse it otherwise).
-        const result = await subscribeThisDevice();
+        const result = await withTimeout(subscribeThisDevice(), PERMISSION_WAIT_MS);
         if (result !== 'ok') {
-          setProblem(result);
+          setProblem(result === 'timeout' ? 'noAnswer' : result);
           return;
         }
         await update.mutateAsync({ reminder_time: toDbTime(shown) });
       } else {
         if (timer.current) clearTimeout(timer.current);
         // Task reminders (2A) use the same devices: keep them while one is still ahead.
-        if (!(await hasPendingTaskReminders(uid, currentLocalDate()))) {
+        // If that check fails, keep the devices: turning the morning reminder off must still work.
+        const keepDevices = await hasPendingTaskReminders(uid, currentLocalDate()).catch(
+          () => true,
+        );
+        if (!keepDevices) {
           await unsubscribeAllDevices(uid);
         }
         await update.mutateAsync({ reminder_time: null });

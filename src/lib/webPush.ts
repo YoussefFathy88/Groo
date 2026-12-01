@@ -32,6 +32,19 @@ export function currentPushSupport(): Support {
 
 export type SubscribeResult = 'ok' | 'blocked' | 'failed';
 
+/** Wait for a promise, but give up after `ms` (a browser prompt nobody answers never resolves). */
+export async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Ask for notification permission (call straight from the tap), then subscribe this browser
  * and save it. A fresh subscription every time, so a browser shared by two accounts never
@@ -110,6 +123,7 @@ export async function hasPendingTaskReminders(userId: string, today: string): Pr
     .eq('user_id', userId)
     .not('remind_at', 'is', null)
     .is('done_at', null)
+    .is('reminder_sent_at', null)
     .gte('due_date', today)
     .limit(1);
   if (error) throw error;
