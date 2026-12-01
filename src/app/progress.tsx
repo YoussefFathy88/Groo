@@ -175,16 +175,21 @@ export default function Progress() {
       weeks: t('progress.longestWeeks', { count: b.longestGoodWeeks, n: n(b.longestGoodWeeks) }),
     });
 
+  // Digit-only labels (years, counts) have no strong direction: pin it so they align to the start in Arabic.
+  const dirStyle = { writingDirection: lang === 'ar' ? 'rtl' : 'ltr' } as const;
+  // Year boxes hold 3-digit numbers: one column fewer so the flame and star stay on one line.
+  const boxCols = kind === 'year' ? Math.max(2, cols - 1) : cols;
+
   const grid = (items: PeriodBox[]) => (
     <View className="flex-row flex-wrap" style={{ margin: -GAP / 2 }}>
       {items.map((b) => (
-        <View key={b.key} style={{ width: `${100 / cols}%`, padding: GAP / 2 }}>
+        <View key={b.key} style={{ width: `${100 / boxCols}%`, padding: GAP / 2 }}>
           <View
             accessible
             accessibilityLabel={boxLabel(b)}
             className={`min-h-12 gap-1 rounded-2xl border-2 border-b-[4px] bg-white px-3 py-2.5 ${b.current ? 'border-green' : 'border-line'}`}
           >
-            <Text numberOfLines={1} className="text-start font-bold text-sm text-muted">
+            <Text numberOfLines={1} style={dirStyle} className="text-start font-bold text-sm text-muted">
               {kind === 'month' ? fmt(b.start, lang, { month: 'long' }) : fmt(b.start, lang, { year: 'numeric' })}
             </Text>
             {b.possible === 0 ? (
@@ -192,7 +197,7 @@ export default function Progress() {
                 {t('progress.noDays')}
               </Text>
             ) : (
-              <Text numberOfLines={1} className="text-start">
+              <Text numberOfLines={1} style={dirStyle} className="text-start">
                 <Text className="font-extrabold text-2xl text-ink">{n(b.done)}</Text>
                 <Text className="font-bold text-sm text-muted">{` / ${n(b.possible)}`}</Text>
               </Text>
@@ -298,7 +303,7 @@ export default function Progress() {
             <View className="gap-4">
               {groupByYear(boxes).reverse().map((g) => (
                 <View key={g.year} className="gap-2">
-                  <Text accessibilityRole="header" className="text-start font-extrabold text-lg text-ink">
+                  <Text accessibilityRole="header" style={dirStyle} className="text-start font-extrabold text-lg text-ink">
                     {fmt(`${g.year}-01-01`, lang, { year: 'numeric' })}
                   </Text>
                   {grid(g.months)}
