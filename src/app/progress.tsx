@@ -13,10 +13,12 @@ import { habitDisplayName } from '@/lib/habits';
 import { habitStartDate, historyStart } from '@/lib/history';
 import {
   habitPeriod,
+  canGoBack,
   isCurrentOrFuture,
   isLimitedByHistory,
   loggedDays,
   monthDays,
+  oldestDay,
   periodDays,
   periodEnd,
   periodStart,
@@ -37,12 +39,16 @@ function close() {
 }
 
 /** Formatted in UTC so the date string never shifts (same as the habit screen). */
+const formatters = new Map<string, Intl.DateTimeFormat>();
 function fmt(date: LocalDate, lang: Language, options: Intl.DateTimeFormatOptions): string {
   const [y, m, d] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', {
-    ...options,
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(y, m - 1, d)));
+  const key = `${lang}${JSON.stringify(options)}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { ...options, timeZone: 'UTC' });
+    formatters.set(key, f);
+  }
+  return f.format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 function periodLabel(range: Range, start: LocalDate, lang: Language): string {
@@ -60,7 +66,7 @@ export default function Progress() {
   const flip = isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined;
   const habits = useHabits();
   const today = useToday();
-  const timeZone = useMemo(() => (today ? deviceTimeZone() : 'UTC'), [today]);
+  const timeZone = useMemo(() => deviceTimeZone(), []);
   const history = useHistory(today);
 
   const [range, setRange] = useState<Range>('week');
@@ -76,20 +82,38 @@ export default function Progress() {
     setStart(null); // jump to the current period of the new range
   };
   const go = (delta: -1 | 1) => {
-    if (delta === 1 && atCurrent) return;
+    if ((delta === 1 && atCurrent) || (delta === -1 && !canPrev)) return;
     setStart(shiftPeriod(range, shownStart, delta));
   };
 
-  const logged = useMemo(() => (rows ? loggedDays(rows, shownStart, end) : new Set<LocalDate>()), [rows, shownStart, end]);
+  // Only active habits count, so the grid and the list below always agree.
+  const logged = useMemo(
+    () =>
+      rows
+        ? loggedDays(rows, shownStart, end, new Set((habits.data ?? []).map((h) => h.id)))
+        : new Set<LocalDate>(),
+    [rows, habits.data, shownStart, end],
+  );
+  const starts = useMemo(
+    () => (habits.data ?? []).map((h) => ({ id: h.id, start: habitStartDate(h.created_at, timeZone) })),
+    [habits.data, timeZone],
+  );
   const items = useMemo(
     () =>
-      (habits.data ?? []).map((h) => ({
+      (habits.data ?? []).map((h, i) => ({
         habit: h,
-        stats: rows
-          ? habitPeriod(rows, h.id, habitStartDate(h.created_at, timeZone), shownStart, end, today, dataStart)
-          : null,
+        stats: rows ? habitPeriod(rows, h.id, starts[i].start, shownStart, end, today, dataStart) : null,
       })),
-    [habits.data, rows, timeZone, shownStart, end, today, dataStart],
+    [habits.data, rows, starts, shownStart, end, today, dataStart],
+  );
+  const oldest = useMemo(
+    () => (rows ? oldestDay(rows, starts, dataStart, today) : dataStart),
+    [rows, starts, dataStart, today],
+  );
+  const canPrev = canGoBack(range, shownStart, oldest);
+  const months = useMemo(
+    () => (range === 'year' ? yearMonths(shownStart).map((m) => ({ m, days: monthDays(m) })) : []),
+    [range, shownStart],
   );
 
   const header = (
@@ -192,7 +216,7 @@ export default function Progress() {
       </View>
 
       <View className="flex-row items-center gap-2">
-        {arrow(-1, false)}
+        {arrow(-1, !canPrev)}
         <Text
           accessibilityRole="header"
           accessibilityLiveRegion="polite"
@@ -216,7 +240,7 @@ export default function Progress() {
                 className={`min-h-12 flex-1 items-center justify-center gap-0.5 rounded-xl border-2 py-2 ${d > today ? 'border-line opacity-40' : logged.has(d) ? 'border-green bg-green' : 'border-line bg-white'}`}
               >
                 <Text className={`font-bold text-xs ${logged.has(d) ? 'text-white' : 'text-muted'}`}>
-                  {fmt(d, lang, { weekday: 'short' })}
+                  {fmt(d, lang, { weekday: 'narrow' })}
                 </Text>
                 <Text className={`font-extrabold text-base ${logged.has(d) ? 'text-white' : 'text-ink'}`}>
                   {fmt(d, lang, { day: 'numeric' })}
@@ -228,27 +252,41 @@ export default function Progress() {
         {range === 'month' && <MonthGrid month={shownStart.slice(0, 7)} today={today} logged={logged} label={dayLabel} lang={lang} />}
         {range === 'year' && (
           <View className="gap-1.5">
-            {yearMonths(shownStart).map((m) => (
-              <View key={m} className="flex-row items-center gap-2">
-                <Text numberOfLines={1} className="w-12 text-start font-bold text-xs text-muted">
-                  {fmt(`${m}-01`, lang, { month: 'short' })}
-                </Text>
-                <View className="flex-1 flex-row gap-px">
-                  {monthDays(m).map((d) => (
-                    <View
-                      key={d}
-                      accessible
-                      accessibilityLabel={dayLabel(d)}
-                      className={`h-3 flex-1 rounded-sm ${d > today ? 'bg-transparent' : logged.has(d) ? 'bg-green' : 'bg-line'}`}
-                    />
-                  ))}
-                  {/* Short months keep the same cell width as 31-day ones. */}
-                  {Array.from({ length: 31 - monthDays(m).length }, (_, i) => (
-                    <View key={`pad-${i}`} className="h-3 flex-1" />
-                  ))}
+            {months.map(({ m, days }) => {
+              const count = days.filter((d) => logged.has(d)).length;
+              return (
+                <View
+                  key={m}
+                  accessible
+                  accessibilityLabel={t('progress.yearRow', {
+                    month: fmt(`${m}-01`, lang, { month: 'long' }),
+                    count,
+                    n: n(count),
+                  })}
+                  className="flex-row items-center gap-2"
+                >
+                  <Text numberOfLines={1} className="w-12 text-start font-bold text-xs text-muted">
+                    {fmt(`${m}-01`, lang, { month: 'short' })}
+                  </Text>
+                  <View
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityElementsHidden
+                    className="flex-1 flex-row gap-px"
+                  >
+                    {days.map((d) => (
+                      <View
+                        key={d}
+                        className={`h-3 flex-1 rounded-sm ${d > today ? 'bg-transparent' : logged.has(d) ? 'bg-green' : 'bg-line'}`}
+                      />
+                    ))}
+                    {/* Short months keep the same cell width as 31-day ones. */}
+                    {Array.from({ length: 31 - days.length }, (_, k) => (
+                      <View key={`pad-${k}`} className="h-3 flex-1" />
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
         {isLimitedByHistory(shownStart, end, dataStart, today) && (
@@ -279,7 +317,7 @@ export default function Progress() {
                   </Text>
                   <Text className="text-start font-semibold text-sm text-muted">
                     {stats && stats.days > 0
-                      ? t('progress.daysDone', { done: n(stats.done), days: n(stats.days) })
+                      ? t('progress.daysDone', { count: stats.days, done: n(stats.done), days: n(stats.days) })
                       : t('progress.noDays')}
                   </Text>
                 </View>

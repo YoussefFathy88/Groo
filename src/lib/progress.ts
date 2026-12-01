@@ -51,17 +51,47 @@ export function isCurrentOrFuture(range: Range, start: LocalDate, today: LocalDa
   return start >= periodStart(range, today);
 }
 
-/** Days of the period where any habit has a check-in (count >= 1), as a set. */
+/** Days of the period where any of the given (active) habits has a check-in (count >= 1). */
 export function loggedDays(
   rows: readonly HistoryRow[],
   start: LocalDate,
   end: LocalDate,
+  habitIds: ReadonlySet<string>,
 ): Set<LocalDate> {
   const out = new Set<LocalDate>();
   for (const r of rows) {
-    if (r.count >= 1 && r.local_date >= start && r.local_date <= end) out.add(r.local_date);
+    if (r.count >= 1 && habitIds.has(r.habit_id) && r.local_date >= start && r.local_date <= end) {
+      out.add(r.local_date);
+    }
   }
   return out;
+}
+
+/** First day of one habit's data: its start day, or an earlier backfilled log. */
+function habitFirstDay(rows: readonly HistoryRow[], habitId: string, habitStart: LocalDate): LocalDate {
+  let first = habitStart;
+  for (const r of rows) if (r.habit_id === habitId && r.count >= 1 && r.local_date < first) first = r.local_date;
+  return first;
+}
+
+/** The oldest day worth showing: the earliest habit data, but never before the loaded history. */
+export function oldestDay(
+  rows: readonly HistoryRow[],
+  habits: readonly { id: string; start: LocalDate }[],
+  dataStart: LocalDate,
+  today: LocalDate,
+): LocalDate {
+  let oldest = today;
+  for (const h of habits) {
+    const f = habitFirstDay(rows, h.id, h.start);
+    if (f < oldest) oldest = f;
+  }
+  return oldest > dataStart ? oldest : dataStart;
+}
+
+/** Whether the period before `start` still has days worth showing. */
+export function canGoBack(range: Range, start: LocalDate, oldest: LocalDate): boolean {
+  return periodEnd(range, shiftPeriod(range, start, -1)) >= oldest;
 }
 
 export type HabitPeriod = {
@@ -76,8 +106,10 @@ export type HabitPeriod = {
 
 /**
  * "% days done" of one habit in a period.
- * Window = max(period start, habit start, dataStart) .. min(period end, today).
- * `dataStart` is the first day the history query loaded (older days are unknown, so not counted).
+ * Window = max(period start, habit first day, dataStart) .. min(period end, today).
+ * The habit's first day is its start day, or an earlier backfilled log. `dataStart` is the first
+ * day the history query loaded (older days are unknown, so not counted). Today only counts once
+ * it is done (it can still be logged), like habitStats.monthConsistency.
  */
 export function habitPeriod(
   rows: readonly HistoryRow[],
@@ -88,17 +120,23 @@ export function habitPeriod(
   today: LocalDate,
   dataStart: LocalDate,
 ): HabitPeriod {
-  const from = [start, habitStart, dataStart].reduce((a, b) => (a > b ? a : b));
-  const to = end < today ? end : today;
-  if (from > to) return { done: 0, days: 0, percent: null };
+  const first = habitFirstDay(rows, habitId, habitStart);
+  const from = [start, first, dataStart].reduce((a, b) => (a > b ? a : b));
+  let to = end < today ? end : today;
   const doneDates = new Set<LocalDate>();
   for (const r of rows) {
     if (r.habit_id === habitId && r.count >= 1 && r.local_date >= from && r.local_date <= to) {
       doneDates.add(r.local_date);
     }
   }
+  if (to === today && !doneDates.has(today)) to = addDays(today, -1);
+  if (from > to) return { done: 0, days: 0, percent: null };
   const days = daysBetween(from, to) + 1;
-  return { done: doneDates.size, days, percent: Math.round((doneDates.size / days) * 100) };
+  const done = doneDates.size;
+  // Never show 0% or 100% when something is (not) missing.
+  const raw = Math.round((done / days) * 100);
+  const percent = done > 0 && done < days ? Math.min(99, Math.max(1, raw)) : raw;
+  return { done, days, percent };
 }
 
 /** True when part of the period is older than the loaded history (Year view mostly). */

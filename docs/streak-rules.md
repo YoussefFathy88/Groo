@@ -37,5 +37,8 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - "n of m logged" and "everyone logged" count only members who share at least one habit.
 - Cheer: a friend who logged today, once per friend per day (sender's day). Nudge was removed from the app 2026-12-01 (the DB still supports it, unused).
 
+## My progress (`src/lib/progress.ts`)
+- Week / month / year view of active habits only: days of archived or deleted habits are not shown. "% days done" = days with a log / days so far from the habit's first day (its start day or an earlier backfilled log, never before the loaded 400 days). Today only counts once it is logged. Never 0% or 100% unless truly none or all. No points, no totals.
+
 ## Habit detail (`src/lib/habitStats.ts`)
 - "This month" consistency = done days / days so far this month (from the habit start day). Rest days are not excluded: a rest day counts as a miss here, although it does not break the streak. Today is only counted once it is done.

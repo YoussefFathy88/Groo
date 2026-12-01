@@ -205,7 +205,6 @@ export default function Me() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityHint={t('progress.menuHint')}
         onPress={() => router.push('/progress')}
         className={`${card} min-h-12 flex-row items-center gap-3 active:translate-y-0.5`}
       >
