@@ -6,6 +6,7 @@ import { formatNumber, type Language } from '@/i18n/language';
 
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
+import { SHEET_FULL_SCREEN } from '@/components/Sheet';
 
 type Props = { visible: boolean; selected: string | null; onPick: (key: string) => void; onClose: () => void };
 
@@ -17,8 +18,8 @@ export function AvatarPickerSheet({ visible, selected, onPick, onClose }: Props)
   const wide = width >= 768;
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <View className={`flex-1 bg-[rgba(20,30,24,0.45)] ${wide ? 'items-center justify-center p-6' : 'justify-end'}`}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={SHEET_FULL_SCREEN} className={`flex-1 bg-[rgba(20,30,24,0.45)] ${wide ? 'items-center justify-center p-6' : 'justify-end'}`}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile.close')}

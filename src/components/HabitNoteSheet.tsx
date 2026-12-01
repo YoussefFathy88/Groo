@@ -64,7 +64,6 @@ function NoteBody({
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState(initial ?? '');
-  const [tooLong, setTooLong] = useState(false);
 
   return (
     <View className="w-full gap-3">
@@ -83,7 +82,6 @@ function NoteBody({
           onInput(raw);
         }}
         onBlur={() => {
-          setTooLong(!cleanNote(draft).ok);
           onCommit();
         }}
         autoFocus={!initial}
@@ -95,14 +93,6 @@ function NoteBody({
         style={{ writingDirection: noteDirection(i18n.language) }}
         className="max-h-[320px] min-h-[160px] rounded-2xl border-2 border-line bg-white px-3.5 py-3 text-start font-semibold text-base text-ink focus:border-green"
       />
-      {tooLong && (
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-start font-bold text-sm text-[#7A5A12]"
-        >
-          {t('habit.note.tooLong')}
-        </Text>
-      )}
       <Pressable
         accessibilityRole="button"
         onPress={onDone}

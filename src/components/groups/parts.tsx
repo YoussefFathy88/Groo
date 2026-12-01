@@ -5,6 +5,7 @@ import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { Avatar as UserAvatar } from '../Avatar';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
+import { SHEET_FULL_SCREEN } from '@/components/Sheet';
 
 export const DESKTOP_MIN_WIDTH = 768;
 
@@ -96,10 +97,11 @@ export function Sheet({
     <Modal
       visible={visible}
       transparent
-      animationType={wide ? 'fade' : 'slide'}
+      animationType="fade"
       onRequestClose={onClose}
     >
       <View
+        style={SHEET_FULL_SCREEN}
         className={`flex-1 bg-[rgba(20,30,24,0.45)] ${wide ? 'items-center justify-center p-6' : 'justify-end'}`}
       >
         <Pressable
