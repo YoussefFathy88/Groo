@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 
 type Props = { visible: boolean; selected: string | null; onPick: (key: string) => void; onClose: () => void };
 
-/** Grid of the 20 avatars. One tap picks and saves (the parent closes the sheet). */
+/** Grid of the 24 avatars. One tap picks and saves (the parent closes the sheet). */
 export function AvatarPickerSheet({ visible, selected, onPick, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
