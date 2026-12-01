@@ -49,7 +49,7 @@ No overall or total numbers anywhere (the header chips are gone).
 
 ## My progress (`src/lib/progress.ts`)
 v2 (decided 2026-12-01). One active habit at a time (chips on top, `?habit=<id>` from the habit page), Months / Years toggle. No points, no totals across habits. The selected habit's FULL history is loaded (not the 400-day window).
-- Boxes: one per month (or year) from the habit's first period to the one holding today. First day = the habit's start day or an earlier backfilled log. Months are grouped by year, oldest first (newest last). The box holding today has a green border.
+- Boxes: one per month (or year) from the habit's first period to the one holding today. First day = the habit's start day or an earlier backfilled log. Newest year first (current year on top), months Jan to Dec inside each year; the Years view is newest first too. The box holding today has a green border.
 - Days done: days with count >= 1 in the period (a partial day counts). Days after today never count.
 - Days possible ("/ N"): from the first day (or the period start) to the period end (or today). Today counts only once it is logged, like "This month" on the habit page. 0 possible shows "No days yet".
 - Flame (longest day streak inside the period): the same walk as `personalStreak` (`walkDayStreak` in streaks.ts: weekly rest days, Saturday week start, a rest day keeps the run alive but adds nothing, misses earlier in a week that started in the previous month still count toward that week). A run crossing the month/year edge is split there: each side counts only its own done days.

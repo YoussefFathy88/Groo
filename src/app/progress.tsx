@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { Flame, Star } from '@/components/Flame';
 import { Icon } from '@/components/Icon';
@@ -48,7 +48,7 @@ function columnsFor(contentWidth: number): number {
 /**
  * My progress (v2, Joe 2026-12-01): one habit at a time, a box per month or per year with days
  * done, longest day streak and longest good-weeks streak inside it. No points, no totals.
- * Months run oldest first (newest last, like a calendar), grouped by year.
+ * Newest year first (current year on top); months run Jan to Dec inside each year.
  */
 export default function Progress() {
   const { t, i18n } = useTranslation();
@@ -64,6 +64,9 @@ export default function Progress() {
 
   const [kind, setKind] = useState<PeriodKind>('month');
   const [picked, setPicked] = useState<string | null>(null);
+  const chipsRef = useRef<ScrollView>(null);
+  const selectedChipRef = useRef<View>(null);
+  const revealed = useRef(false);
   const list = useMemo(() => habits.data ?? [], [habits.data]);
   const selected =
     list.find((h) => h.id === picked) ?? list.find((h) => h.id === params.habit) ?? list[0] ?? null;
@@ -146,6 +149,21 @@ export default function Progress() {
     );
   }
 
+  /** Opened with ?habit=<id>: scroll the chip row once so the selected chip is visible. */
+  const revealChip = (x: number) => {
+    if (revealed.current || !params.habit || selected.id !== params.habit) return;
+    revealed.current = true;
+    if (Platform.OS === 'web') {
+      // RN Web renders a DOM node; scrollIntoView handles RTL scroll offsets for us.
+      const node = selectedChipRef.current as unknown as {
+        scrollIntoView?: (options: ScrollIntoViewOptions) => void;
+      } | null;
+      node?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    } else {
+      chipsRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: false });
+    }
+  };
+
   const boxLabel = (b: PeriodBox) =>
     t('progress.boxLabel', {
       period:
@@ -200,6 +218,7 @@ export default function Progress() {
       {header}
 
       <ScrollView
+        ref={chipsRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityLabel={t('progress.habitsLabel')}
@@ -213,6 +232,8 @@ export default function Progress() {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => setPicked(h.id)}
+              ref={active ? selectedChipRef : undefined}
+              onLayout={active ? (e) => revealChip(e.nativeEvent.layout.x) : undefined}
               className={`min-h-12 flex-row items-center gap-2 rounded-2xl border-2 border-b-[5px] py-1.5 pe-4 ps-2 active:translate-y-0.5 ${active ? 'border-green-line bg-green-tint' : 'border-line bg-white'}`}
             >
               <IconBox icon={h.icon} size={32} />
@@ -275,7 +296,7 @@ export default function Progress() {
 
           {kind === 'month' ? (
             <View className="gap-4">
-              {groupByYear(boxes).map((g) => (
+              {groupByYear(boxes).reverse().map((g) => (
                 <View key={g.year} className="gap-2">
                   <Text accessibilityRole="header" className="text-start font-extrabold text-lg text-ink">
                     {fmt(`${g.year}-01-01`, lang, { year: 'numeric' })}
@@ -285,7 +306,7 @@ export default function Progress() {
               ))}
             </View>
           ) : (
-            grid(boxes)
+            grid([...boxes].reverse())
           )}
         </>
       )}

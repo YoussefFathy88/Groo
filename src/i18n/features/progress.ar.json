@@ -27,11 +27,11 @@
     "longestStreak_few": "أطول سلسلة {{n}} أيام",
     "longestStreak_many": "أطول سلسلة {{n}} يوم",
     "longestStreak_other": "أطول سلسلة {{n}} يوم",
-    "longestWeeks_zero": "أطول أسابيع حلوة ورا بعض {{n}} أسبوع",
-    "longestWeeks_one": "أطول أسابيع حلوة ورا بعض أسبوع",
-    "longestWeeks_two": "أطول أسابيع حلوة ورا بعض أسبوعين",
-    "longestWeeks_few": "أطول أسابيع حلوة ورا بعض {{n}} أسابيع",
-    "longestWeeks_many": "أطول أسابيع حلوة ورا بعض {{n}} أسبوع",
-    "longestWeeks_other": "أطول أسابيع حلوة ورا بعض {{n}} أسبوع"
+    "longestWeeks_zero": "أطول سلسلة أسابيع حلوة: {{n}} أسبوع",
+    "longestWeeks_one": "أطول سلسلة أسابيع حلوة: أسبوع واحد",
+    "longestWeeks_two": "أطول سلسلة أسابيع حلوة: أسبوعين",
+    "longestWeeks_few": "أطول سلسلة أسابيع حلوة: {{n}} أسابيع",
+    "longestWeeks_many": "أطول سلسلة أسابيع حلوة: {{n}} أسبوع",
+    "longestWeeks_other": "أطول سلسلة أسابيع حلوة: {{n}} أسبوع"
   }
 }
