@@ -1,3 +1,18 @@
+<!-- joee:agents-pointer -->
+# AGENTS.md (entry point for any AI agent: Codex, ChatGPT, Gemini, Claude, ...)
+
+The rules for this project are in `CLAUDE.md` (this folder). Read it first and follow it: it is written for every AI agent, not only Claude.
+- `@path` lines in `CLAUDE.md` mean "read that file too" (`docs/progress.md` = where we are, `docs/prd-m1.md`, `docs/decisions.md`).
+- Also read every file in `.claude\rules\` (Claude loads them automatically; other agents read them by hand): collaboration, engineering, ecosystem.
+- Company rules (always apply): `C:\Users\youss\Desktop\Joee Company\CLAUDE.md`.
+- Your role: `C:\Users\youss\Desktop\Joee Company\Office\agents\developer.md`.
+- Skills are plain step-by-step files: `.claude\skills\<name>\SKILL.md` (local-e2e, screen-design, supabase, supabase-postgres-best-practices). Read the one for your step before doing it, and run the scripts next to it.
+- Board (shared status): `node "C:\Users\youss\Desktop\Joee Company\Office\board\board.mjs" help`.
+- Connectors and CLIs per AI tool: `C:\Users\youss\Desktop\Joee Company\Office\connectors.md`.
+- Lessons go into files (handbook rule 12), never only into your own memory or chat.
+
+---
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
