@@ -1,4 +1,4 @@
-// Web push for the morning reminder (web only; native shows nothing for now).
+// Web push for the morning reminder and task reminders (web only; native shows nothing for now).
 // The service worker is public/sw.js. Pushes come from supabase/functions/send-reminders.
 
 import { Platform } from 'react-native';
@@ -12,10 +12,12 @@ export type Support = 'supported' | 'needsHomeScreen' | 'unsupported';
 
 /** What this device can do. Native, the static export (no window) and a missing key: unsupported. */
 export function currentPushSupport(): Support {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !VAPID_PUBLIC_KEY) return 'unsupported';
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !VAPID_PUBLIC_KEY)
+    return 'unsupported';
   const nav = window.navigator;
   const isIOS =
-    /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+    /iPad|iPhone|iPod/.test(nav.userAgent) ||
+    (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (nav as Navigator & { standalone?: boolean }).standalone === true;
@@ -67,6 +69,51 @@ export async function subscribeThisDevice(): Promise<SubscribeResult> {
   } catch {
     return 'failed';
   }
+}
+
+/**
+ * Task reminders (2A): make sure this browser gets pushes, without a fresh subscription when it
+ * already has a saved one for this account. Asks for permission (call straight from the tap:
+ * when permission was never asked, nothing is awaited before the browser prompt).
+ */
+export async function ensureThisDevice(): Promise<SubscribeResult> {
+  if (Notification.permission === 'denied') return 'blocked';
+  if (Notification.permission === 'granted') {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const sub = await registration?.pushManager.getSubscription();
+      if (sub) {
+        // RLS: only rows of the signed-in account are visible, so a browser saved by another
+        // account subscribes again (and moves to this account).
+        const { data, error } = await supabase
+          .from('push_subscriptions')
+          .select('id')
+          .eq('endpoint', sub.endpoint)
+          .limit(1);
+        if (!error && data.length > 0) return 'ok';
+      }
+    } catch {
+      // Fall through to a fresh subscription.
+    }
+  }
+  return subscribeThisDevice();
+}
+
+/**
+ * Does the user still have a task reminder ahead (open task, a day from today on)? Then turning
+ * the morning reminder off keeps the devices, so task reminders keep coming.
+ */
+export async function hasPendingTaskReminders(userId: string, today: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('tasks')
+    .select('id')
+    .eq('user_id', userId)
+    .not('remind_at', 'is', null)
+    .is('done_at', null)
+    .gte('due_date', today)
+    .limit(1);
+  if (error) throw error;
+  return data.length > 0;
 }
 
 /** Turn reminders off everywhere: forget all of this user's devices and this browser's push. */

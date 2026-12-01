@@ -7,7 +7,7 @@ import { useUserId } from './useUserId';
 
 export const tasksKey = (userId: string | undefined) => ownKey('tasks', userId);
 
-const COLUMNS = 'id, title, due_date, done_at, note, created_at';
+const COLUMNS = 'id, title, due_date, done_at, note, remind_at, created_at';
 const MS_PER_DAY = 86_400_000;
 
 /**
@@ -81,7 +81,13 @@ export function useAddTask(options: Options = {}) {
       if (error) throw error;
     },
     (old, v) =>
-      withTask(old, { ...v, done_at: null, note: null, created_at: new Date().toISOString() }),
+      withTask(old, {
+        ...v,
+        done_at: null,
+        note: null,
+        remind_at: null,
+        created_at: new Date().toISOString(),
+      }),
     (v) => v.id,
     options,
   );
@@ -93,10 +99,10 @@ export function useAddTask(options: Options = {}) {
 
 export type TaskPatch = {
   id: string;
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note'>>;
+  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at'>>;
 };
 
-/** Rename, set / clear the day or the note, or mark done / not done. */
+/** Rename, set / clear the day, the note or the reminder, or mark done / not done. */
 export function useUpdateTask(options: Options = {}) {
   const m = useTaskMutation<TaskPatch>(
     async ({ id, patch }) => {

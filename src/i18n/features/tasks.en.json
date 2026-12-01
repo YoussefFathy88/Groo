@@ -48,6 +48,22 @@
       "note": "Note",
       "notePlaceholder": "Add a note (optional)"
     },
-    "hasNote": "Has a note"
+    "hasNote": "Has a note",
+    "reminder": {
+      "title": "Remind me",
+      "add": "Remind me",
+      "turningOn": "Turning it on...",
+      "at": "Reminder at {{time}}",
+      "earlier": "15 minutes earlier",
+      "later": "15 minutes later",
+      "remove": "Remove the reminder",
+      "pickedToday": "No day yet, so it's set for today.",
+      "pickedTomorrow": "That time has passed today, so it's set for tomorrow.",
+      "passed": "This time has passed, so no reminder will come. Pick a later time or day.",
+      "blocked": "Notifications are blocked for Groo. Allow them in your browser settings, then try again.",
+      "failed": "Could not turn it on. Check your connection and try again.",
+      "unsupported": "This browser can't show reminders. Try Chrome, Edge or Firefox.",
+      "iosHint": "Add Groo to your home screen to get reminders (Share, then Add to Home Screen)."
+    }
   }
 }

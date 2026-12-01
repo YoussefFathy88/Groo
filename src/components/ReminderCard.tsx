@@ -7,7 +7,13 @@ import type { Language } from '@/i18n/language';
 import { DEFAULT_MINUTES, formatSlot, parseDbTime, stepSlot, toDbTime } from '@/lib/reminders';
 import { useProfile, useUpdateProfile } from '@/lib/useProfile';
 import { useSession } from '@/lib/useSession';
-import { currentPushSupport, subscribeThisDevice, unsubscribeAllDevices } from '@/lib/webPush';
+import { currentLocalDate } from '@/lib/useToday';
+import {
+  currentPushSupport,
+  hasPendingTaskReminders,
+  subscribeThisDevice,
+  unsubscribeAllDevices,
+} from '@/lib/webPush';
 
 const card = 'rounded-3xl border-2 border-b-[6px] border-line bg-white p-5';
 const SAVE_DELAY_MS = 700; // stepping the time saves once, after the last tap
@@ -31,16 +37,21 @@ export function ReminderCard() {
   const [problem, setProblem] = useState<Problem>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   if (support === 'unsupported') return null;
   if (support === 'needsHomeScreen') {
     return (
       <View className={`${card} gap-1`}>
         <Text className="text-start font-extrabold text-lg text-ink">{t('reminders.title')}</Text>
-        <Text className="text-start font-semibold text-sm text-muted">{t('reminders.iosHint')}</Text>
+        <Text className="text-start font-semibold text-sm text-muted">
+          {t('reminders.iosHint')}
+        </Text>
       </View>
     );
   }
@@ -62,7 +73,10 @@ export function ReminderCard() {
         await update.mutateAsync({ reminder_time: toDbTime(shown) });
       } else {
         if (timer.current) clearTimeout(timer.current);
-        await unsubscribeAllDevices(uid);
+        // Task reminders (2A) use the same devices: keep them while one is still ahead.
+        if (!(await hasPendingTaskReminders(uid, currentLocalDate()))) {
+          await unsubscribeAllDevices(uid);
+        }
         await update.mutateAsync({ reminder_time: null });
         setMinutes(null);
       }
@@ -113,7 +127,9 @@ export function ReminderCard() {
 
       {on && (
         <View className="flex-row items-center gap-2">
-          <Text className="flex-1 text-start font-bold text-base text-[#4A554F]">{t('reminders.time')}</Text>
+          <Text className="flex-1 text-start font-bold text-base text-[#4A554F]">
+            {t('reminders.time')}
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('reminders.earlier')}
@@ -141,7 +157,10 @@ export function ReminderCard() {
       )}
 
       {problem && (
-        <Text accessibilityLiveRegion="polite" className="text-start font-bold text-sm text-amber-dark">
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-start font-bold text-sm text-amber-dark"
+        >
           {t(`reminders.${problem}`)}
         </Text>
       )}

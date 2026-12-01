@@ -1,4 +1,4 @@
-// Groo service worker: only the morning reminder (web push). No caching, no offline mode.
+// Groo service worker: web push only (morning reminder + task reminders). No caching, no offline mode.
 // Payload from supabase/functions/send-reminders: { title, body, url, tag, lang }.
 
 self.addEventListener('install', () => self.skipWaiting());

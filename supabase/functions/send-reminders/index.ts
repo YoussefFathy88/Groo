@@ -1,4 +1,5 @@
-// send-reminders: the morning reminder (2026-11-29, D3A + S1A/S2A/S5A, docs/server-plan.md).
+// send-reminders: the morning reminder (2026-11-29, D3A + S1A/S2A/S5A, docs/server-plan.md)
+// and task reminders (2026-12-01, 2A: one push per task at its day + time).
 // Called every 15 minutes by pg_cron through pg_net (private.invoke_send_reminders), with a
 // shared secret. Not reachable by app users: verify_jwt is off, the secret is the gate.
 //
@@ -15,7 +16,7 @@ import { pickServiceKey } from '../_shared/serviceKey.ts';
 import webpush from 'npm:web-push@3.6.7';
 
 import { isPushEndpoint } from './endpoint.ts';
-import { buildReminder, type DueHabit, type DueTask } from './message.ts';
+import { buildReminder, buildTaskReminder, type DueHabit, type DueTask, type ReminderMessage } from './message.ts';
 
 type Subscription = { endpoint: string; p256dh: string; auth: string };
 type DueRow = {
@@ -26,11 +27,19 @@ type DueRow = {
   tasks: DueTask[];
   subscriptions: Subscription[] | null;
 };
+type DueTaskReminder = {
+  task_id: string;
+  user_id: string;
+  locale: string;
+  title: string;
+  subscriptions: Subscription[] | null;
+};
 type PushError = { statusCode?: number };
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const SECRET = env('REMINDERS_SECRET');
 const TTL_SECONDS = 4 * 60 * 60; // a morning reminder is useless after a few hours
+const TASK_TTL_SECONDS = 2 * 60 * 60; // a task reminder is for that moment
 const PARALLEL = 10;
 
 let vapidReady = false;
@@ -87,35 +96,38 @@ Deno.serve(async (req) => {
   const due = (data ?? []) as DueRow[];
 
   const stats = { due: due.length, sent: 0, nothingToDo: 0, removed: 0, failed: 0, badEndpoint: 0 };
+  const taskStats = { due: 0, sent: 0, removed: 0, failed: 0, badEndpoint: 0 };
   const done: string[] = []; // users to mark as reminded today
   const previews: unknown[] = [];
 
-  await eachLimited(due, PARALLEL, async (user) => {
-    const message = buildReminder(user.locale, user.habits ?? [], user.tasks ?? []);
-    if (!message) {
-      stats.nothingToDo++;
-      done.push(user.user_id); // all done already: no push, and no retry later today
-      return;
-    }
+  /**
+   * Send one payload to every device of a user. True when no retry is needed (at least one
+   * device accepted it, or a device turned out to be gone). Only transient failures on every
+   * device return false, so the next run (inside the 2-hour window) tries again.
+   */
+  const sendToDevices = async (
+    subs: Subscription[] | null,
+    message: ReminderMessage,
+    options: { TTL: number; urgency: 'normal'; topic: string },
+    counts: { sent: number; removed: number; failed: number; badEndpoint: number },
+    preview: Record<string, unknown>,
+  ): Promise<boolean> => {
     const payload = JSON.stringify(message);
-    let settled = false; // true when no retry is needed (sent, or the device is gone)
-
-    for (const sub of user.subscriptions ?? []) {
+    let settled = false;
+    for (const sub of subs ?? []) {
       // The DB only accepts known push services; check again so a bad row never gets a POST.
       if (!isPushEndpoint(sub.endpoint)) {
-        stats.badEndpoint++;
+        counts.badEndpoint++;
         if (!dryRun) await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
         continue;
       }
       const target = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } };
-      const options = { TTL: TTL_SECONDS, urgency: 'normal' as const, topic: 'daily-reminder' };
 
       if (dryRun) {
         try {
           const details = webpush.generateRequestDetails(target, payload, options);
           previews.push({
-            user_id: user.user_id,
-            local_date: user.local_date,
+            ...preview,
             message,
             request: {
               method: details.method,
@@ -125,14 +137,14 @@ Deno.serve(async (req) => {
             },
           });
         } catch (e) {
-          previews.push({ user_id: user.user_id, message, error: String((e as Error).message ?? e) });
+          previews.push({ ...preview, message, error: String((e as Error).message ?? e) });
         }
         continue;
       }
 
       try {
         await webpush.sendNotification(target, payload, options);
-        stats.sent++;
+        counts.sent++;
         settled = true;
         await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).eq('endpoint', sub.endpoint);
       } catch (e) {
@@ -140,17 +152,28 @@ Deno.serve(async (req) => {
         if (status === 404 || status === 410) {
           // The browser unsubscribed or the push service dropped it: forget this device.
           await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
-          stats.removed++;
+          counts.removed++;
           settled = true;
         } else {
-          stats.failed++;
+          counts.failed++;
           console.error('push failed', status ?? 'no status');
         }
       }
     }
-    // Only transient failures on every device leave the user unmarked, so the next run
-    // (inside the 2-hour window) tries again.
-    if (settled) done.push(user.user_id);
+    return settled;
+  };
+
+  // 1. Morning reminders.
+  await eachLimited(due, PARALLEL, async (user) => {
+    const message = buildReminder(user.locale, user.habits ?? [], user.tasks ?? []);
+    if (!message) {
+      stats.nothingToDo++;
+      done.push(user.user_id); // all done already: no push, and no retry later today
+      return;
+    }
+    const options = { TTL: TTL_SECONDS, urgency: 'normal' as const, topic: 'daily-reminder' };
+    const preview = { kind: 'daily', user_id: user.user_id, local_date: user.local_date };
+    if (await sendToDevices(user.subscriptions, message, options, stats, preview)) done.push(user.user_id);
   });
 
   if (!dryRun && done.length > 0) {
@@ -158,5 +181,26 @@ Deno.serve(async (req) => {
     if (markError) console.error('mark_reminded failed', markError.code, markError.message);
   }
 
-  return json(200, dryRun ? { dryRun, ...stats, previews } : stats);
+  // 2. Task reminders (2A): one push per task, whether or not the morning reminder is on.
+  const { data: taskData, error: taskError } = await db.rpc('task_reminders_due');
+  if (taskError) {
+    console.error('task_reminders_due failed', taskError.code, taskError.message);
+  } else {
+    const dueTasks = (taskData ?? []) as DueTaskReminder[];
+    taskStats.due = dueTasks.length;
+    const sentTasks: string[] = [];
+    await eachLimited(dueTasks, PARALLEL, async (task) => {
+      const message = buildTaskReminder(task.locale, task.task_id, task.title);
+      // Topic: max 32 URL-safe chars; the uuid without dashes is exactly 32 hex digits.
+      const options = { TTL: TASK_TTL_SECONDS, urgency: 'normal' as const, topic: task.task_id.replace(/-/g, '') };
+      const preview = { kind: 'task', user_id: task.user_id, task_id: task.task_id };
+      if (await sendToDevices(task.subscriptions, message, options, taskStats, preview)) sentTasks.push(task.task_id);
+    });
+    if (!dryRun && sentTasks.length > 0) {
+      const { error: markError } = await db.rpc('mark_task_reminded', { p_task_ids: sentTasks });
+      if (markError) console.error('mark_task_reminded failed', markError.code, markError.message);
+    }
+  }
+
+  return json(200, dryRun ? { dryRun, ...stats, tasks: taskStats, previews } : { ...stats, tasks: taskStats });
 });

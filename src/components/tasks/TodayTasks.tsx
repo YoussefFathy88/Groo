@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import type { LocalDate } from '@/lib/dates';
 import { tasksForDay } from '@/lib/tasks';
+import { dayPatch } from '@/lib/taskReminders';
 import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
 
 import { TaskAddInput } from './TaskAddInput';
@@ -66,7 +67,8 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
         task={editing}
         today={today}
         onRename={(title) => editing && update.mutate({ id: editing.id, patch: { title } })}
-        onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: { due_date: day } })}
+        onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: dayPatch(day) })}
+        onSetReminder={(id, patch) => update.mutate({ id, patch })}
         onSetNote={(id, note) => update.mutate({ id, patch: { note } })}
         onDelete={() => {
           if (editing) remove.mutate(editing.id);

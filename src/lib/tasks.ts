@@ -10,6 +10,8 @@ export type Task = {
   done_at: string | null; // ISO timestamp
   /** Private plain-text note (1A, 2026-12-01). null = no note. */
   note: string | null;
+  /** Reminder time on the task's day, "HH:MM:SS" (2A, 2026-12-01). null = no reminder. */
+  remind_at: string | null;
   created_at: string; // ISO timestamp
 };
 
@@ -124,7 +126,7 @@ export function withTask(tasks: readonly Task[] | undefined, task: Task): Task[]
 export function patchTask(
   tasks: readonly Task[] | undefined,
   id: string,
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note'>>,
+  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at'>>,
 ): Task[] {
   return (tasks ?? []).map((t) => (t.id === id ? { ...t, ...patch } : t));
 }

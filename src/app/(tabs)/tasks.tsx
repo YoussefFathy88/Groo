@@ -12,6 +12,7 @@ import { formatNumber, isRTL, type Language } from '@/i18n/language';
 import { addDayDate, type AddDay, groupTasks, nextAddDay, type Task } from '@/lib/tasks';
 import { useGroups } from '@/lib/useGroups';
 import { saveErrorKey } from '@/lib/useHabits';
+import { dayPatch } from '@/lib/taskReminders';
 import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
 
@@ -168,7 +169,8 @@ export default function Tasks() {
           task={editing}
           today={today}
           onRename={(title) => editing && update.mutate({ id: editing.id, patch: { title } })}
-          onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: { due_date: day } })}
+          onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: dayPatch(day) })}
+          onSetReminder={(id, patch) => update.mutate({ id, patch })}
           onSetNote={(id, note) => update.mutate({ id, patch: { note } })}
           onDelete={() => {
             if (editing) remove.mutate(editing.id);

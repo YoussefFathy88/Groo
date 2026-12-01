@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import type { LocalDate } from '@/lib/dates';
+import { formatSlot, parseDbTime } from '@/lib/reminders';
 import { dueLabel, formatShortDay, type Task } from '@/lib/tasks';
 
 type Props = {
@@ -22,6 +23,8 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const done = task.done_at !== null;
   const label = dueLabel(task, today);
+  const remind = done ? null : parseDbTime(task.remind_at);
+  const remindText = remind === null ? null : formatSlot(remind, lang);
   const hint =
     done || label.kind === 'none'
       ? null
@@ -44,7 +47,8 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
         accessibilityState={{ checked: done }}
         accessibilityLabel={
           t(done ? 'tasks.taskLabelDone' : 'tasks.taskLabel', { title: task.title }) +
-          (task.note ? `, ${t('tasks.hasNote')}` : '')
+          (task.note ? `, ${t('tasks.hasNote')}` : '') +
+          (remindText ? `, ${t('tasks.reminder.at', { time: remindText })}` : '')
         }
         accessibilityHint={t(done ? 'tasks.tapHintUndo' : 'tasks.tapHint')}
         onPress={onToggle}
@@ -65,6 +69,18 @@ export function TaskRow({ task, today, hints, onToggle, onEdit, menu }: Props) {
         </Text>
         {/* Small, quiet hint that a private note exists; open it with "⋯" / long-press. */}
         {task.note ? <Icon name="notes" color="#9AA39E" size={18} strokeWidth={2.2} /> : null}
+        {/* Reminder time, same quiet grey: a small bell + the time (open tasks only). */}
+        {remindText && (
+          <View className="flex-row items-center gap-0.5">
+            <Icon name="bell" color="#9AA39E" size={16} strokeWidth={2.4} />
+            <Text
+              className="font-bold text-sm text-muted"
+              style={{ writingDirection: lang === 'ar' ? 'rtl' : 'ltr' }}
+            >
+              {remindText}
+            </Text>
+          </View>
+        )}
         {hint && (
           <Text
             className={`font-bold text-sm ${hint.amber ? 'rounded-lg bg-banner px-2 text-[#7A5A12]' : 'text-muted'}`}

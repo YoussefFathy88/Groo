@@ -47,3 +47,33 @@ export function buildReminder(
     tag: 'groo-daily-reminder', // a newer reminder replaces an unread older one
   };
 }
+
+// Task reminder (2026-12-01, 2A) ------------------------------------------------------------
+
+export const TASK_TITLE_MAX = 80;
+
+/** Trim a task title for a notification title (by characters, never splitting an emoji). */
+export function shortTitle(title: string, max = TASK_TITLE_MAX): string {
+  const chars = Array.from(title.trim());
+  return chars.length <= max ? chars.join('') : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+/**
+ * The notification for one task reminder: the task text as the title, a friendly line as the
+ * body. Never the task note. Tapping opens the Tasks tab. One tag per task, so two reminders
+ * never replace each other.
+ */
+export function buildTaskReminder(
+  locale: string | null | undefined,
+  taskId: string,
+  title: string,
+): ReminderMessage {
+  const lang = locale === 'en' ? 'en' : 'ar';
+  return {
+    lang,
+    title: shortTitle(title) || 'Groo',
+    body: lang === 'ar' ? 'فكّرتك بالمهمة دي. يلا نخلّصها!' : "Here's your task reminder. You've got this!",
+    url: '/tasks',
+    tag: `groo-task-${taskId}`,
+  };
+}

@@ -10,6 +10,8 @@ import { formatDay } from '@/lib/logging';
 import { cleanNote, NOTE_MAX, noteChanged, noteDirection } from '@/lib/notes';
 import { cleanTitle, TITLE_MAX, type Task } from '@/lib/tasks';
 
+import { type ReminderPatch, TaskReminderRow } from './TaskReminderRow';
+
 type Props = {
   task: Task | null;
   today: LocalDate;
@@ -17,6 +19,8 @@ type Props = {
   onSetDay: (day: LocalDate | null) => void;
   /** Save the task's note (null = no note). Takes the id so a late save never hits another task. */
   onSetNote: (id: string, note: string | null) => void;
+  /** Save the reminder time (and a picked day). Takes the id, like the note. */
+  onSetReminder: (id: string, patch: ReminderPatch) => void;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -30,7 +34,7 @@ type BodyProps = Omit<Props, 'onSetNote'> & {
 const chip = 'min-h-12 justify-center rounded-[14px] border-2 px-3.5';
 
 /**
- * Long-press / "⋯" sheet for a task: rename, set / clear the day, a private note, delete
+ * Long-press / "⋯" sheet for a task: rename, set / clear the day, a reminder time, a private note, delete
  * (one-line confirm). The note saves by itself when its box loses focus and when the sheet
  * closes (Close button, tap outside, back), so there is no extra Save step.
  */
@@ -74,6 +78,7 @@ function TaskSheetBody({
   today,
   onRename,
   onSetDay,
+  onSetReminder,
   onDelete,
   onClose,
   onNoteInput,
@@ -223,6 +228,8 @@ function TaskSheetBody({
           </Pressable>
         </View>
       </View>
+
+      <TaskReminderRow task={task} today={today} onSet={onSetReminder} />
 
       {confirming ? (
         <View
