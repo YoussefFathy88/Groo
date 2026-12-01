@@ -11,7 +11,9 @@ alter table public.tasks
   add column note text
   check (note is null or (note = btrim(note) and char_length(note) between 1 and 2000));
 
--- Same column grants pattern as the other task fields (user_id still never writable).
+-- Same column grants pattern as the other task fields (user_id still never writable). AI clients
+-- may edit a task note like any other task field (decision "Notes (1A)"); only habit notes are
+-- read-only for them (below).
 grant insert (note) on public.tasks to authenticated;
 grant update (note) on public.tasks to authenticated;
 

@@ -2,7 +2,7 @@
 -- never read its note. Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(28);
 
 create schema scratch;
 create table scratch.ids (k text primary key, v text not null);
@@ -11,12 +11,14 @@ grant all on scratch.ids to authenticated;
 
 insert into auth.users (id, email) values
   ('61111111-1111-1111-1111-111111111111', 'note-a@test.dev'),
-  ('62222222-2222-2222-2222-222222222222', 'note-b@test.dev');
+  ('62222222-2222-2222-2222-222222222222', 'note-b@test.dev'),
+  ('63333333-3333-3333-3333-333333333333', 'note-c@test.dev');
 
 insert into public.habits (id, user_id, name, icon, daily_target, category_key) values
   ('6aaaaaaa-0000-0000-0000-000000000001', '61111111-1111-1111-1111-111111111111', 'Run', 'run', 1, 'sport'),
   ('6aaaaaaa-0000-0000-0000-000000000002', '61111111-1111-1111-1111-111111111111', 'Read', 'read', 1, null),
-  ('6bbbbbbb-0000-0000-0000-000000000001', '62222222-2222-2222-2222-222222222222', 'Quran', 'book', 1, 'quran');
+  ('6bbbbbbb-0000-0000-0000-000000000001', '62222222-2222-2222-2222-222222222222', 'Quran', 'book', 1, 'quran'),
+  ('6ccccccc-0000-0000-0000-000000000001', '63333333-3333-3333-3333-333333333333', 'Stranger habit', 'run', 1, null);
 
 -- A makes a group, B joins; A shares Run with it.
 set local role authenticated;
@@ -27,6 +29,8 @@ insert into public.group_habits (group_id, habit_id)
   select v::uuid, '6aaaaaaa-0000-0000-0000-000000000001' from scratch.ids where k = 'g';
 set local request.jwt.claims = '{"sub":"62222222-2222-2222-2222-222222222222","role":"authenticated"}';
 select public.join_group((select v from scratch.ids where k = 'code'));
+insert into public.group_habits (group_id, habit_id)
+  select v::uuid, '6bbbbbbb-0000-0000-0000-000000000001' from scratch.ids where k = 'g';
 
 -- ===== A: habit notes CRUD =====
 set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -60,6 +64,13 @@ select throws_ok(
   '42501', null, 'A cannot set user_id (not granted)');
 delete from public.habit_notes where habit_id = '6aaaaaaa-0000-0000-0000-000000000002';
 select is((select count(*)::int from public.habit_notes), 1, 'A can delete own note');
+-- Moving her note onto someone else's habit is refused (a group friend's, then a stranger's).
+select throws_ok(
+  $$ update public.habit_notes set habit_id = '6bbbbbbb-0000-0000-0000-000000000001' where habit_id = '6aaaaaaa-0000-0000-0000-000000000001' $$,
+  '42501', null, 'A cannot move her note onto a group friend''s habit');
+select throws_ok(
+  $$ update public.habit_notes set habit_id = '6ccccccc-0000-0000-0000-000000000001' where habit_id = '6aaaaaaa-0000-0000-0000-000000000001' $$,
+  '42501', null, 'A cannot move her note onto a stranger''s habit');
 
 -- ===== B: friend in the group sees the shared habit but never its note =====
 set local request.jwt.claims = '{"sub":"62222222-2222-2222-2222-222222222222","role":"authenticated"}';
@@ -76,7 +87,8 @@ select throws_ok(
   $$ insert into public.habit_notes (habit_id, note) values ('6aaaaaaa-0000-0000-0000-000000000002', 'on your habit') $$,
   '42501', null, 'B cannot add a note to A''s habit');
 
--- ===== A through an AI client (client_id claim): read only =====
+-- ===== A through an AI client (client_id claim): habit notes are read only for AI =====
+-- (Task notes are a plain task column: AI clients may edit them like other task fields.)
 set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","client_id":"test-client"}';
 select is((select note from public.habit_notes where habit_id = '6aaaaaaa-0000-0000-0000-000000000001'),
   '6 km now', 'AI client can read own note; B''s attempts changed nothing');

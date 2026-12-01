@@ -54,8 +54,7 @@
       "title": "Note",
       "hint": "Only you can see this, even on a shared habit.",
       "placeholder": "Write anything that helps you with this habit",
-      "close": "Done",
-      "tooLong": "Keep the note under 2000 characters."
+      "close": "Done"
     }
   }
 }

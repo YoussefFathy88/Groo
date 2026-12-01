@@ -86,7 +86,6 @@ function TaskSheetBody({
   const [tooLong, setTooLong] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState(task.note ?? '');
-  const [noteTooLong, setNoteTooLong] = useState(false);
 
   const day = task.due_date;
   const tomorrow = addDays(today, 1);
@@ -172,7 +171,6 @@ function TaskSheetBody({
             onNoteInput(raw);
           }}
           onBlur={() => {
-            setNoteTooLong(!cleanNote(note).ok);
             onNoteCommit();
           }}
           placeholder={t('tasks.sheet.notePlaceholder')}
@@ -183,14 +181,6 @@ function TaskSheetBody({
           style={{ writingDirection: noteDirection(lang) }}
           className="max-h-[200px] min-h-[96px] rounded-2xl border-2 border-line bg-white px-3.5 py-3 text-start font-semibold text-base text-ink focus:border-green"
         />
-        {noteTooLong && (
-          <Text
-            accessibilityLiveRegion="polite"
-            className="text-start font-bold text-sm text-[#7A5A12]"
-          >
-            {t('tasks.noteTooLong')}
-          </Text>
-        )}
       </View>
 
       <View className="gap-2">

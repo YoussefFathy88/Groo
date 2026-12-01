@@ -48,7 +48,6 @@
       "note": "Note",
       "notePlaceholder": "Add a note (optional)"
     },
-    "hasNote": "Has a note",
-    "noteTooLong": "Keep the note under 2000 characters."
+    "hasNote": "Has a note"
   }
 }
