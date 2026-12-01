@@ -49,4 +49,5 @@ Stack, code, data, and testing rules: `.claude/rules/engineering.md` (auto-loade
 - Vertical slices: one feature end to end (UI + logic + data) before the next.
 - Small commits, one feature per branch, clear messages.
 - After each slice: typecheck, lint, tests. Report results honestly, including failures.
+- Every feature passes the gate: Developer builds → a second agent tests → a fresh third agent reviews → fix and repeat until green (steps in `.claude/rules/collaboration.md`; in Claude: sub-agents + worktrees).
 - UI: design first (design brief + /design), Joee approves, then build. Save approved designs in `docs/designs/`.
