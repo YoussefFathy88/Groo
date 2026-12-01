@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { Sheet } from '@/components/Sheet';
 import { isRTL, type Language } from '@/i18n/language';
 import { addDays, type LocalDate } from '@/lib/dates';
 import { formatDay } from '@/lib/logging';
+import { cleanNote, NOTE_MAX, noteChanged, noteDirection } from '@/lib/notes';
 import { cleanTitle, TITLE_MAX, type Task } from '@/lib/tasks';
 
 type Props = {
@@ -14,18 +15,56 @@ type Props = {
   today: LocalDate;
   onRename: (title: string) => void;
   onSetDay: (day: LocalDate | null) => void;
+  /** Save the task's note (null = no note). Takes the id so a late save never hits another task. */
+  onSetNote: (id: string, note: string | null) => void;
   onDelete: () => void;
   onClose: () => void;
 };
 
+type BodyProps = Omit<Props, 'onSetNote'> & {
+  task: Task;
+  onNoteInput: (raw: string) => void;
+  onNoteCommit: () => void;
+};
+
 const chip = 'min-h-12 justify-center rounded-[14px] border-2 px-3.5';
 
-/** Long-press sheet for a task: rename, set / clear the day, delete (one-line confirm). */
-export function TaskSheet({ task, onClose, ...rest }: Props) {
+/**
+ * Long-press / "⋯" sheet for a task: rename, set / clear the day, a private note, delete
+ * (one-line confirm). The note saves by itself when its box loses focus and when the sheet
+ * closes (Close button, tap outside, back), so there is no extra Save step.
+ */
+export function TaskSheet({ task, onClose, onSetNote, ...rest }: Props) {
+  // The note as typed, with the task it belongs to (only ever saved for that same task).
+  const pending = useRef<{ id: string; raw: string } | null>(null);
+
+  const commitNote = () => {
+    const p = pending.current;
+    if (!task || !p || p.id !== task.id || !noteChanged(p.raw, task.note)) return;
+    const check = cleanNote(p.raw);
+    if (check.ok) onSetNote(task.id, check.note);
+  };
+  const close = () => {
+    commitNote();
+    pending.current = null;
+    onClose();
+  };
+
   return (
-    <Sheet visible={task !== null} onClose={onClose}>
-      {/* Keyed by id: the name box and the confirm reset when another task opens. */}
-      {task && <TaskSheetBody key={task.id} task={task} onClose={onClose} {...rest} />}
+    <Sheet visible={task !== null} onClose={close}>
+      {/* Keyed by id: the name box, note and the confirm reset when another task opens. */}
+      {task && (
+        <TaskSheetBody
+          key={task.id}
+          task={task}
+          onClose={close}
+          onNoteInput={(raw) => {
+            pending.current = { id: task.id, raw };
+          }}
+          onNoteCommit={commitNote}
+          {...rest}
+        />
+      )}
     </Sheet>
   );
 }
@@ -37,13 +76,17 @@ function TaskSheetBody({
   onSetDay,
   onDelete,
   onClose,
-}: Props & { task: Task }) {
+  onNoteInput,
+  onNoteCommit,
+}: BodyProps) {
   const { t, i18n } = useTranslation();
   const lang = (i18n.language === 'en' ? 'en' : 'ar') as Language;
   const flip = isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined;
   const [draft, setDraft] = useState(task.title);
   const [tooLong, setTooLong] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [note, setNote] = useState(task.note ?? '');
+  const [noteTooLong, setNoteTooLong] = useState(false);
 
   const day = task.due_date;
   const tomorrow = addDays(today, 1);
@@ -113,6 +156,39 @@ function TaskSheetBody({
             className="text-start font-bold text-sm text-[#7A5A12]"
           >
             {t('tasks.tooLong')}
+          </Text>
+        )}
+      </View>
+
+      <View className="gap-1">
+        <Text className="text-start font-extrabold text-[15px] text-ink">
+          {t('tasks.sheet.note')}
+        </Text>
+        <TextInput
+          accessibilityLabel={t('tasks.sheet.note')}
+          value={note}
+          onChangeText={(raw) => {
+            setNote(raw);
+            onNoteInput(raw);
+          }}
+          onBlur={() => {
+            setNoteTooLong(!cleanNote(note).ok);
+            onNoteCommit();
+          }}
+          placeholder={t('tasks.sheet.notePlaceholder')}
+          placeholderTextColor="#9AA39E"
+          multiline
+          maxLength={NOTE_MAX}
+          textAlignVertical="top"
+          style={{ writingDirection: noteDirection(lang) }}
+          className="max-h-[200px] min-h-[96px] rounded-2xl border-2 border-line bg-white px-3.5 py-3 text-start font-semibold text-base text-ink focus:border-green"
+        />
+        {noteTooLong && (
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-start font-bold text-sm text-[#7A5A12]"
+          >
+            {t('tasks.noteTooLong')}
           </Text>
         )}
       </View>

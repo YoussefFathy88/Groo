@@ -8,6 +8,8 @@ export type Task = {
   title: string;
   due_date: LocalDate | null;
   done_at: string | null; // ISO timestamp
+  /** Private plain-text note (1A, 2026-12-01). null = no note. */
+  note: string | null;
   created_at: string; // ISO timestamp
 };
 
@@ -122,7 +124,7 @@ export function withTask(tasks: readonly Task[] | undefined, task: Task): Task[]
 export function patchTask(
   tasks: readonly Task[] | undefined,
   id: string,
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at'>>,
+  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note'>>,
 ): Task[] {
   return (tasks ?? []).map((t) => (t.id === id ? { ...t, ...patch } : t));
 }

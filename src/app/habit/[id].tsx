@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'r
 import { FixCountSheet } from '@/components/FixCountSheet';
 import { Flame, Star } from '@/components/Flame';
 import { HabitCalendar } from '@/components/HabitCalendar';
+import { HabitNoteSheet } from '@/components/HabitNoteSheet';
 import { HabitSettings } from '@/components/HabitSettings';
 import { Icon } from '@/components/Icon';
 import { IconBox } from '@/components/IconBox';
@@ -24,6 +25,7 @@ import { clampCount, formatDay, tapResult } from '@/lib/logging';
 import { goodWeeksByHabit, habitStartDate, streaksByHabit } from '@/lib/history';
 import { habitDisplayName } from '@/lib/habits';
 import { useHistory, useSetCount } from '@/lib/useCheckIns';
+import { useHabitNote, useSaveHabitNote } from '@/lib/useHabitNote';
 import { useDeleteHabit, useUpdateHabit } from '@/lib/useHabitSettings';
 import { saveErrorKey, useHabits } from '@/lib/useHabits';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
@@ -60,6 +62,12 @@ export default function HabitDetail() {
   const setCount = useSetCount({ onError: showError });
   const update = useUpdateHabit({ onError: showError });
   const remove = useDeleteHabit({ onError: showError });
+  const note = useHabitNote(habit?.id);
+  const saveNote = useSaveHabitNote({ onError: showError });
+  const [noteOpen, setNoteOpen] = useState(false);
+  const hasNote = !!note.data;
+  // Wait for the saved note, so typing never overwrites one that did not load.
+  const canOpenNote = !!habit && !habit.id.startsWith('temp-') && note.isSuccess;
 
   const rows = history.data;
   const done = useMemo(() => (rows && habit ? doneDays(rows, habit.id) : null), [rows, habit]);
@@ -132,6 +140,24 @@ export default function HabitDetail() {
           </Text>
         )}
       </View>
+      {habit && (
+        // Private note: tinted when one exists, outline when empty. Opens a sheet (1A).
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(hasNote ? 'habit.note.openHasNote' : 'habit.note.open')}
+          accessibilityState={{ disabled: !canOpenNote }}
+          disabled={!canOpenNote}
+          onPress={() => setNoteOpen(true)}
+          className={`h-12 w-12 items-center justify-center rounded-2xl border-2 border-b-[5px] active:translate-y-0.5 ${hasNote ? 'border-green-line bg-green-tint' : 'border-line bg-white'} ${canOpenNote ? '' : 'opacity-50'}`}
+        >
+          <Icon
+            name="notes"
+            color={hasNote ? '#157A42' : '#6B7570'}
+            size={22}
+            strokeWidth={hasNote ? 2.6 : 2.2}
+          />
+        </Pressable>
+      )}
     </View>
   );
 
@@ -279,6 +305,12 @@ export default function HabitDetail() {
           })
         }
         onClose={() => setFixDate(null)}
+      />
+      <HabitNoteSheet
+        visible={noteOpen}
+        note={note.data ?? null}
+        onSave={(text) => saveNote.mutate({ habitId: habit.id, note: text })}
+        onClose={() => setNoteOpen(false)}
       />
     </View>
   );
