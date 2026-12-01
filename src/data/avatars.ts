@@ -1,4 +1,4 @@
-// The 20 ready-made avatars (decided 2026-10-10). Files: assets/avatars/*.svg, made by
+// The 24 ready-made avatars (20 decided 2026-10-10, 4 cap ones 2026-12-01). Files: assets/avatars/*.svg, made by
 // scripts/generate-avatars.mjs. The SVG text is bundled in avatarSvgs.ts so web and native
 // render the same way with SvgXml. profiles.avatar stores the key ('' = default initial).
 import { validAvatarKey } from '@/lib/profile';

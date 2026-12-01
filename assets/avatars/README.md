@@ -1,6 +1,8 @@
 # Groo avatars
 
-20 ready-made avatars `a01` to `a20` (boys and girls, hijab, curly hair, beards, mixed skin tones).
+24 ready-made avatars `a01` to `a24` (boys and girls, hijab, curly hair, beards, mixed skin tones).
+`a21` to `a24` (added 2026-12-01) wear a baseball cap: Avataaars has no cap, so the cap is drawn by us
+on top of the Avataaars avatar (`drawCap` in the generator script, same flat style).
 
 - Design: "Avataaars" by Pablo Stanley (free for personal and commercial use).
 - Generated with DiceBear (`@dicebear/core`, `@dicebear/collection`, MIT licence) by

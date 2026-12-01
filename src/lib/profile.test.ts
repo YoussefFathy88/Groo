@@ -38,9 +38,9 @@ describe('resolveLanguage', () => {
 });
 
 describe('avatars', () => {
-  it('has 20 unique avatars with real SVG', () => {
-    expect(AVATAR_KEYS).toHaveLength(20);
-    expect(new Set(AVATAR_KEYS).size).toBe(20);
+  it('has 24 unique avatars with real SVG', () => {
+    expect(AVATAR_KEYS).toHaveLength(24);
+    expect(new Set(AVATAR_KEYS).size).toBe(24);
     for (const key of AVATAR_KEYS) expect(avatarSvg(key)).toMatch(/^<svg /);
   });
   it('falls back for empty or unknown keys', () => {
