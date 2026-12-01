@@ -1,0 +1,22 @@
+{
+  "progress": {
+    "title": "My progress",
+    "menuHint": "See how often you showed up",
+    "back": "Back",
+    "week": "Week",
+    "month": "Month",
+    "year": "Year",
+    "prev": "Previous",
+    "next": "Next",
+    "loggedDays": "Days you showed up",
+    "habits": "Your habits",
+    "daysDone": "{{done}} of {{days}} days",
+    "noDays": "Not started yet",
+    "noHabits": "Add a habit and your progress will show up here.",
+    "addHabit": "Add a habit",
+    "limited": "We only keep the last 400 days here, so older days are not shown.",
+    "dayLogged": "{{date}}: you showed up",
+    "dayNotLogged": "{{date}}: nothing logged",
+    "openHabit": "{{name}}, {{percent}} percent of days"
+  }
+}
