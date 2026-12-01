@@ -53,8 +53,10 @@ export function useDeleteHabit({ onError }: { onError?: (error: unknown) => void
   const HABITS_KEY = habitsKey(userId);
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from('habits').delete().eq('id', id);
+      const { data, error } = await supabase.from('habits').delete().eq('id', id).select('id');
       if (error) throw error;
+      // RLS hides rows you may not change: zero rows back means nothing was deleted.
+      if (!data || data.length === 0) throw new Error('not deleted');
     },
     onError: (error) => onError?.(error),
     onSuccess: (_data, id) => {

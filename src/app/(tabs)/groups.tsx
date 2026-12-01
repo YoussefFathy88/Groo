@@ -259,6 +259,16 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
               </Pressable>
             );
           })}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('groups.newGroup')}
+            onPress={onNew}
+            className="min-h-12 min-w-12 items-center justify-center rounded-xl border-2 border-dashed border-green-line bg-green-tint px-2.5"
+          >
+            <Icon name="plus" color="#157A42" size={20} strokeWidth={2.8} />
+          </Pressable>
+        </ScrollView>
+        <View className="flex-row items-center gap-1.5">
           {isOwner && (
             <Pressable
               accessibilityRole="button"
@@ -269,21 +279,13 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
               <Icon name="pen" color="#157A42" size={20} strokeWidth={2.6} />
             </Pressable>
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('groups.newGroup')}
-            onPress={onNew}
-            className="min-h-12 min-w-12 items-center justify-center rounded-xl border-2 border-dashed border-green-line bg-green-tint px-2.5"
-          >
-            <Icon name="plus" color="#157A42" size={20} strokeWidth={2.8} />
-          </Pressable>
-        </ScrollView>
-        <Btn
-          kind="secondary"
-          icon="invite"
-          label={t('groups.invite.button')}
-          onPress={() => setInviting(true)}
-        />
+          <Btn
+            kind="secondary"
+            icon="invite"
+            label={t('groups.invite.button')}
+            onPress={() => setInviting(true)}
+          />
+        </View>
       </View>
 
       <ReactionsBanner today={today} />

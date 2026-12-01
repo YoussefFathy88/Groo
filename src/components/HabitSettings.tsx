@@ -144,12 +144,12 @@ export function HabitSettings({ habit, onSave, onDelete, minTarget, deleting = f
       {confirming ? (
         <View
           accessibilityLiveRegion="polite"
-          className="gap-3 rounded-2xl border-2 border-[#F2B8B5] bg-[#FDECEA] p-4"
+          className="gap-3 rounded-2xl border-2 border-red-line bg-red-tint p-4"
         >
-          <Text className="text-start font-extrabold text-base text-[#9B2C2C]">
+          <Text className="text-start font-extrabold text-base text-red-dark">
             {t('habit.deleteAsk', { name: habitDisplayName(habit, lang) })}
           </Text>
-          <Text className="text-start font-semibold text-sm text-[#9B2C2C]">{t('habit.deleteBody')}</Text>
+          <Text className="text-start font-semibold text-sm text-red-dark">{t('habit.deleteBody')}</Text>
           <View className="flex-row gap-2">
             <Pressable
               accessibilityRole="button"
@@ -164,7 +164,7 @@ export function HabitSettings({ habit, onSave, onDelete, minTarget, deleting = f
               disabled={deleting}
               accessibilityState={{ disabled: deleting }}
               onPress={onDelete}
-              className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#C0392B] bg-[#C0392B] active:translate-y-0.5"
+              className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-red bg-red active:translate-y-0.5"
             >
               <Text className="font-extrabold text-base text-white">{t('habit.deleteYes')}</Text>
             </Pressable>
@@ -176,9 +176,9 @@ export function HabitSettings({ habit, onSave, onDelete, minTarget, deleting = f
           accessibilityState={{ disabled: saving }}
           disabled={saving}
           onPress={() => setConfirming(true)}
-          className="min-h-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#F2B8B5] bg-white active:translate-y-0.5"
+          className="min-h-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-red-line bg-white active:translate-y-0.5"
         >
-          <Text className="font-extrabold text-base text-[#C0392B]">{t('habit.delete')}</Text>
+          <Text className="font-extrabold text-base text-red">{t('habit.delete')}</Text>
         </Pressable>
       )}
     </View>

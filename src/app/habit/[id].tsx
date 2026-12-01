@@ -218,7 +218,7 @@ export default function HabitDetail() {
       minTarget={minDailyTarget(done)}
       deleting={remove.isPending}
       // Wait for the save: on failure we stay here and show the error.
-      onDelete={() => remove.mutate(habit.id, { onSuccess: close })}
+      onDelete={() => !remove.isPending && remove.mutate(habit.id, { onSuccess: close })}
     />
   );
 

@@ -8,6 +8,7 @@ module.exports = {
       colors: {
         green: { DEFAULT: '#15A655', dark: '#157A42', tint: '#E8F7EE', line: '#A9E3C0' },
         amber: { DEFAULT: '#EE9603', dark: '#C97C00', ink: '#2A1A00' },
+        red: { DEFAULT: '#C0392B', line: '#F2B8B5', tint: '#FDECEA', dark: '#9B2C2C' },
         ink: '#1F2A24',
         muted: '#6B7570',
         line: '#E5E5E5',
