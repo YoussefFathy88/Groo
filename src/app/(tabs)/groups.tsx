@@ -14,6 +14,7 @@ import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 import { CreateJoinSheet, type CreateJoinMode } from '@/components/groups/CreateJoinSheet';
 import { EveryoneCelebration } from '@/components/groups/EveryoneCelebration';
 import { InviteSheet } from '@/components/groups/InviteSheet';
+import { RenameGroupSheet } from '@/components/groups/RenameGroupSheet';
 import { MemberList } from '@/components/groups/MemberList';
 import { Btn, DESKTOP_MIN_WIDTH } from '@/components/groups/parts';
 import { ReactionsBanner } from '@/components/groups/ReactionsBanner';
@@ -135,7 +136,7 @@ function EmptyGroups({ onPick }: { onPick: (m: CreateJoinMode) => void }) {
         <Pressable
           accessibilityRole="button"
           onPress={() => onPick('join')}
-          className="min-h-14 flex-row items-center justify-center gap-2 rounded-2xl border-2 border-b-[6px] border-line bg-white px-6 active:translate-y-0.5"
+          className="min-h-14 flex-row items-center justify-center gap-2 rounded-2xl border-2 border-b-[6px] border-green-line bg-green-tint px-6 active:translate-y-0.5"
         >
           <Icon name="invite" color="#157A42" size={22} strokeWidth={2.4} />
           <Text className="font-extrabold text-lg text-green-dark">{t('groups.empty.join')}</Text>
@@ -163,6 +164,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   const [tab, setTab] = useState<'today' | 'rank'>('today');
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const { view, data, reactions } = useGroupView(group.id, today);
   const react = useReact(today);
@@ -193,6 +195,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
   }, [everyone, group.id, today]);
 
   const nameOf = (m: MemberCard) => m.name || t('groups.friend');
+  const isOwner = !!view?.cards.find((c) => c.isMe)?.isOwner;
 
   const act = (m: MemberCard) => {
     if (m.action !== 'cheer') return;
@@ -256,6 +259,16 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
               </Pressable>
             );
           })}
+          {isOwner && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('groups.rename.button')}
+              onPress={() => setRenaming(true)}
+              className="h-12 w-12 items-center justify-center rounded-xl border-2 border-green-line bg-green-tint active:translate-y-0.5"
+            >
+              <Icon name="pen" color="#157A42" size={20} strokeWidth={2.6} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('groups.newGroup')}
@@ -366,6 +379,7 @@ function GroupScreen({ group, groups, today, onPick, onNew, onJoin, showToast }:
       )}
 
       <InviteSheet group={inviting ? group : null} onClose={() => setInviting(false)} />
+      <RenameGroupSheet group={renaming ? group : null} onClose={() => setRenaming(false)} />
       <EditSharesSheet group={editing ? group : null} onClose={() => setEditing(false)} />
       <EveryoneCelebration
         visible={celebrate}
@@ -441,9 +455,9 @@ function LeaveGroup({
   }, [confirm]);
   return (
     <View className="flex-row flex-wrap justify-center gap-2 pb-4">
-      <Btn kind="quiet" icon="invite" label={t('groups.empty.join')} onPress={onJoin} />
+      <Btn kind="tint" icon="invite" label={t('groups.empty.join')} onPress={onJoin} />
       <Btn
-        kind="quiet"
+        kind="danger"
         icon="logout"
         label={
           leave.isPending

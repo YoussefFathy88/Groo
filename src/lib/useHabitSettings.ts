@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { Habit } from './habits';
+import { deletedHabitQueryKeys } from './deleteHabit';
 import { habitsKey } from './useHabits';
 import { useUserId } from './useUserId';
 import { supabase } from './supabase';
@@ -42,24 +43,25 @@ export function useUpdateHabit({ onError }: { onError?: (error: unknown) => void
 }
 
 /**
- * Archive a habit: it leaves Today, its check-ins (and points) stay.
- * Not optimistic: the screen waits for the save, so a failure can stay and show the error.
+ * Delete a habit for good (decided 2026-12-01, 4A): its check-ins, group shares and group habits
+ * go with it (cascade in the database). Not optimistic: the screen waits for the delete, so a
+ * failure can stay and show the error. Habits archived earlier stay hidden (queries unchanged).
  */
-export function useArchiveHabit({ onError }: { onError?: (error: unknown) => void } = {}) {
+export function useDeleteHabit({ onError }: { onError?: (error: unknown) => void } = {}) {
   const qc = useQueryClient();
-  const HABITS_KEY = habitsKey(useUserId());
+  const userId = useUserId();
+  const HABITS_KEY = habitsKey(userId);
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('habits')
-        .update({ archived_at: new Date().toISOString() })
-        .eq('id', id);
+      const { error } = await supabase.from('habits').delete().eq('id', id);
       if (error) throw error;
     },
     onError: (error) => onError?.(error),
     onSuccess: (_data, id) => {
       qc.setQueryData<Habit[]>(HABITS_KEY, (old) => old?.filter((h) => h.id !== id));
-      void qc.invalidateQueries({ queryKey: HABITS_KEY });
+      void Promise.all(
+        deletedHabitQueryKeys(userId).map((queryKey) => qc.invalidateQueries({ queryKey })),
+      );
     },
   });
 }

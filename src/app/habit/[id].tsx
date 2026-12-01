@@ -24,7 +24,7 @@ import { clampCount, formatDay, tapResult } from '@/lib/logging';
 import { habitStartDate, streaksByHabit } from '@/lib/history';
 import { habitDisplayName } from '@/lib/habits';
 import { useHistory, useSetCount } from '@/lib/useCheckIns';
-import { useArchiveHabit, useUpdateHabit } from '@/lib/useHabitSettings';
+import { useDeleteHabit, useUpdateHabit } from '@/lib/useHabitSettings';
 import { saveErrorKey, useHabits } from '@/lib/useHabits';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
 
@@ -59,7 +59,7 @@ export default function HabitDetail() {
     );
   const setCount = useSetCount({ onError: showError });
   const update = useUpdateHabit({ onError: showError });
-  const archive = useArchiveHabit({ onError: showError });
+  const remove = useDeleteHabit({ onError: showError });
 
   const rows = history.data;
   const done = useMemo(() => (rows && habit ? doneDays(rows, habit.id) : null), [rows, habit]);
@@ -216,9 +216,9 @@ export default function HabitDetail() {
       habit={habit}
       onSave={(patch) => update.mutate({ id: habit.id, patch })}
       minTarget={minDailyTarget(done)}
-      archiving={archive.isPending}
+      deleting={remove.isPending}
       // Wait for the save: on failure we stay here and show the error.
-      onArchive={() => archive.mutate(habit.id, { onSuccess: close })}
+      onDelete={() => remove.mutate(habit.id, { onSuccess: close })}
     />
   );
 

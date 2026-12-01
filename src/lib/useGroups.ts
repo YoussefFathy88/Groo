@@ -246,6 +246,24 @@ export function useJoinGroup() {
   });
 }
 
+/** Rename a group (owner only: the database policy and column grant decide). */
+export function useRenameGroup() {
+  const invalidate = useInvalidateGroups();
+  return useMutation({
+    mutationFn: async ({ groupId, name }: { groupId: string; name: string }): Promise<void> => {
+      const { data, error } = await supabase
+        .from('groups')
+        .update({ name })
+        .eq('id', groupId)
+        .select('id');
+      if (error) throw error;
+      // RLS hides rows you may not change: zero rows back means it was not saved.
+      if (!data || data.length === 0) throw new Error('not allowed');
+    },
+    onSettled: invalidate,
+  });
+}
+
 export function useLeaveGroup() {
   const invalidate = useInvalidateGroups();
   return useMutation({

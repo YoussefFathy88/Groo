@@ -11,17 +11,17 @@ import { Icon } from './Icon';
 type Props = {
   habit: Habit;
   onSave: (patch: HabitPatch) => void;
-  onArchive: () => void;
+  onDelete: () => void;
   /** Lowest daily target allowed (highest count already logged, min 1). */
   minTarget: number;
-  /** The archive save is running: buttons wait. */
-  archiving?: boolean;
+  /** The delete is running: buttons wait. */
+  deleting?: boolean;
 };
 
 const REST_OPTIONS = [0, 1, 2, 3] as const;
 
-/** Rest days (segmented), rename, daily target (custom habits only), archive with a one-step confirm. */
-export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving = false }: Props) {
+/** Rest days (segmented), rename, daily target (custom habits only), delete with a one-step confirm. */
+export function HabitSettings({ habit, onSave, onDelete, minTarget, deleting = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const n = (v: number) => formatNumber(v, lang);
@@ -144,29 +144,29 @@ export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving =
       {confirming ? (
         <View
           accessibilityLiveRegion="polite"
-          className="gap-3 rounded-2xl border-2 border-banner-line bg-banner p-4"
+          className="gap-3 rounded-2xl border-2 border-[#F2B8B5] bg-[#FDECEA] p-4"
         >
-          <Text className="text-start font-extrabold text-base text-[#7A5A12]">
-            {t('habit.archiveAsk', { name: habitDisplayName(habit, lang) })}
+          <Text className="text-start font-extrabold text-base text-[#9B2C2C]">
+            {t('habit.deleteAsk', { name: habitDisplayName(habit, lang) })}
           </Text>
-          <Text className="text-start font-semibold text-sm text-[#7A5A12]">{t('habit.archiveBody')}</Text>
+          <Text className="text-start font-semibold text-sm text-[#9B2C2C]">{t('habit.deleteBody')}</Text>
           <View className="flex-row gap-2">
             <Pressable
               accessibilityRole="button"
-              disabled={archiving}
+              disabled={deleting}
               onPress={() => setConfirming(false)}
               className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-green-dark bg-green active:translate-y-0.5"
             >
-              <Text className="font-extrabold text-base text-white">{t('habit.archiveNo')}</Text>
+              <Text className="font-extrabold text-base text-white">{t('habit.deleteNo')}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              disabled={archiving}
-              accessibilityState={{ disabled: archiving }}
-              onPress={onArchive}
-              className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#E8C77A] bg-white active:translate-y-0.5"
+              disabled={deleting}
+              accessibilityState={{ disabled: deleting }}
+              onPress={onDelete}
+              className="min-h-12 min-w-0 flex-1 basis-0 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#C0392B] bg-[#C0392B] active:translate-y-0.5"
             >
-              <Text className="font-extrabold text-base text-[#7A5A12]">{t('habit.archiveYes')}</Text>
+              <Text className="font-extrabold text-base text-white">{t('habit.deleteYes')}</Text>
             </Pressable>
           </View>
         </View>
@@ -176,9 +176,9 @@ export function HabitSettings({ habit, onSave, onArchive, minTarget, archiving =
           accessibilityState={{ disabled: saving }}
           disabled={saving}
           onPress={() => setConfirming(true)}
-          className="min-h-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-line bg-white active:translate-y-0.5"
+          className="min-h-12 items-center justify-center rounded-2xl border-2 border-b-[5px] border-[#F2B8B5] bg-white active:translate-y-0.5"
         >
-          <Text className="font-extrabold text-base text-[#7A5A12]">{t('habit.archive')}</Text>
+          <Text className="font-extrabold text-base text-[#C0392B]">{t('habit.delete')}</Text>
         </Pressable>
       )}
     </View>

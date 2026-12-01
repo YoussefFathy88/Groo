@@ -39,10 +39,10 @@
     "targetLess": "One less",
     "targetMinHint": "Lowest is {{n}}: you already logged that many in a day.",
     "targetMore": "One more",
-    "archive": "Archive this habit",
-    "archiveAsk": "Archive \"{{name}}\"?",
-    "archiveBody": "It leaves your Today screen. Your points stay.",
-    "archiveYes": "Yes, archive it",
-    "archiveNo": "Keep it"
+    "delete": "Delete habit",
+    "deleteAsk": "Delete \"{{name}}\"?",
+    "deleteBody": "This deletes all its history. You can't undo it.",
+    "deleteYes": "Yes, delete it",
+    "deleteNo": "Keep it"
   }
 }
