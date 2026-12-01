@@ -10,6 +10,5 @@ export function deletedHabitQueryKeys(userId: string | undefined): (readonly unk
     ['group'],
     ['groups'],
     ['myShares'],
-    ['myRevives'],
   ];
 }
