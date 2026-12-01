@@ -79,7 +79,7 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
       )}
       {/* Past days: tick off what was listed; new tasks are for today and later (decided 2026-11-29). */}
       {date === today && (
-        <TaskAddInput today={today} day={date} onError={onError} onAdded={setPoppedId} />
+        <TaskAddInput today={today} day={date} onError={onError} onAdded={(id) => setPoppedId(id)} />
       )}
       <TaskSheet
         task={editing}

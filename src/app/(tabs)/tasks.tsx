@@ -107,7 +107,17 @@ export default function Tasks() {
             {!wide && <Logo height={26} />}
           </View>
 
-          <TaskAddInput today={today} day="pick" onError={onError} onAdded={setPoppedId} />
+          <TaskAddInput
+            today={today}
+            day="pick"
+            onError={onError}
+            onAdded={(id, categoryId) => {
+              setPoppedId(id);
+              // A new task never hides in a folded section: open the one it lands in.
+              const key = categoryId ?? 'other';
+              if (folded.includes(key)) toggleFold(key);
+            }}
+          />
 
           {error && (
             <Text
@@ -242,7 +252,7 @@ function CategoryHeader({ name, color, count, today, open, lang, onPress, onLong
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${name}, ${t('tasks.categories.count', { n: formatNumber(count, lang) })}${today > 0 ? `, ${t('tasks.categories.today', { n: formatNumber(today, lang) })}` : ''}`}
+      accessibilityLabel={`${name}, ${t('tasks.categories.count', { count, n: formatNumber(count, lang) })}${today > 0 ? `, ${t('tasks.categories.today', { n: formatNumber(today, lang) })}` : ''}`}
       accessibilityHint={onLongPress ? t('tasks.categories.headerHint') : undefined}
       onPress={onPress}
       onLongPress={onLongPress}

@@ -37,8 +37,8 @@ type Props = {
    */
   day: 'pick' | LocalDate;
   onError: (error: unknown) => void;
-  /** The new task's id, for a small pop on its row. */
-  onAdded?: (id: string) => void;
+  /** The new task's id (for a small pop on its row) and its category. */
+  onAdded?: (id: string, categoryId: string | null) => void;
 };
 
 type Problem = 'blocked' | 'failed' | 'unsupported' | 'iosHint' | 'noAnswer' | null;
@@ -112,7 +112,7 @@ export function TaskAddInput({ today, day, onError, onAdded }: Props) {
       remindAt = toDbTime(remind);
     }
     const id = add.add(check.title, due, { category_id: picked?.id ?? null, remind_at: remindAt });
-    onAdded?.(id);
+    onAdded?.(id, picked?.id ?? null);
     showTaskToast(pickLine('added', t('tasks.addedLines', { returnObjects: true })));
     setText('');
     setCategoryId(null);
