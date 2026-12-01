@@ -58,21 +58,45 @@ export function shortTitle(title: string, max = TASK_TITLE_MAX): string {
   return chars.length <= max ? chars.join('') : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
 }
 
+/** The 3 default task categories (1A). Their names follow the owner's language. */
+export const DEFAULT_CATEGORY_NAMES: Record<string, { ar: string; en: string }> = {
+  work: { ar: 'شغل', en: 'Work' },
+  study: { ar: 'مذاكرة', en: 'Study' },
+  family: { ar: 'عيلة', en: 'Family' },
+};
+
+export type TaskCategory = { key: string | null; name: string | null };
+
+/** The category name in the push: a renamed one keeps its name, a default its translation. */
+export function categoryLabel(
+  category: TaskCategory | null | undefined,
+  lang: 'ar' | 'en',
+): string | null {
+  if (!category) return null;
+  const name = category.name?.trim();
+  if (name) return name;
+  return category.key ? (DEFAULT_CATEGORY_NAMES[category.key]?.[lang] ?? null) : null;
+}
+
 /**
  * The notification for one task reminder: the task text as the title, a friendly line as the
- * body. Never the task note. Tapping opens the Tasks tab. One tag per task, so two reminders
- * never replace each other.
+ * body, starting with the task's category when it has one ("Work · ..."). Never the task note.
+ * Tapping opens the Tasks tab. One tag per task, so two reminders never replace each other.
  */
 export function buildTaskReminder(
   locale: string | null | undefined,
   taskId: string,
   title: string,
+  category?: TaskCategory | null,
 ): ReminderMessage {
   const lang = locale === 'en' ? 'en' : 'ar';
+  const line =
+    lang === 'ar' ? 'فكّرتك بالمهمة دي. يلا نخلّصها!' : "Here's your task reminder. You've got this!";
+  const label = categoryLabel(category, lang);
   return {
     lang,
     title: shortTitle(title) || 'Groo',
-    body: lang === 'ar' ? 'فكّرتك بالمهمة دي. يلا نخلّصها!' : "Here's your task reminder. You've got this!",
+    body: label ? `${label} · ${line}` : line,
     url: '/tasks',
     tag: `groo-task-${taskId}`,
   };

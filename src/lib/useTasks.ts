@@ -7,7 +7,7 @@ import { useUserId } from './useUserId';
 
 export const tasksKey = (userId: string | undefined) => ownKey('tasks', userId);
 
-const COLUMNS = 'id, title, due_date, done_at, note, remind_at, created_at';
+const COLUMNS = 'id, title, due_date, done_at, note, remind_at, category_id, created_at';
 const MS_PER_DAY = 86_400_000;
 
 /**
@@ -71,7 +71,16 @@ function useTaskMutation<V>(
   });
 }
 
-export type NewTask = { id: string; title: string; due_date: string | null };
+export type NewTask = {
+  id: string;
+  title: string;
+  due_date: string | null;
+  /** Optional, from the add box chips (1A / 2A). A reminder needs a day. */
+  category_id?: string | null;
+  remind_at?: string | null;
+};
+
+export type NewTaskExtras = Pick<NewTask, 'category_id' | 'remind_at'>;
 
 /** Add a task (the title is already cleaned). The id is made on the phone so it never changes. */
 export function useAddTask(options: Options = {}) {
@@ -85,7 +94,8 @@ export function useAddTask(options: Options = {}) {
         ...v,
         done_at: null,
         note: null,
-        remind_at: null,
+        remind_at: v.remind_at ?? null,
+        category_id: v.category_id ?? null,
         created_at: new Date().toISOString(),
       }),
     (v) => v.id,
@@ -93,13 +103,21 @@ export function useAddTask(options: Options = {}) {
   );
   return {
     ...m,
-    add: (title: string, due_date: string | null) => m.mutate({ id: newTaskId(), title, due_date }),
+    /** Returns the new task's id (for the small pop on its row). */
+    add: (title: string, due_date: string | null, extras: NewTaskExtras = {}) => {
+      const id = newTaskId();
+      const row: NewTask = { id, title, due_date };
+      if (extras.category_id) row.category_id = extras.category_id;
+      if (extras.remind_at && due_date) row.remind_at = extras.remind_at;
+      m.mutate(row);
+      return id;
+    },
   };
 }
 
 export type TaskPatch = {
   id: string;
-  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at'>>;
+  patch: Partial<Pick<Task, 'title' | 'due_date' | 'done_at' | 'note' | 'remind_at' | 'category_id'>>;
 };
 
 /** Rename, set / clear the day, the note or the reminder, or mark done / not done. */

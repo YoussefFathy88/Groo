@@ -18,6 +18,7 @@ import {
   SIDE_PANEL_MIN_SCREEN,
   SIDE_PANEL_WIDTH,
 } from '@/components/Screen';
+import { TaskToast } from '@/components/tasks/TaskToast';
 import { TodayTasks } from '@/components/tasks/TodayTasks';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { formatNumber, type Language } from '@/i18n/language';
@@ -246,6 +247,7 @@ export default function Today() {
         />
       </Screen>
       <LogMessage text={message} />
+      <TaskToast />
       <MilestoneCelebration celebration={celebration} onClose={() => setCelebration(null)} />
     </View>
   );

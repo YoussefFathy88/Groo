@@ -27,6 +27,20 @@ describe('buildTaskReminder', () => {
     expect(m.body).toBe('فكّرتك بالمهمة دي. يلا نخلّصها!');
   });
 
+  it('starts the body with the category: defaults follow the language, renamed keep theirs', () => {
+    expect(buildTaskReminder('en', id, 'Report', { key: 'work', name: null }).body).toBe(
+      "Work · Here's your task reminder. You've got this!",
+    );
+    expect(buildTaskReminder('ar', id, 'تقرير', { key: 'work', name: null }).body).toBe(
+      'شغل · فكّرتك بالمهمة دي. يلا نخلّصها!',
+    );
+    expect(buildTaskReminder('en', id, 'x', { key: 'family', name: 'Home' }).body).toMatch(/^Home · /);
+    expect(buildTaskReminder('en', id, 'x', { key: null, name: 'Gym' }).body).toMatch(/^Gym · /);
+    const plain = "Here's your task reminder. You've got this!";
+    expect(buildTaskReminder('en', id, 'x', { key: null, name: null }).body).toBe(plain);
+    expect(buildTaskReminder('en', id, 'x', null).body).toBe(plain);
+  });
+
   it('gives each task its own tag, so reminders never replace each other', () => {
     expect(buildTaskReminder('en', 'a', 'x').tag).not.toBe(buildTaskReminder('en', 'b', 'x').tag);
   });

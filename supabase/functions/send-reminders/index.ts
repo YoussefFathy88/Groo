@@ -32,6 +32,8 @@ type DueTaskReminder = {
   user_id: string;
   locale: string;
   title: string;
+  category_key: string | null;
+  category_name: string | null;
   subscriptions: Subscription[] | null;
 };
 type PushError = { statusCode?: number };
@@ -190,7 +192,10 @@ Deno.serve(async (req) => {
     taskStats.due = dueTasks.length;
     const sentTasks: string[] = [];
     await eachLimited(dueTasks, PARALLEL, async (task) => {
-      const message = buildTaskReminder(task.locale, task.task_id, task.title);
+      const message = buildTaskReminder(task.locale, task.task_id, task.title, {
+        key: task.category_key,
+        name: task.category_name,
+      });
       // Topic: max 32 URL-safe chars; the uuid without dashes is exactly 32 hex digits.
       const options = { TTL: TASK_TTL_SECONDS, urgency: 'normal' as const, topic: task.task_id.replace(/-/g, '') };
       const preview = { kind: 'task', user_id: task.user_id, task_id: task.task_id };

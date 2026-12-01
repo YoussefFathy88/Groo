@@ -5,15 +5,27 @@ import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'r
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { MAIN_COLUMN_MAX_WIDTH, Screen, SIDE_PANEL_MIN_SCREEN } from '@/components/Screen';
+import { CategorySheet, type CategorySheetMode } from '@/components/tasks/CategorySheet';
 import { TaskAddInput } from '@/components/tasks/TaskAddInput';
 import { TaskRow } from '@/components/tasks/TaskRow';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
+import { TaskToast, useCheerToggle } from '@/components/tasks/TaskToast';
 import { formatNumber, isRTL, type Language } from '@/i18n/language';
-import { addDayDate, type AddDay, groupTasks, nextAddDay, type Task } from '@/lib/tasks';
+import {
+  CATEGORY_PALETTE,
+  categoryName,
+  groupByCategory,
+  sectionKey,
+  type TaskCategory,
+  usesCategories,
+} from '@/lib/taskCategories';
+import { groupTasks, type Task } from '@/lib/tasks';
+import { useFoldedSections } from '@/lib/useFoldedSections';
 import { useGroups } from '@/lib/useGroups';
 import { saveErrorKey } from '@/lib/useHabits';
 import { dayPatch } from '@/lib/taskReminders';
-import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
+import { useTaskCategories } from '@/lib/useTaskCategories';
+import { useDeleteTask, useTasks, useUpdateTask } from '@/lib/useTasks';
 import { deviceTimeZone, useToday } from '@/lib/useToday';
 
 /** Tasks tab: one add box, "Coming up" (with a day), "Later" (no day), and a closed "Done". */
@@ -34,30 +46,50 @@ export default function Tasks() {
     );
 
   const tasks = useTasks();
-  const add = useAddTask({ onError });
+  const categories = useTaskCategories();
   const update = useUpdateTask({ onError });
   const remove = useDeleteTask({ onError });
-  const [addDay, setAddDay] = useState<AddDay>('later');
+  const toggle = useCheerToggle(tasks.data, today, update.toggle);
+  const { folded, toggle: toggleFold } = useFoldedSections();
   const [showDone, setShowDone] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [poppedId, setPoppedId] = useState<string | null>(null);
+  const [categoryEdit, setCategoryEdit] = useState<CategorySheetMode>(null);
   const editing = tasks.data?.find((x) => x.id === editId) ?? null;
 
   const groups = useMemo(
     () => groupTasks(tasks.data ?? [], today, timeZone),
     [tasks.data, today, timeZone],
   );
-
-  const row = (task: Task) => (
-    <TaskRow
-      key={task.id}
-      task={task}
-      today={today}
-      hints="all"
-      menu
-      onToggle={() => update.toggle(task)}
-      onEdit={() => setEditId(task.id)}
-    />
+  // Category sections only once an open task has a category; else the tab looks as before.
+  const sections = useMemo(() => {
+    const all = tasks.data ?? [];
+    const cats = categories.data ?? [];
+    return usesCategories(all, cats) ? groupByCategory(all, cats, today) : null;
+  }, [tasks.data, categories.data, today]);
+  const byId = useMemo(
+    () => new Map((categories.data ?? []).map((c) => [c.id, c])),
+    [categories.data],
   );
+  const nameOf = (c: TaskCategory) => categoryName(c, (k) => t(`tasks.categories.${k}`));
+
+  const row = (task: Task) => {
+    const c = task.category_id ? byId.get(task.category_id) : undefined;
+    return (
+      <TaskRow
+        key={task.id}
+        task={task}
+        today={today}
+        hints="all"
+        menu
+        pop={task.id === poppedId}
+        // Inside a category section the header already says it; Done keeps the dot.
+        category={c && (!sections || task.done_at) ? { color: c.color, name: nameOf(c) } : null}
+        onToggle={() => toggle(task)}
+        onEdit={() => setEditId(task.id)}
+      />
+    );
+  };
 
   const empty = groups.comingUp.length === 0 && groups.later.length === 0;
 
@@ -75,30 +107,7 @@ export default function Tasks() {
             {!wide && <Logo height={26} />}
           </View>
 
-          <TaskAddInput
-            placeholder={t('tasks.addPlaceholder')}
-            onAdd={(title) => add.add(title, addDayDate(addDay, today))}
-            end={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint={t('tasks.dayChipHint')}
-                onPress={() => setAddDay(nextAddDay)}
-                className={`min-h-[52px] flex-row items-center gap-1.5 rounded-2xl border-2 border-b-[5px] px-3 active:translate-y-0.5 ${addDay === 'later' ? 'border-line bg-white' : 'border-green-line bg-green-tint'}`}
-              >
-                <Icon
-                  name="calendar"
-                  color={addDay === 'later' ? '#6B7570' : '#157A42'}
-                  size={18}
-                  strokeWidth={2.6}
-                />
-                <Text
-                  className={`font-extrabold text-base ${addDay === 'later' ? 'text-muted' : 'text-green-dark'}`}
-                >
-                  {t(`tasks.dayChip_${addDay}`)}
-                </Text>
-              </Pressable>
-            }
-          />
+          <TaskAddInput today={today} day="pick" onError={onError} onAdded={setPoppedId} />
 
           {error && (
             <Text
@@ -131,10 +140,35 @@ export default function Tasks() {
                   {t('tasks.empty')}
                 </Text>
               )}
-              {groups.comingUp.length > 0 && (
+              {sections
+                ? sections.map((s) => {
+                    const key = sectionKey(s.category);
+                    const open = !folded.includes(key);
+                    return (
+                      <View key={key} className="gap-1">
+                        <CategoryHeader
+                          name={s.category ? nameOf(s.category) : t('tasks.categories.other')}
+                          color={s.category ? CATEGORY_PALETTE[s.category.color].dot : '#9AA39E'}
+                          count={s.tasks.length}
+                          today={s.today}
+                          open={open}
+                          lang={lang}
+                          onPress={() => toggleFold(key)}
+                          onLongPress={
+                            s.category
+                              ? () => setCategoryEdit({ kind: 'edit', category: s.category! })
+                              : undefined
+                          }
+                        />
+                        {open && <View className="gap-0.5">{s.tasks.map(row)}</View>}
+                      </View>
+                    );
+                  })
+                : null}
+              {!sections && groups.comingUp.length > 0 && (
                 <Section title={t('tasks.comingUp')}>{groups.comingUp.map(row)}</Section>
               )}
-              {groups.later.length > 0 && (
+              {!sections && groups.later.length > 0 && (
                 <Section title={t('tasks.later')}>{groups.later.map(row)}</Section>
               )}
               {groups.done.length > 0 && (
@@ -172,14 +206,70 @@ export default function Tasks() {
           onSetDay={(day) => editing && update.mutate({ id: editing.id, patch: dayPatch(day) })}
           onSetReminder={(id, patch) => update.mutate({ id, patch })}
           onSetNote={(id, note) => update.mutate({ id, patch: { note } })}
+          onSetCategory={(id, category_id) => update.mutate({ id, patch: { category_id } })}
           onDelete={() => {
             if (editing) remove.mutate(editing.id);
             setEditId(null);
           }}
           onClose={() => setEditId(null)}
         />
+        <CategorySheet
+          mode={categoryEdit}
+          categories={categories.data ?? []}
+          onClose={() => setCategoryEdit(null)}
+        />
       </Screen>
+      <TaskToast />
     </View>
+  );
+}
+
+type HeaderProps = {
+  name: string;
+  color: string;
+  count: number;
+  today: number;
+  open: boolean;
+  lang: Language;
+  onPress: () => void;
+  onLongPress?: () => void;
+};
+
+/** A fold-out category header: chevron, color dot, name, count, and "N today" when any. */
+function CategoryHeader({ name, color, count, today, open, lang, onPress, onLongPress }: HeaderProps) {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`${name}, ${t('tasks.categories.count', { n: formatNumber(count, lang) })}${today > 0 ? `, ${t('tasks.categories.today', { n: formatNumber(today, lang) })}` : ''}`}
+      accessibilityHint={onLongPress ? t('tasks.categories.headerHint') : undefined}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={450}
+      className="min-h-12 flex-row items-center gap-2 rounded-2xl px-1 active:bg-green-tint"
+    >
+      <View
+        style={{
+          transform: open ? [{ rotate: '90deg' }] : [{ scaleX: isRTL(lang) ? -1 : 1 }],
+        }}
+      >
+        <Icon name="forward" color="#6B7570" size={18} strokeWidth={2.8} />
+      </View>
+      <View className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: color }} />
+      <Text
+        numberOfLines={1}
+        className="min-w-0 shrink text-start font-extrabold text-xl text-ink"
+      >
+        {name}
+      </Text>
+      <Text className="font-extrabold text-base text-muted">{formatNumber(count, lang)}</Text>
+      {today > 0 && (
+        <Text className="rounded-lg bg-green-tint px-2 font-bold text-sm text-green-dark">
+          {t('tasks.categories.today', { n: formatNumber(today, lang) })}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 

@@ -8,7 +8,9 @@ import { isRTL, type Language } from '@/i18n/language';
 import { addDays, type LocalDate } from '@/lib/dates';
 import { formatDay } from '@/lib/logging';
 import { cleanNote, NOTE_MAX, noteChanged, noteDirection } from '@/lib/notes';
+import { CATEGORY_PALETTE, categoryName, sortCategories } from '@/lib/taskCategories';
 import { cleanTitle, TITLE_MAX, type Task } from '@/lib/tasks';
+import { useTaskCategories } from '@/lib/useTaskCategories';
 
 import { type ReminderPatch, TaskReminderRow } from './TaskReminderRow';
 
@@ -21,6 +23,8 @@ type Props = {
   onSetNote: (id: string, note: string | null) => void;
   /** Save the reminder time (and a picked day). Takes the id, like the note. */
   onSetReminder: (id: string, patch: ReminderPatch) => void;
+  /** Put the task in a category, or Other (null). Takes the id, like the note. */
+  onSetCategory: (id: string, categoryId: string | null) => void;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -79,12 +83,15 @@ function TaskSheetBody({
   onRename,
   onSetDay,
   onSetReminder,
+  onSetCategory,
   onDelete,
   onClose,
   onNoteInput,
   onNoteCommit,
 }: BodyProps) {
   const { t, i18n } = useTranslation();
+  const categories = useTaskCategories();
+  const categoryList = sortCategories(categories.data ?? [], []);
   const lang = (i18n.language === 'en' ? 'en' : 'ar') as Language;
   const flip = isRTL(lang) ? { transform: [{ scaleX: -1 }] } : undefined;
   const [draft, setDraft] = useState(task.title);
@@ -186,6 +193,60 @@ function TaskSheetBody({
           style={{ writingDirection: noteDirection(lang) }}
           className="max-h-[200px] min-h-[96px] rounded-2xl border-2 border-line bg-white px-3.5 py-3 text-start font-semibold text-base text-ink focus:border-green"
         />
+      </View>
+
+      <View className="gap-2">
+        <Text className="text-start font-extrabold text-[15px] text-ink">
+          {t('tasks.categories.sheetRow')}
+        </Text>
+        <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
+          {categoryList.map((c) => {
+            const on = task.category_id === c.id;
+            const p = CATEGORY_PALETTE[c.color];
+            return (
+              <Pressable
+                key={c.id}
+                accessibilityRole="radio"
+                role="radio"
+                aria-checked={on}
+                accessibilityState={{ selected: on }}
+                onPress={() => onSetCategory(task.id, c.id)}
+                className={`${chip} flex-row items-center gap-1.5`}
+                style={
+                  on
+                    ? { backgroundColor: p.tint, borderColor: p.dot }
+                    : { backgroundColor: '#FFFFFF', borderColor: '#E5E5E5' }
+                }
+              >
+                <View className="h-3 w-3 rounded-full" style={{ backgroundColor: p.dot }} />
+                <Text
+                  className="font-extrabold text-base"
+                  style={{ color: on ? p.ink : '#1F2A24' }}
+                >
+                  {categoryName(c, (k) => t(`tasks.categories.${k}`))}
+                </Text>
+              </Pressable>
+            );
+          })}
+          {(() => {
+            const on =
+              task.category_id === null || !categoryList.some((c) => c.id === task.category_id);
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                role="radio"
+                aria-checked={on}
+                accessibilityState={{ selected: on }}
+                onPress={() => onSetCategory(task.id, null)}
+                className={`${chip} ${on ? 'border-green-line bg-green-tint' : 'border-line bg-white'}`}
+              >
+                <Text className={`font-extrabold text-base ${on ? 'text-green-dark' : 'text-ink'}`}>
+                  {t('tasks.categories.none')}
+                </Text>
+              </Pressable>
+            );
+          })()}
+        </View>
       </View>
 
       <View className="gap-2">
