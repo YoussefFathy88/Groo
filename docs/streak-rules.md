@@ -21,11 +21,11 @@ No overall or total numbers anywhere (the header chips are gone).
 
 ### Star: good weeks (`goodWeeks`)
 - A good week = a Saturday-Friday week where the missed days were not more than the habit's rest days, with at least one done day.
-- Weeks are counted from the week of the habit's start day (or an earlier day logged before it) to this week. Days before that first day are not misses, so a habit created on Wednesday only needs its own Wednesday-Friday.
+- Weeks are counted from the week of the habit's start day (or an earlier day logged before it) to this week. Days before the habit's start day are never misses, so a habit created on Wednesday only needs its own Wednesday-Friday, and logging a day before the start can only add.
 - This week counts only once it can no longer fail: the days still to come (today if not logged, and the rest of the week) are treated as missed. Example: 1 rest day, Saturday to Thursday all done: the week counts on Thursday.
 - Late (backfilled) logs count the same. Logging a past day can only raise the number.
-- Good weeks never drop: one bad week does not wipe the earlier ones. Only undoing a log can lower it.
-- Limit: only the loaded history (400 days, about 57 weeks) is seen, like the day streak.
+- Normal logging never lowers it: one bad week does not wipe the earlier ones.
+- It can drop when: a log is undone; the rest days are lowered (past weeks are recalculated with the new value); or a habit is older than the loaded history (400 days, about 57 weeks), as old weeks leave the window. Known, accepted for M1.
 
 ## One streak (decided 2026-12-01, 2A)
 - Friends in a group see the same day streak as the owner (no separate group streak, no 2-day rule for it).

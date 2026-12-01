@@ -25,6 +25,8 @@ type Props = {
   streak: number;
   /** Good weeks (the star, streaks.ts `goodWeeks`). */
   goodWeeks: number;
+  /** Narrow card (phone): numbers only, no unit words. The accessibility label keeps the words. */
+  compact?: boolean;
   /** Streak broke and nothing logged: status says "Fresh start" instead of "Tap me". */
   freshStart?: boolean;
   /** Goes up on every tap of this card; each change plays the pop. */
@@ -50,6 +52,7 @@ export function HabitCard({
   count,
   streak,
   goodWeeks,
+  compact = false,
   freshStart,
   pop,
   sparkle = false,
@@ -204,13 +207,15 @@ export function HabitCard({
             <View className="min-w-0 shrink flex-row items-center gap-1">
               <Flame size={16} />
               <Text numberOfLines={1} className="shrink font-extrabold text-sm text-ink">
-                {t('today.cardDays', { count: streak, n: n(streak) })}
+                {compact ? n(streak) : t('today.cardDays', { count: streak, n: n(streak) })}
               </Text>
             </View>
             <View className="min-w-0 shrink flex-row items-center gap-1">
               <Star size={16} />
               <Text numberOfLines={1} className="shrink font-extrabold text-sm text-ink">
-                {t('today.cardWeeks', { count: goodWeeks, n: n(goodWeeks) })}
+                {compact
+                  ? n(goodWeeks)
+                  : t('today.cardWeeks', { count: goodWeeks, n: n(goodWeeks) })}
               </Text>
             </View>
           </View>

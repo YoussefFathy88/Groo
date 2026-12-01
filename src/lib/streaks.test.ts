@@ -233,6 +233,28 @@ describe('goodWeeks', () => {
     expect(goodWeeks(all(start, 2), rules(0, start), '2026-10-12')).toBe(0);
   });
 
+  test('a backfill before the start day never lowers good weeks', () => {
+    // Created Wednesday 10-07, rest 0, Wed-Fri logged: 1 good week.
+    const start = '2026-10-07';
+    const base = all(start, 3);
+    expect(goodWeeks(base, rules(0, start), '2026-10-12')).toBe(1);
+    // Backfill Monday 10-05 (same week, before the start): Tuesday is not a miss. Still 1.
+    expect(goodWeeks([...base, done('2026-10-05')], rules(0, start), '2026-10-12')).toBe(1);
+    // Backfill the previous Thursday 10-01: its week becomes good too (Fri 10-02 is not a miss).
+    expect(goodWeeks([...base, done('2026-10-01')], rules(0, start), '2026-10-12')).toBe(2);
+  });
+
+  test('backfilling any day before the start never lowers the count', () => {
+    const start = '2026-10-14';
+    const base = all(start, 3); // Wed-Fri of the week 10-10..10-16
+    const before = goodWeeks(base, rules(0, start), '2026-10-20');
+    for (let d = '2026-09-26'; d < start; d = addDays(d, 1)) {
+      expect(goodWeeks([...base, done(d)], rules(0, start), '2026-10-20')).toBeGreaterThanOrEqual(
+        before,
+      );
+    }
+  });
+
   test('a first week needs at least one done day', () => {
     // Created Friday, nothing logged, 1 rest day: not a good week.
     expect(goodWeeks([], rules(1, '2026-10-09'), '2026-10-12')).toBe(0);

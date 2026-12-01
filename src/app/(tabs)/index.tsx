@@ -202,6 +202,7 @@ export default function Today() {
                   counts={counts}
                   streaks={streaks}
                   weeks={stats?.weeks ?? null}
+                  compact={showLogo}
                   isToday={date === today}
                   pop={pop}
                   onTap={tap}
@@ -327,6 +328,8 @@ type GridProps = {
   counts: Record<string, number>;
   streaks: Record<string, Streak> | null;
   weeks: Record<string, number> | null;
+  /** Phone width: cards show the two numbers without unit words. */
+  compact: boolean;
   isToday: boolean;
   pop: { id: string; n: number; logged: boolean };
   onTap: (habit: Habit) => void;
@@ -339,6 +342,7 @@ function HabitGrid({
   counts,
   streaks,
   weeks,
+  compact,
   isToday,
   pop,
   onTap,
@@ -364,6 +368,7 @@ function HabitGrid({
                 count={counts[cell.habit.id] ?? 0}
                 streak={streaks?.[cell.habit.id]?.current ?? 0}
                 goodWeeks={weeks?.[cell.habit.id] ?? 0}
+                compact={compact}
                 freshStart={
                   isToday && isFreshStart(streaks?.[cell.habit.id], counts[cell.habit.id] ?? 0)
                 }

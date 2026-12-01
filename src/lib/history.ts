@@ -82,7 +82,8 @@ export function streaksByHabit(
 
 /**
  * Good weeks (the star) of every habit, as of `today` (rule in streaks.ts `goodWeeks`).
- * Only the loaded history window (400 days, ~57 weeks) is seen.
+ * Only the loaded history window (400 days, ~57 weeks) is seen, so for an older habit the count
+ * can drop as old weeks leave the window. It also drops on an undo or when rest days are lowered.
  */
 export function goodWeeksByHabit(
   habits: readonly Habit[],

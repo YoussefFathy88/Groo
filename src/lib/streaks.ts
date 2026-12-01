@@ -83,12 +83,14 @@ export function personalStreak(checkIns: CheckIn[], rules: StreakRules, today: L
 /**
  * "Good weeks" (the star): Saturday-to-Friday weeks where the missed days were not more than the
  * habit's rest days per week. Weeks run from the week of the habit's start day (or an earlier
- * backfilled day) to this week. Days before that first day are not misses (a habit created
- * mid-week only counts its own days). A good week needs at least one done day.
+ * backfilled day) to this week. Days before the habit's start day are never misses (a habit
+ * created mid-week only counts its own days; a backfilled day before it only adds).
+ * A good week needs at least one done day.
  * The current week counts only once it can no longer fail: its days still to come (today if not
- * logged yet, and the rest of the week) are treated as missed. So the number never drops on its own
- * (only an undo can lower it), and logging a past day can only raise it.
- * Check-ins after `today` are ignored.
+ * logged yet, and the rest of the week) are treated as missed. So normal logging never lowers it
+ * and logging a past day can only raise it. It CAN drop when a log is undone, when the rest days
+ * are lowered (past weeks are recalculated with the new value), or for habits older than the
+ * loaded history (history.ts, 400 days). Check-ins after `today` are ignored.
  */
 export function goodWeeks(checkIns: CheckIn[], rules: StreakRules, today: LocalDate): number {
   const done = new Set(
@@ -107,7 +109,8 @@ export function goodWeeks(checkIns: CheckIn[], rules: StreakRules, today: LocalD
       const day = addDays(week, i);
       if (day < first) continue;
       if (done.has(day)) doneDays += 1;
-      else misses += 1;
+      // Before the habit existed, a day not logged is never a miss (a backfill only adds).
+      else if (day >= rules.startDate) misses += 1;
     }
     if (doneDays >= 1 && misses <= rules.restDaysPerWeek) good += 1;
   }
