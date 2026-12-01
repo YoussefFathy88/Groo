@@ -33,8 +33,7 @@
       "notFound": "We couldn't find that code. Double-check it with your friend?",
       "full": "This group is full (50 people max).",
       "offline": "No internet right now. Try again in a moment.",
-      "generic": "Something went wrong. Try again?",
-      "noRevives": "No revives left this month. They come back on the 1st."
+      "generic": "Something went wrong. Try again?"
     },
     "invite": {
       "button": "Invite",
@@ -62,7 +61,7 @@
     },
     "you": "(you)",
     "friend": "Groo friend",
-    "streak": "Group streak",
+    "streak": "Streak",
     "streakCapped": "{{n}}+",
     "nothingShared": "Nothing shared yet",
     "cheer": "Cheer",
@@ -105,14 +104,6 @@
       "cheer_one": "{{name}} cheered you!",
       "cheer_other": "{{name}} and {{n}} more cheered you!",
       "dismiss": "Got it"
-    },
-    "revive": {
-      "title": "Save your group streak?",
-      "body_one": "This day was logged late, so it doesn't count for your squad. Use a revive? ({{n}} left)",
-      "body_other": "This day was logged late, so it doesn't count for your squad. Use a revive? ({{n}} left)",
-      "use": "Revive",
-      "notNow": "Not now",
-      "done": "Revived! Your group streak is safe."
     },
     "panel": {
       "title": "Squad today",

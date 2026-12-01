@@ -1,18 +1,11 @@
-// Group rules: who logged today, "who showed up most this week", cheer, revive offer.
+// Group rules: who logged today, "who showed up most this week", cheer.
 // (The points leaderboard and weeks-won helpers stay as pure code but the UI no longer uses them;
-// nudge was removed from the client 2026-12-01.)
+// nudge, the group streak and revives were removed from the client 2026-12-01.)
 // Source of truth: docs/decisions.md and docs/streak-rules.md. Streak and point rules are
 // reused from streaks.ts and scoring.ts, never repeated here.
 import { addDays, daysBetween, type LocalDate, toLocalDate, weekStart } from './dates';
 import { type LeaderboardMember, type ScoredCheckIn, weeklyScores, weeksWon } from './scoring';
-import {
-  canRevive,
-  type CheckIn,
-  isOnTimeForGroup,
-  type Revive,
-  revivesLeft,
-  type StreakRules,
-} from './streaks';
+import { type CheckIn, isOnTimeForGroup } from './streaks';
 
 /** One habit a member shared with the group, with that habit's check-ins. */
 export type SharedHabit = {
@@ -217,23 +210,4 @@ function sentToday(
   return reactions.some(
     (r) => r.fromUser === from && r.toUser === to && r.kind === kind && r.localDate === myToday,
   );
-}
-
-export type ReviveOffer = { offer: boolean; left: number };
-
-/**
- * After a late log: offer "Revive? (N left)" when the log missed the 2-day group window,
- * a revive is left this month, and it raises the group streak (rule in streaks.ts).
- * `habitRevives` (this habit) drive the streak; `allRevives` (all my habits) the monthly allowance.
- */
-export function reviveOffer(
-  checkIn: CheckIn,
-  checkIns: CheckIn[],
-  habitRevives: Revive[],
-  allRevives: Revive[],
-  rules: StreakRules,
-  today: LocalDate,
-): ReviveOffer {
-  const left = revivesLeft(allRevives, today);
-  return { offer: canRevive(checkIn, checkIns, habitRevives, rules, today, left), left };
 }

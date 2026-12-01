@@ -7,13 +7,12 @@ import {
   loggedToday,
   memberToday,
   type Reaction,
-  reviveOffer,
   showedUpThisWeek,
   type SharedHabit,
   todaySummary,
   weeklyLeaderboard,
 } from './groups';
-import type { CheckIn, Revive, StreakRules } from './streaks';
+import type { CheckIn } from './streaks';
 
 // Weeks start on Saturday: 2026-10-03, 2026-10-10, 2026-10-17, ...
 const ci = (date: LocalDate, count = 1, daysLate = 0): CheckIn => ({
@@ -342,50 +341,5 @@ describe('showedUpThisWeek mid-week joiner', () => {
     const out = showedUpThisWeek([a], '2026-10-14');
     expect(out.elapsed).toBe(5);
     expect(out.rows[0].days).toBe(2);
-  });
-});
-
-describe('reviveOffer', () => {
-  const rules: StreakRules = { startDate: '2026-10-03', restDaysPerWeek: 0 };
-  // Done every day 10-10..10-14 on time, except 10-12 which was logged 3 days late (on 10-15).
-  const logs = [
-    ci('2026-10-10'),
-    ci('2026-10-11'),
-    ci('2026-10-12', 1, 3),
-    ci('2026-10-13'),
-    ci('2026-10-14'),
-  ];
-  const today = '2026-10-15';
-
-  test('offered after a log outside the 2-day window, with revives left', () => {
-    expect(reviveOffer(logs[2], logs, [], [], rules, today)).toEqual({ offer: true, left: 3 });
-  });
-
-  test('not offered within the 2-day window', () => {
-    const inWindow = [...logs.slice(0, 2), ci('2026-10-12', 1, 2), ...logs.slice(3)];
-    expect(reviveOffer(inWindow[2], inWindow, [], [], rules, today).offer).toBe(false);
-  });
-
-  test('not offered when this month is used up; a new month resets', () => {
-    const used: Revive[] = ['2026-10-01', '2026-10-02', '2026-10-03'].map((d) => ({
-      date: d,
-      usedOn: d,
-    }));
-    expect(reviveOffer(logs[2], logs, [], used, rules, today)).toEqual({ offer: false, left: 0 });
-    expect(reviveOffer(logs[2], logs, [], used, rules, '2026-11-01').left).toBe(3);
-  });
-
-  test("other habits' revives count for the allowance, not for this habit's streak", () => {
-    const other: Revive[] = [{ date: '2026-10-12', usedOn: '2026-10-14' }];
-    // Another habit revived 10-12: this habit's 10-12 still needs its own revive.
-    expect(reviveOffer(logs[2], logs, [], other, rules, today)).toEqual({ offer: true, left: 2 });
-    // This habit already revived 10-12: no offer.
-    expect(reviveOffer(logs[2], logs, other, other, rules, today).offer).toBe(false);
-  });
-
-  test('not offered when it would not raise the group streak', () => {
-    const broken = [ci('2026-10-10', 1, 3), ci('2026-10-12'), ci('2026-10-13'), ci('2026-10-14')];
-    // 10-11 is a missed day (0 rest days), so reviving 10-10 cannot extend the current run.
-    expect(reviveOffer(broken[0], broken, [], [], rules, today).offer).toBe(false);
   });
 });

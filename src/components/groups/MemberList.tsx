@@ -24,7 +24,7 @@ type Props = {
   wide: boolean;
 };
 
-/** Who logged today: avatar, name, group streak, shared habits done / not yet, cheer. */
+/** Who logged today: avatar, name, day streak, shared habits done / not yet, cheer. */
 export function MemberList({ members, nameOf, onAct, wide }: Props) {
   return (
     <View className="gap-2">

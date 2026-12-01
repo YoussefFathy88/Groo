@@ -1,4 +1,4 @@
-// Points and the weekly group leaderboard. Source of truth: docs/decisions.md.
+// Points and the weekly group leaderboard. Hidden in the app since 2026-12-01 (3A); pure rules kept with tests.
 import { addDays, type LocalDate, weekStart } from './dates';
 import { type CheckIn, isOnTimeForGroup } from './streaks';
 

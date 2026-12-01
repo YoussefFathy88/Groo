@@ -14,15 +14,19 @@ import { formatNumber } from '@/i18n/language';
 import { habitColor } from '@/lib/habitIcons';
 import { type Habit, habitDisplayName } from '@/lib/habits';
 
-import { Flame, SparkleRays } from './Flame';
+import { Flame, SparkleRays, Star } from './Flame';
 import { Icon } from './Icon';
 import { IconBox } from './IconBox';
 
 type Props = {
   habit: Habit;
   count: number;
-  /** Current personal streak (today's). Hidden when 0. */
+  /** Current day streak (the flame). */
   streak: number;
+  /** Good weeks (the star, streaks.ts `goodWeeks`). */
+  goodWeeks: number;
+  /** Narrow card (phone): numbers only, no unit words. The accessibility label keeps the words. */
+  compact?: boolean;
   /** Streak broke and nothing logged: status says "Fresh start" instead of "Tap me". */
   freshStart?: boolean;
   /** Goes up on every tap of this card; each change plays the pop. */
@@ -47,6 +51,8 @@ export function HabitCard({
   habit,
   count,
   streak,
+  goodWeeks,
+  compact = false,
   freshStart,
   pop,
   sparkle = false,
@@ -113,7 +119,8 @@ export function HabitCard({
         },
       } as object)
     : {};
-  const streakText = streak > 0 ? t('today.streakLabel', { count: streak, n: n(streak) }) : '';
+  const streakText = t('today.streakLabel', { count: streak, n: n(streak) });
+  const weeksText = t('today.goodWeeksLabel', { count: goodWeeks, n: n(goodWeeks) });
 
   return (
     // NativeWind classes don't apply on Animated.View: layout goes in style.
@@ -123,6 +130,7 @@ export function HabitCard({
         accessibilityLabel={[
           t('today.cardLabel', { name: habitDisplayName(habit, lang), count: n(count), target: n(target) }),
           streakText,
+          weeksText,
         ]
           .filter(Boolean)
           .join(lang === 'ar' ? '، ' : ', ')}
@@ -187,21 +195,30 @@ export function HabitCard({
               <Text className="font-extrabold text-sm text-ink">{progress}</Text>
             </View>
           )}
-          {(status !== null || streak > 0) && (
-            <View className="flex-row items-center justify-between gap-1.5">
-              <Text
-                className={`flex-1 text-start font-extrabold text-sm ${done ? 'text-green-dark' : 'text-muted'}`}
-              >
-                {status ?? ''}
-              </Text>
-              {streak > 0 && (
-                <View className="flex-row items-center gap-0.5">
-                  <Flame size={16} />
-                  <Text className="font-extrabold text-sm text-ink">{n(streak)}</Text>
-                </View>
-              )}
-            </View>
+          {status !== null && (
+            <Text
+              className={`text-start font-extrabold text-sm ${done ? 'text-green-dark' : 'text-muted'}`}
+            >
+              {status}
+            </Text>
           )}
+          {/* The habit's two numbers: day streak at the start, good weeks at the end. */}
+          <View className="flex-row items-center justify-between gap-1.5">
+            <View className="min-w-0 shrink flex-row items-center gap-1">
+              <Flame size={16} />
+              <Text numberOfLines={1} className="shrink font-extrabold text-sm text-ink">
+                {compact ? n(streak) : t('today.cardDays', { count: streak, n: n(streak) })}
+              </Text>
+            </View>
+            <View className="min-w-0 shrink flex-row items-center gap-1">
+              <Star size={16} />
+              <Text numberOfLines={1} className="shrink font-extrabold text-sm text-ink">
+                {compact
+                  ? n(goodWeeks)
+                  : t('today.cardWeeks', { count: goodWeeks, n: n(goodWeeks) })}
+              </Text>
+            </View>
+          </View>
         </View>
       </Pressable>
     </Animated.View>

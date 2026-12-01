@@ -2,7 +2,7 @@ import Svg, { Path } from 'react-native-svg';
 
 const AMBER = '#EE9603';
 
-/** Small amber streak flame (cards, header chip). From the approved feedback canvas. */
+/** Small amber streak flame (cards, habit detail, squad). From the approved feedback canvas. */
 export function Flame({ size = 16 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
@@ -30,16 +30,16 @@ export function BigFlame({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** Points gem for the header chip (Prototype / ChunkyDesktop canvas). */
-export function Gem({ size = 20 }: { size?: number }) {
+/** Small star for a habit's "good weeks" (cards, habit detail). */
+export function Star({ size = 16 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path
-        d="M6 3h12l4 6-10 12L2 9z"
-        fill="#7BD89F"
-        stroke="#157A42"
-        strokeWidth={1.5}
+        fill="#FFC21A"
+        stroke="#E0A000"
+        strokeWidth={1.2}
         strokeLinejoin="round"
+        d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"
       />
     </Svg>
   );

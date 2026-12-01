@@ -1,12 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import type { LocalDate } from './dates';
 import type { Habit } from './habits';
 import { packSaved, unpackSaved } from './savedValue';
 
 // Tiny stores (same idea as addedToast.ts) so Today and Add habit can show the groups offers
-// without route params: "Share with your groups?" and "Revive? (N left)".
+// without route params: "Share with your groups?".
 
 function store<T>() {
   let current: T | null = null;
@@ -39,15 +38,6 @@ export const useShareAsk = share.use;
 export const clearShareAskAt = (place: SharePlace) => {
   if (share.get()?.place === place) share.set(null);
 };
-
-/** A late log on Today that may need a revive (the offer itself decides). */
-export type ReviveAsk = { habit: Habit; date: LocalDate; id: number };
-
-const revive = store<ReviveAsk>();
-export const askToRevive = (habit: Habit, date: LocalDate) =>
-  revive.set({ habit, date, id: Date.now() });
-export const clearReviveAsk = () => revive.set(null);
-export const useReviveAsk = revive.use;
 
 // Native only: invite link opened while signed out keeps the code until sign-in is done.
 // (Web uses nextPath.ts.) Saved as {value, savedAt}: ignored after an hour, cleared after use

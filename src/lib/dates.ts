@@ -30,7 +30,7 @@ export function weekStart(date: LocalDate): LocalDate {
   return addDays(date, -((day - SATURDAY + 7) % 7));
 }
 
-/** 'YYYY-MM' of a date. Used for the monthly revive allowance. */
+/** 'YYYY-MM' of a date (month calendars). */
 export function monthKey(date: LocalDate): string {
   return date.slice(0, 7);
 }

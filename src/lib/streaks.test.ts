@@ -1,12 +1,10 @@
 import { addDays, type LocalDate } from './dates';
 import {
-  canRevive,
   type CheckIn,
-  groupStreak,
+  goodWeeks,
   isLate,
+  isOnTimeForGroup,
   personalStreak,
-  type Revive,
-  revivesLeft,
   type StreakRules,
 } from './streaks';
 
@@ -154,114 +152,142 @@ describe('personalStreak: logging past days', () => {
   });
 });
 
-describe('groupStreak: 2-day window', () => {
-  test('logged within 2 days counts for the group', () => {
-    const checkIns = [done('2026-10-03'), late('2026-10-04', 2), done('2026-10-05')];
-    expect(groupStreak(checkIns, [], rules(0), '2026-10-06').current).toBe(3);
-  });
-
-  test('logged 3+ days late does not count for the group, but does for personal', () => {
-    const checkIns = [
-      done('2026-10-03'),
-      late('2026-10-04', 3),
-      done('2026-10-05'),
-      done('2026-10-06'),
-    ];
-    expect(groupStreak(checkIns, [], rules(0), '2026-10-07').current).toBe(2);
-    expect(personalStreak(checkIns, rules(0), '2026-10-07').current).toBe(4);
-  });
-
-  test('rest days apply to the group streak too', () => {
-    const checkIns = [
-      done('2026-10-03'),
-      late('2026-10-04', 3),
-      done('2026-10-05'),
-      done('2026-10-06'),
-    ];
-    expect(groupStreak(checkIns, [], rules(1), '2026-10-07').current).toBe(3);
-  });
-
-  test('a revive makes a late log count for the group', () => {
-    const checkIns = [
-      done('2026-10-03'),
-      late('2026-10-04', 3),
-      done('2026-10-05'),
-      done('2026-10-06'),
-    ];
-    const revives: Revive[] = [{ date: '2026-10-04', usedOn: '2026-10-07' }];
-    expect(groupStreak(checkIns, revives, rules(0), '2026-10-07').current).toBe(4);
-  });
-
-  test('a revive with no check-in that day does nothing', () => {
-    const checkIns = [done('2026-10-03'), done('2026-10-05'), done('2026-10-06')];
-    const revives: Revive[] = [{ date: '2026-10-04', usedOn: '2026-10-07' }];
-    expect(groupStreak(checkIns, revives, rules(0), '2026-10-07').current).toBe(2);
+describe('isOnTimeForGroup (Who showed up list)', () => {
+  test('logged within 2 days is on time; 3 days late is not', () => {
+    expect(isOnTimeForGroup(done('2026-10-03'))).toBe(true);
+    expect(isOnTimeForGroup(late('2026-10-03', 2))).toBe(true);
+    expect(isOnTimeForGroup(late('2026-10-03', 3))).toBe(false);
   });
 });
 
-describe('revives', () => {
-  test('3 per calendar month, reset on the 1st', () => {
-    const used: Revive[] = [
-      { date: '2026-09-28', usedOn: '2026-10-02' },
-      { date: '2026-10-05', usedOn: '2026-10-09' },
-    ];
-    expect(revivesLeft(used, '2026-10-15')).toBe(1);
-    expect(revivesLeft(used, '2026-11-01')).toBe(3);
+// Weeks: 10-03..10-09, 10-10..10-16, 10-17..10-23, 10-24..10-30 (Saturday to Friday).
+describe('goodWeeks', () => {
+  const all = (from: LocalDate, n: number) => days(from, n).map((d) => done(d));
+
+  test('no check-ins: zero good weeks', () => {
+    expect(goodWeeks([], rules(1), '2026-10-20')).toBe(0);
   });
 
-  test('never below 0', () => {
-    const used: Revive[] = days('2026-10-01', 4).map((d) => ({ date: d, usedOn: d }));
-    expect(revivesLeft(used, '2026-10-20')).toBe(0);
+  test('a full week is good; the week ends on Friday', () => {
+    expect(goodWeeks(all('2026-10-03', 7), rules(0), '2026-10-10')).toBe(1);
   });
 
-  describe('canRevive', () => {
+  test('misses up to the rest days keep the week good', () => {
+    const six = all('2026-10-03', 6); // Friday missed
+    expect(goodWeeks(six, rules(1), '2026-10-12')).toBe(1);
+    expect(goodWeeks(six, rules(0), '2026-10-12')).toBe(0);
+  });
+
+  test.each([0, 1, 2, 3])('rest days %i: allows exactly that many misses', (rest) => {
+    const ok = all('2026-10-03', 7 - rest);
+    const tooFew = all('2026-10-03', 6 - rest);
+    expect(goodWeeks(ok, rules(rest), '2026-10-12')).toBe(1);
+    expect(goodWeeks(tooFew, rules(rest), '2026-10-12')).toBe(0);
+  });
+
+  test('a bad week in the middle does not wipe earlier good weeks', () => {
     const checkIns = [
-      done('2026-10-03'),
-      late('2026-10-04', 3),
-      done('2026-10-05'),
-      done('2026-10-06'),
+      ...all('2026-10-03', 7), // good
+      done('2026-10-10'), // 6 misses: bad
+      ...all('2026-10-17', 7), // good
     ];
-    const target = checkIns[1];
+    expect(goodWeeks(checkIns, rules(1), '2026-10-24')).toBe(2);
+  });
 
-    test('offered for a late log that would save the group streak', () => {
-      expect(canRevive(target, checkIns, [], rules(0), '2026-10-07', 3)).toBe(true);
-    });
+  test('a gap of empty weeks just adds nothing', () => {
+    const checkIns = [...all('2026-10-03', 7), ...all('2026-10-24', 7)];
+    expect(goodWeeks(checkIns, rules(1), '2026-10-31')).toBe(2);
+  });
 
-    test('not offered for an on-time log', () => {
-      expect(canRevive(checkIns[0], checkIns, [], rules(0), '2026-10-07', 3)).toBe(false);
-    });
+  test('the current week counts only once it can no longer fail', () => {
+    // Rest 1. Sat..Wed done (10-17..10-21); today is Wednesday, Thursday + Friday still to come.
+    const sofar = all('2026-10-17', 5);
+    expect(goodWeeks(sofar, rules(1, '2026-10-17'), '2026-10-21')).toBe(0);
+    // Thursday done too: only Friday is left, which the rest day covers. Counted now.
+    const thu = all('2026-10-17', 6);
+    expect(goodWeeks(thu, rules(1, '2026-10-17'), '2026-10-22')).toBe(1);
+    // Still counted on Friday before logging, and after the week ends.
+    expect(goodWeeks(thu, rules(1, '2026-10-17'), '2026-10-23')).toBe(1);
+    expect(goodWeeks(thu, rules(1, '2026-10-17'), '2026-10-30')).toBe(1);
+  });
 
-    test('not offered when the day is already revived', () => {
-      const revives: Revive[] = [{ date: '2026-10-04', usedOn: '2026-10-07' }];
-      expect(canRevive(target, checkIns, revives, rules(0), '2026-10-07', 3)).toBe(false);
-    });
+  test('today not logged yet is a possible miss, not a done day', () => {
+    // Rest 0, full week except today (Friday): not counted until Friday is logged.
+    const checkIns = all('2026-10-03', 6);
+    expect(goodWeeks(checkIns, rules(0), '2026-10-09')).toBe(0);
+    expect(goodWeeks([...checkIns, done('2026-10-09')], rules(0), '2026-10-09')).toBe(1);
+  });
 
-    test('not offered when none are left this month', () => {
-      const revives: Revive[] = days('2026-10-20', 3).map((d) => ({
-        date: d,
-        usedOn: '2026-10-23',
-      }));
-      expect(
-        canRevive(
-          target,
-          checkIns,
-          revives,
-          rules(0),
-          '2026-10-25',
-          revivesLeft(revives, '2026-10-25'),
-        ),
-      ).toBe(false);
-      expect(revivesLeft(revives, '2026-10-25')).toBe(0);
-    });
+  test('backfilled (late) days count the same and can only raise the number', () => {
+    const onTime = all('2026-10-03', 5);
+    expect(goodWeeks(onTime, rules(1), '2026-10-20')).toBe(0);
+    const repaired = [...onTime, late('2026-10-08', 10)];
+    expect(goodWeeks(repaired, rules(1), '2026-10-20')).toBe(1);
+  });
 
-    test('not offered when the monthly allowance is 0, whatever this habit used', () => {
-      expect(canRevive(target, checkIns, [], rules(0), '2026-10-07', 0)).toBe(false);
-    });
+  test('habit created mid-week: days before the start day are not misses', () => {
+    // Created Wednesday 10-07: only Wed, Thu, Fri belong to the first week.
+    const start = '2026-10-07';
+    expect(goodWeeks(all(start, 3), rules(0, start), '2026-10-12')).toBe(1);
+    expect(goodWeeks(all(start, 2), rules(1, start), '2026-10-12')).toBe(1);
+    expect(goodWeeks(all(start, 2), rules(0, start), '2026-10-12')).toBe(0);
+  });
 
-    test('not offered when it would not raise the current group streak', () => {
-      // The run broke later anyway (two misses with 0 rest days after 10-05).
-      const longAgo = [...checkIns, done('2026-10-08')];
-      expect(canRevive(target, longAgo, [], rules(0), '2026-10-08', 3)).toBe(false);
-    });
+  test('a backfill before the start day never lowers good weeks', () => {
+    // Created Wednesday 10-07, rest 0, Wed-Fri logged: 1 good week.
+    const start = '2026-10-07';
+    const base = all(start, 3);
+    expect(goodWeeks(base, rules(0, start), '2026-10-12')).toBe(1);
+    // Backfill Monday 10-05 (same week, before the start): Tuesday is not a miss. Still 1.
+    expect(goodWeeks([...base, done('2026-10-05')], rules(0, start), '2026-10-12')).toBe(1);
+    // Backfill the previous Thursday 10-01: its week becomes good too (Fri 10-02 is not a miss).
+    expect(goodWeeks([...base, done('2026-10-01')], rules(0, start), '2026-10-12')).toBe(2);
+  });
+
+  test('backfilling any day before the start never lowers the count', () => {
+    const start = '2026-10-14';
+    const base = all(start, 3); // Wed-Fri of the week 10-10..10-16
+    const before = goodWeeks(base, rules(0, start), '2026-10-20');
+    for (let d = '2026-09-26'; d < start; d = addDays(d, 1)) {
+      expect(goodWeeks([...base, done(d)], rules(0, start), '2026-10-20')).toBeGreaterThanOrEqual(
+        before,
+      );
+    }
+  });
+
+  test('a first week needs at least one done day', () => {
+    // Created Friday, nothing logged, 1 rest day: not a good week.
+    expect(goodWeeks([], rules(1, '2026-10-09'), '2026-10-12')).toBe(0);
+  });
+
+  test('a day logged before the start day moves the first week back', () => {
+    const start = '2026-10-17';
+    const checkIns = [...all('2026-10-03', 7), ...all(start, 7)];
+    expect(goodWeeks(checkIns, rules(1, start), '2026-10-24')).toBe(2);
+  });
+
+  test('partial days (1 of 5) count as done', () => {
+    const checkIns = days('2026-10-03', 7).map((d) => done(d, 1));
+    expect(goodWeeks(checkIns, rules(0), '2026-10-10')).toBe(1);
+  });
+
+  test('check-ins after today and count 0 rows are ignored', () => {
+    const checkIns = [...all('2026-10-03', 6), done('2026-10-09', 0), done('2026-10-16')];
+    expect(goodWeeks(checkIns, rules(0), '2026-10-12')).toBe(0);
+  });
+
+  test('a habit that starts after today has no weeks', () => {
+    expect(goodWeeks([], rules(1, '2026-10-20'), '2026-10-12')).toBe(0);
+  });
+
+  test('never drops as days pass without logging', () => {
+    const checkIns = [...all('2026-10-03', 7), ...all('2026-10-10', 6)];
+    let prev = 0;
+    for (let d = '2026-10-03'; d <= '2026-11-30'; d = addDays(d, 1)) {
+      const n = goodWeeks(checkIns, rules(1), d);
+      expect(n).toBeGreaterThanOrEqual(prev);
+      prev = n;
+    }
+    expect(prev).toBe(2);
   });
 });

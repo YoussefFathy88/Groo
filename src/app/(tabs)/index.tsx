@@ -18,22 +18,14 @@ import {
   SIDE_PANEL_MIN_SCREEN,
   SIDE_PANEL_WIDTH,
 } from '@/components/Screen';
-import { StatChips } from '@/components/StatChips';
 import { TodayTasks } from '@/components/tasks/TodayTasks';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { formatNumber, type Language } from '@/i18n/language';
 import { clearAddedToast, useAddedToast } from '@/lib/addedToast';
 import { addDays, type LocalDate } from '@/lib/dates';
-import { askToRevive } from '@/lib/groupPrompts';
 import { feedbackFor, isFreshStart, nextMessageIndex, shouldShowWelcomeBack } from '@/lib/feedback';
 import { type Habit, habitDisplayName } from '@/lib/habits';
-import {
-  anyLoggedOn,
-  bestCurrentStreak,
-  streakChange,
-  streaksByHabit,
-  weekPoints,
-} from '@/lib/history';
+import { anyLoggedOn, goodWeeksByHabit, streakChange, streaksByHabit } from '@/lib/history';
 import { clampCount, countsByHabit, stepDay, tapResult } from '@/lib/logging';
 import type { Streak } from '@/lib/streaks';
 import { useCheckIns, useHistory, useSetCount } from '@/lib/useCheckIns';
@@ -72,7 +64,7 @@ export default function Today() {
   const [fixId, setFixId] = useState<string | null>(null);
   const fixHabit = habits.data?.find((h) => h.id === fixId) ?? null;
 
-  // Streaks + points come from the last 400 days of check-ins (one cached query).
+  // Day streaks + good weeks come from the last 400 days of check-ins (one cached query).
   // The phone's timezone, read once per day (it only matters for habit start days).
   const timeZone = useMemo(() => (today ? deviceTimeZone() : 'UTC'), [today]);
   const history = useHistory(today);
@@ -82,7 +74,7 @@ export default function Today() {
       rows && habits.data
         ? {
             streaks: streaksByHabit(habits.data, rows, today, timeZone),
-            points: weekPoints(habits.data, rows, today),
+            weeks: goodWeeksByHabit(habits.data, rows, today, timeZone),
             loggedToday: anyLoggedOn(rows, today),
             loggedYesterday: anyLoggedOn(rows, addDays(today, -1)),
           }
@@ -130,8 +122,6 @@ export default function Today() {
       // Streak before/after, from the history as it was before this tap.
       const change = rows ? streakChange(habit, rows, date, result.next, today, timeZone) : null;
       save(habit, result.next);
-      // A first log on a past day may need a revive for the group streak (the offer decides).
-      if (date !== today && prevCount === 0) askToRevive(habit, date);
       const fb = feedbackFor({
         prevCount,
         nextCount: result.next,
@@ -173,20 +163,11 @@ export default function Today() {
               <Text accessibilityRole="header" className="font-extrabold text-3xl text-ink">
                 {t('today.title')}
               </Text>
-              <View className="flex-row items-center gap-2.5">
-                {stats && habits.data && habits.data.length > 0 && (
-                  <StatChips
-                    bestStreak={bestCurrentStreak(stats.streaks)}
-                    points={stats.points}
-                    wide={!showLogo}
-                  />
-                )}
-                {showLogo && <Logo height={26} />}
-              </View>
+              {showLogo && <Logo height={26} />}
             </View>
             {showWelcome && <WelcomeBack onClose={() => welcome.dismiss(today)} />}
             <AddedToast />
-            <GroupBanners today={today} timeZone={timeZone} />
+            <GroupBanners today={today} />
             {habits.isPending ? (
               <ActivityIndicator color="#15A655" className="py-10" />
             ) : habits.isError ? (
@@ -220,6 +201,8 @@ export default function Today() {
                   columns={columns}
                   counts={counts}
                   streaks={streaks}
+                  weeks={stats?.weeks ?? null}
+                  compact={showLogo}
                   isToday={date === today}
                   pop={pop}
                   onTap={tap}
@@ -344,13 +327,27 @@ type GridProps = {
   columns: number;
   counts: Record<string, number>;
   streaks: Record<string, Streak> | null;
+  weeks: Record<string, number> | null;
+  /** Phone width: cards show the two numbers without unit words. */
+  compact: boolean;
   isToday: boolean;
   pop: { id: string; n: number; logged: boolean };
   onTap: (habit: Habit) => void;
   onFix: (habit: Habit) => void;
 };
 
-function HabitGrid({ habits, columns, counts, streaks, isToday, pop, onTap, onFix }: GridProps) {
+function HabitGrid({
+  habits,
+  columns,
+  counts,
+  streaks,
+  weeks,
+  compact,
+  isToday,
+  pop,
+  onTap,
+  onFix,
+}: GridProps) {
   const cells: Cell[] = [
     ...habits.map((habit) => ({ kind: 'habit' as const, habit })),
     { kind: 'add' },
@@ -370,6 +367,8 @@ function HabitGrid({ habits, columns, counts, streaks, isToday, pop, onTap, onFi
                 habit={cell.habit}
                 count={counts[cell.habit.id] ?? 0}
                 streak={streaks?.[cell.habit.id]?.current ?? 0}
+                goodWeeks={weeks?.[cell.habit.id] ?? 0}
+                compact={compact}
                 freshStart={
                   isToday && isFreshStart(streaks?.[cell.habit.id], counts[cell.habit.id] ?? 0)
                 }
