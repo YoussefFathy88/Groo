@@ -111,7 +111,6 @@ describe('capped friend streaks', () => {
         },
       ],
       checkIns,
-      revives: [],
     };
   }
 

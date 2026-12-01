@@ -1,5 +1,5 @@
 // Pure helpers for the Groups screens: invite codes, the member list view model, received
-// cheers, share changes and the revive candidate. No React, no network.
+// cheers and share changes. No React, no network.
 // Rules live in groups.ts / streaks.ts / scoring.ts; this file only shapes data for the UI.
 
 import { addDays, daysBetween, type LocalDate, toLocalDate, weekStart } from './dates';
@@ -9,12 +9,10 @@ import {
   loggedToday,
   memberToday,
   type Reaction,
-  reviveOffer,
-  type ReviveOffer,
 } from './groups';
 import type { Habit } from './habits';
 import { checkInsByHabit, habitStartDate, type HistoryRow } from './history';
-import { GROUP_WINDOW_DAYS, groupStreak, type Revive } from './streaks';
+import { personalStreak } from './streaks';
 
 // Invite codes -----------------------------------------------------------------------------
 
@@ -101,7 +99,6 @@ export type MemberRow = {
 export type ProfileRow = { id: string; display_name: string; avatar: string; timezone: string };
 export type SharedHabitRow = Habit & { user_id: string };
 export type GroupCheckInRow = Pick<HistoryRow, 'habit_id' | 'local_date' | 'count' | 'logged_on'>;
-export type ReviveRow = { habit_id: string; local_date: LocalDate; used_on: LocalDate };
 
 /** Everything one group view needs. `habits` = habits shared to THIS group. */
 export type GroupData = {
@@ -109,7 +106,6 @@ export type GroupData = {
   profiles: ProfileRow[];
   habits: SharedHabitRow[];
   checkIns: GroupCheckInRow[];
-  revives: ReviveRow[];
 };
 
 /** A cheer row (sender or receiver is me); the DB may still hold old nudge rows. */
@@ -177,7 +173,7 @@ export type MemberCard = {
   logged: boolean;
   /** The member's shared habits with today's state (their own today). */
   habits: { habitId: string; icon: string; done: boolean }[];
-  /** Best current group streak across their shared habits (2-day window + revives). */
+  /** Best current day streak across their shared habits (the same personal streak they see). */
   streak: number;
   /** The streak reaches the start of the loaded window: show it as "90+". */
   streakCapped: boolean;
@@ -224,14 +220,10 @@ export function memberCards(
     let streakCapped = false;
     for (const h of habits) {
       const shared = m.habits.find((s) => s.habitId === h.id);
-      const revives: Revive[] = data.revives
-        .filter((r) => r.habit_id === h.id)
-        .map((r) => ({ date: r.local_date, usedOn: r.used_on }));
       const habitStart = habitStartDate(h.created_at, tz);
       const cut = !!windowStart && habitStart < windowStart;
-      const s = groupStreak(
+      const s = personalStreak(
         shared?.checkIns ?? [],
-        revives,
         { startDate: cut ? windowStart : habitStart, restDaysPerWeek: h.rest_days_per_week },
         m.today,
       );
@@ -318,50 +310,13 @@ export function shareChanges(
   };
 }
 
-// Revive ---------------------------------------------------------------------------------------
-
-/**
- * After logging `date` on a habit: whether to offer "Revive? (N left)". Only for a habit shared
- * with a group, logged more than 2 days late, when a revive is left and it raises the group streak.
- * `rows` is the user's history including the new log.
- */
-export function reviveCandidate(input: {
-  habit: Habit;
-  date: LocalDate;
-  rows: readonly HistoryRow[];
-  revives: readonly ReviveRow[];
-  shared: boolean;
-  today: LocalDate;
-  timeZone: string;
-}): ReviveOffer | null {
-  const { habit, date, rows, revives, shared, today, timeZone } = input;
-  if (!shared || daysBetween(date, today) <= GROUP_WINDOW_DAYS) return null;
-  const checkIns = checkInsByHabit(rows.filter((r) => r.habit_id === habit.id))[habit.id] ?? [];
-  const checkIn = checkIns.find((c) => c.date === date && c.count >= 1);
-  if (!checkIn) return null;
-  const toRevive = (r: ReviveRow): Revive => ({ date: r.local_date, usedOn: r.used_on });
-  const offer = reviveOffer(
-    checkIn,
-    checkIns,
-    revives.filter((r) => r.habit_id === habit.id).map(toRevive),
-    revives.map(toRevive),
-    {
-      startDate: habitStartDate(habit.created_at, timeZone),
-      restDaysPerWeek: habit.rest_days_per_week,
-    },
-    today,
-  );
-  return offer.offer ? offer : null;
-}
-
 // Errors -------------------------------------------------------------------------------------
 
 export type GroupErrorKey =
   | 'groups.errors.notFound'
   | 'groups.errors.full'
   | 'groups.errors.offline'
-  | 'groups.errors.generic'
-  | 'groups.errors.noRevives';
+  | 'groups.errors.generic';
 
 /** Friendly i18n key for a failed group action. Never shows raw server text. */
 export function groupErrorKey(error: unknown): GroupErrorKey {
@@ -373,7 +328,6 @@ export function groupErrorKey(error: unknown): GroupErrorKey {
   const msg = field('message');
   if (hint === 'code_not_found') return 'groups.errors.notFound';
   if (hint === 'group_full' || /group is full/i.test(msg)) return 'groups.errors.full';
-  if (hint === 'no_revives_left') return 'groups.errors.noRevives';
   if (/fetch|network/i.test(msg)) return 'groups.errors.offline';
   return 'groups.errors.generic';
 }

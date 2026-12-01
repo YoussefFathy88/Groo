@@ -1,10 +1,9 @@
-// Pure helpers for the user's check-in history (last 400 days): streaks per habit and
-// this week's points. No React, no network. Rules: docs/streak-rules.md, docs/decisions.md.
+// Pure helpers for the user's check-in history (last 400 days): day streak and good weeks per
+// habit. No React, no network. Rules: docs/streak-rules.md, docs/decisions.md.
 
-import { addDays, type LocalDate, toLocalDate, weekStart } from './dates';
+import { addDays, type LocalDate, toLocalDate } from './dates';
 import type { Habit } from './habits';
-import { type ScoredCheckIn, totalPoints } from './scoring';
-import { type CheckIn, personalStreak, type Streak } from './streaks';
+import { type CheckIn, goodWeeks, personalStreak, type Streak, type StreakRules } from './streaks';
 
 /**
  * How far back Today loads check-ins. The biggest milestone is 365 days; the extra ~5 weeks cover
@@ -61,7 +60,14 @@ export function habitStartDate(createdAt: string, timeZone: string): LocalDate {
   return Number.isNaN(instant.getTime()) ? createdAt.slice(0, 10) : toLocalDate(instant, timeZone);
 }
 
-/** Personal streak of every habit, as of `today`. */
+function rulesOf(habit: Habit, timeZone: string): StreakRules {
+  return {
+    startDate: habitStartDate(habit.created_at, timeZone),
+    restDaysPerWeek: habit.rest_days_per_week,
+  };
+}
+
+/** Personal day streak (the flame) of every habit, as of `today`. */
 export function streaksByHabit(
   habits: readonly Habit[],
   rows: readonly HistoryRow[],
@@ -70,41 +76,24 @@ export function streaksByHabit(
 ): Record<string, Streak> {
   const byHabit = checkInsByHabit(rows);
   const out: Record<string, Streak> = {};
-  for (const h of habits) {
-    out[h.id] = personalStreak(
-      byHabit[h.id] ?? [],
-      { startDate: habitStartDate(h.created_at, timeZone), restDaysPerWeek: h.rest_days_per_week },
-      today,
-    );
-  }
+  for (const h of habits) out[h.id] = personalStreak(byHabit[h.id] ?? [], rulesOf(h, timeZone), today);
   return out;
 }
 
-/** The header flame: the best current streak across habits (0 when none). */
-export function bestCurrentStreak(streaks: Record<string, Streak>): number {
-  return Object.values(streaks).reduce((best, s) => Math.max(best, s.current), 0);
-}
-
 /**
- * The header points: this week's personal points across all categories (week starts Saturday).
- * Personal totals count late logs too (scoring.ts). Points are never lost, so rows of archived
- * habits still count: their target is unknown here, but the app saves counts clamped to the
- * target, so the count itself is used.
+ * Good weeks (the star) of every habit, as of `today` (rule in streaks.ts `goodWeeks`).
+ * Only the loaded history window (400 days, ~57 weeks) is seen.
  */
-export function weekPoints(
+export function goodWeeksByHabit(
   habits: readonly Habit[],
   rows: readonly HistoryRow[],
   today: LocalDate,
-): number {
-  const week = weekStart(today);
-  const targets = new Map(habits.map((h) => [h.id, h.daily_target]));
-  const scored: ScoredCheckIn[] = [];
-  for (const r of rows) {
-    if (r.local_date > today || weekStart(r.local_date) !== week) continue;
-    const target = targets.get(r.habit_id) ?? r.count;
-    scored.push({ date: r.local_date, count: r.count, loggedOn: r.logged_on, dailyTarget: target });
-  }
-  return totalPoints(scored);
+  timeZone: string,
+): Record<string, number> {
+  const byHabit = checkInsByHabit(rows);
+  const out: Record<string, number> = {};
+  for (const h of habits) out[h.id] = goodWeeks(byHabit[h.id] ?? [], rulesOf(h, timeZone), today);
+  return out;
 }
 
 /** Whether anything is logged on `date`. */

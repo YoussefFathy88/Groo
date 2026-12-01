@@ -2,15 +2,14 @@ import { addDays } from './dates';
 import type { Habit } from './habits';
 import {
   anyLoggedOn,
-  bestCurrentStreak,
   checkInsByHabit,
+  goodWeeksByHabit,
   habitStartDate,
   HISTORY_DAYS,
   historyStart,
   type HistoryRow,
   streakChange,
   streaksByHabit,
-  weekPoints,
   withHistoryCount,
 } from './history';
 
@@ -145,39 +144,16 @@ describe('streaksByHabit', () => {
   });
 });
 
-describe('bestCurrentStreak', () => {
-  it('is the highest current streak, 0 when empty', () => {
-    expect(bestCurrentStreak({})).toBe(0);
-    expect(
-      bestCurrentStreak({
-        a: { current: 2, longest: 9, currentStartDate: null, today: 'done' },
-        b: { current: 5, longest: 5, currentStartDate: null, today: 'pending' },
-      }),
-    ).toBe(5);
-  });
-});
-
-describe('weekPoints', () => {
-  const habits = [habit('prayer', { daily_target: 5 }), habit('quran')];
-
-  it('sums this week only (from Saturday), capped at each target, late logs included', () => {
+describe('goodWeeksByHabit', () => {
+  it('gives each habit its good weeks, with its own rest days and start day', () => {
+    // Week of 2026-11-14..20 (Sat-Fri): habit a done 6 days (rest 1: good), b 5 days (rest 0: bad).
+    const week = Array.from({ length: 7 }, (_, i) => addDays('2026-11-14', i));
     const rows = [
-      row('prayer', '2026-11-20', 5), // Friday: last week
-      row('prayer', '2026-11-21', 3), // Saturday: this week
-      row('prayer', '2026-11-26', 7), // capped at 5
-      row('quran', '2026-11-22', 1, '2026-11-26'), // late, still counts for personal points
+      ...week.slice(0, 6).map((d) => row('a', d)),
+      ...week.slice(0, 5).map((d) => row('b', d)),
     ];
-    expect(weekPoints(habits, rows, TODAY)).toBe(3 + 5 + 1);
-  });
-
-  it('keeps points of archived habits (points are never lost)', () => {
-    expect(weekPoints(habits, [row('archived', '2026-11-26', 3)], TODAY)).toBe(3);
-  });
-
-  it('starts fresh on Saturday', () => {
-    const rows = [row('quran', '2026-11-27')]; // Friday
-    expect(weekPoints(habits, rows, '2026-11-28')).toBe(0); // Saturday: new week
-    expect(weekPoints(habits, rows, '2026-11-27')).toBe(1);
+    const habits = [habit('a', { rest_days_per_week: 1 }), habit('b'), habit('c')];
+    expect(goodWeeksByHabit(habits, rows, TODAY, 'UTC')).toEqual({ a: 1, b: 0, c: 0 });
   });
 });
 

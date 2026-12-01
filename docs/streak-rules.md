@@ -1,6 +1,6 @@
-# Streak and Points Rules (M1)
+# Streak Rules (M1)
 
-Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions live in `docs/decisions.md`.
+Plain-language spec for `src/lib/streaks.ts` (and the unused-by-UI `src/lib/scoring.ts`). Decisions live in `docs/decisions.md`.
 
 ## Days and weeks
 - A day = the user's local calendar day (midnight to midnight, phone's current timezone).
@@ -9,26 +9,36 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 ## Done day
 - Any progress counts: 1 of 5 prayers is a done day.
 
-## Personal streak (private)
+## Each habit shows two numbers (decided 2026-12-01, 1A)
+No overall or total numbers anywhere (the header chips are gone).
+
+### Flame: day streak (`personalStreak`)
 - Counts done days in a row.
 - Any past day can be logged anytime, and it repairs the streak.
 - Rest days: each habit allows 0-3 missed days per week (default 1). They keep the streak alive but do not add +1.
 - More misses than allowed in one week breaks the streak. No carry-over between weeks.
 - Today, before logging: "pending" (gentle at-risk). It never breaks the streak until the day is over.
 
-## Group streak (friends see it)
-- Same rules, but a day counts only if logged within 2 days of the day.
-- Revive: 3 per calendar month (reset on the 1st). After a late log, the app offers "Revive?" only if it raises the current group streak.
-- A revive saves the streak only. It never adds to the weekly count.
+### Star: good weeks (`goodWeeks`)
+- A good week = a Saturday-Friday week where the missed days were not more than the habit's rest days, with at least one done day.
+- Weeks are counted from the week of the habit's start day (or an earlier day logged before it) to this week. Days before that first day are not misses, so a habit created on Wednesday only needs its own Wednesday-Friday.
+- This week counts only once it can no longer fail: the days still to come (today if not logged, and the rest of the week) are treated as missed. Example: 1 rest day, Saturday to Thursday all done: the week counts on Thursday.
+- Late (backfilled) logs count the same. Logging a past day can only raise the number.
+- Good weeks never drop: one bad week does not wipe the earlier ones. Only undoing a log can lower it.
+- Limit: only the loaded history (400 days, about 57 weeks) is seen, like the day streak.
 
-## Points
-- 1 point per unit done, capped at the daily target (3 of 5 prayers = 3 points).
-- Personal totals count every check-in, however late. Points are never lost.
+## One streak (decided 2026-12-01, 2A)
+- Friends in a group see the same day streak as the owner (no separate group streak, no 2-day rule for it).
+- Revives are removed from the app (the DB table and rules stay, unused).
+- Friends' check-ins load for the last 90 days: a run that may go on before that shows as "90+".
+
+## Points (hidden, decided 2026-12-01, 3A)
+- Points are not shown anywhere in the app. The pure rules stay in `scoring.ts` with tests: 1 point per unit done, capped at the daily target; never lost.
 
 ## Who showed up most this week (`showedUpThisWeek` in `src/lib/groups.ts`, decided 2026-12-01)
 - Replaces the weekly points leaderboard, "weeks won" and the opt-in toggle in the app (the old pure functions and DB columns stay, unused by the UI).
 - One list per group: every member who shares at least one habit, ranked by the number of days this week (starts Saturday, viewer's day) on which they logged at least one shared habit.
-- Only logs that count for the group streak count (logged within 2 days of the day). Several habits on one day = one day.
+- Only logs made within 2 days of the day count (`isOnTimeForGroup`). Several habits on one day = one day.
 - Everyone who shares a habit shows (no opt-in). A member counts only from the day they joined (max of week start and join day); the week and "days elapsed" follow the viewer's local day.
 - Shown as "days / days elapsed this week" (e.g. 3/4 on Tuesday). Ties share a rank. Members with 0 days sort last, muted, never shamed.
 
@@ -38,4 +48,5 @@ Plain-language spec for `src/lib/streaks.ts` and `src/lib/scoring.ts`. Decisions
 - Cheer: a friend who logged today, once per friend per day (sender's day). Nudge was removed from the app 2026-12-01 (the DB still supports it, unused).
 
 ## Habit detail (`src/lib/habitStats.ts`)
+- Shows the two numbers (day streak, good weeks), "This month" and total days done.
 - "This month" consistency = done days / days so far this month (from the habit start day). Rest days are not excluded: a rest day counts as a miss here, although it does not break the streak. Today is only counted once it is done.

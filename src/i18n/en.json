@@ -54,12 +54,12 @@
     "freshStart": "Fresh start",
     "streakLabel_one": "{{n}}-day streak",
     "streakLabel_other": "{{n}}-day streak",
-    "bestStreakChip_one": "{{n}} day",
-    "bestStreakChip_other": "{{n}} days",
-    "bestStreakLabel": "Best streak: {{days}}",
-    "pointsChip_one": "{{n}} pt",
-    "pointsChip_other": "{{n}} pts",
-    "pointsLabel": "{{n}} points this week"
+    "goodWeeksLabel_one": "{{n}} good week",
+    "goodWeeksLabel_other": "{{n}} good weeks",
+    "cardDays_one": "{{n}} day",
+    "cardDays_other": "{{n}} days",
+    "cardWeeks_one": "{{n}} week",
+    "cardWeeks_other": "{{n}} weeks"
   },
   "addHabit": {
     "title": "New habit",

@@ -7,12 +7,9 @@ import {
   normalizeInviteCode,
   type ReactionRow,
   receivedToday,
-  reviveCandidate,
   shareChanges,
   toReaction,
 } from './groupView';
-import type { Habit } from './habits';
-import type { HistoryRow } from './history';
 
 describe('invite codes', () => {
   it('normalizes case, dashes and spaces', () => {
@@ -113,10 +110,9 @@ function data(): GroupData {
       { habit_id: 'h-ali', local_date: '2026-11-24', count: 5, logged_on: '2026-11-24' },
       { habit_id: 'h-ali', local_date: '2026-11-25', count: 5, logged_on: '2026-11-25' },
       { habit_id: 'h-ali', local_date: TODAY, count: 2, logged_on: TODAY },
-      // Logged 4 days late: not on time for the group streak.
+      // Logged 4 days late (still counts for the day streak, like her own).
       { habit_id: 'h-sara', local_date: '2026-11-21', count: 1, logged_on: '2026-11-25' },
     ],
-    revives: [],
   };
 }
 
@@ -152,18 +148,13 @@ describe('memberCards', () => {
     expect(next[1].action).toBe('cheer');
   });
 
-  it('counts a revived late day for the group streak', () => {
+  it('shows the same day streak the member sees: late logs count too (2026-12-01)', () => {
     const d = data();
-    d.checkIns.push({
-      habit_id: 'h-sara',
-      local_date: '2026-11-22',
-      count: 1,
-      logged_on: '2026-11-22',
-    });
-    const before = memberCards(d, 'me', [], TODAY, NOW)[2].streak;
-    d.revives.push({ habit_id: 'h-sara', local_date: '2026-11-21', used_on: '2026-11-25' });
-    const after = memberCards(d, 'me', [], TODAY, NOW)[2].streak;
-    expect(after).toBeGreaterThanOrEqual(before);
+    for (const day of ['2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25']) {
+      d.checkIns.push({ habit_id: 'h-sara', local_date: day, count: 1, logged_on: day });
+    }
+    // 11-21 was logged 4 days late; it still counts: 11-21..11-25 = 5 days (today not logged yet).
+    expect(memberCards(d, 'me', [], TODAY, NOW)[2]).toMatchObject({ streak: 5, streakCapped: false });
   });
 });
 
@@ -217,69 +208,12 @@ describe('shareChanges', () => {
   });
 });
 
-describe('reviveCandidate', () => {
-  const habit: Habit = {
-    id: 'h',
-    name: 'Quran',
-    icon: 'book',
-    daily_target: 1,
-    category_key: 'quran',
-    rest_days_per_week: 0,
-    created_at: '2026-11-15T08:00:00Z',
-  };
-  const done = (d: string, loggedOn = d): HistoryRow => ({
-    habit_id: 'h',
-    local_date: d,
-    count: 1,
-    logged_on: loggedOn,
-  });
-  // Run 11-19..11-26 with 11-22 logged today (4 days late).
-  const rows = [
-    '2026-11-19',
-    '2026-11-20',
-    '2026-11-21',
-    '2026-11-23',
-    '2026-11-24',
-    '2026-11-25',
-    TODAY,
-  ]
-    .map((d) => done(d))
-    .concat(done('2026-11-22', TODAY));
-  const base = {
-    habit,
-    date: '2026-11-22',
-    rows,
-    revives: [],
-    shared: true,
-    today: TODAY,
-    timeZone: 'UTC',
-  };
-
-  it('offers a revive that saves the group streak', () => {
-    expect(reviveCandidate(base)).toEqual({ offer: true, left: 3 });
-  });
-  it('no offer for a private habit, a log within 2 days, or no revives left', () => {
-    expect(reviveCandidate({ ...base, shared: false })).toBeNull();
-    expect(reviveCandidate({ ...base, date: '2026-11-25' })).toBeNull();
-    const used = [1, 2, 3].map((i) => ({
-      habit_id: `other${i}`,
-      local_date: `2026-11-0${i}`,
-      used_on: '2026-11-10',
-    }));
-    expect(reviveCandidate({ ...base, revives: used })).toBeNull();
-  });
-  it('counts other habits toward the allowance only', () => {
-    const one = [{ habit_id: 'other', local_date: '2026-11-22', used_on: '2026-11-10' }];
-    expect(reviveCandidate({ ...base, revives: one })).toEqual({ offer: true, left: 2 });
-  });
-});
-
 describe('small helpers', () => {
   it('maps errors to friendly keys', () => {
     expect(groupErrorKey({ hint: 'code_not_found' })).toBe('groups.errors.notFound');
     expect(groupErrorKey({ hint: 'group_full' })).toBe('groups.errors.full');
     expect(groupErrorKey({ message: 'group is full (50 members)' })).toBe('groups.errors.full');
-    expect(groupErrorKey({ hint: 'no_revives_left' })).toBe('groups.errors.noRevives');
+    expect(groupErrorKey({ hint: 'no_revives_left' })).toBe('groups.errors.generic');
     expect(groupErrorKey({ message: 'TypeError: Failed to fetch' })).toBe('groups.errors.offline');
     expect(groupErrorKey(null)).toBe('groups.errors.generic');
   });

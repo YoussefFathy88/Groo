@@ -42,7 +42,6 @@ export const ICONS = {
   share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
   copy: 'M9 9h10v12H9zM5 15V3h10',
   invite: 'M10 4a4 4 0 1 1 0 8a4 4 0 0 1 0-8M3 21c1-4 3.5-6 7-6s6 2 7 6M19 8v6M16 11h6',
-  revive: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
 } as const;
 
 export type IconName = keyof typeof ICONS;

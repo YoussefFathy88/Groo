@@ -11,7 +11,6 @@ import {
   type MemberRow,
   type ProfileRow,
   type ReactionRow,
-  type ReviveRow,
   type SharedHabitRow,
 } from './groupView';
 import { historyStart } from './history';
@@ -25,7 +24,6 @@ export const groupKey = (id: string, today: LocalDate) => [...GROUP_KEY, id, tod
 const REACTIONS_KEY = ['reactions'] as const;
 const reactionsKey = (today: LocalDate) => [...REACTIONS_KEY, today] as const;
 const MY_SHARES_KEY = ['myShares'] as const;
-const MY_REVIVES_KEY = ['myRevives'] as const;
 const ME_KEY = ['me'] as const;
 
 const PAGE = 1000;
@@ -58,7 +56,7 @@ export function useGroups() {
 }
 
 /**
- * One group's members, profiles, shared habits and their check-ins + revives. My own check-ins
+ * One group's members, profiles, shared habits and their check-ins. My own check-ins
  * cover 400 days, friends' the last 90 (GROUP_DATA_DAYS). Read in pages of 1000 (PostgREST limit).
  */
 export function useGroupData(groupId: string | null, today: LocalDate) {
@@ -81,7 +79,7 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
       const userIds = (members.data as MemberRow[]).map((m) => m.user_id);
       const habitIds = shares.data.map((s: { habit_id: string }) => s.habit_id);
 
-      const [profiles, habits, revives] = await Promise.all([
+      const [profiles, habits] = await Promise.all([
         supabase
           .from('profiles')
           .select('id, display_name, avatar, timezone')
@@ -98,17 +96,9 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
               .order('created_at', { ascending: true })
               .abortSignal(signal)
           : Promise.resolve({ data: [], error: null }),
-        habitIds.length
-          ? supabase
-              .from('revives')
-              .select('habit_id, local_date, used_on')
-              .in('habit_id', habitIds)
-              .abortSignal(signal)
-          : Promise.resolve({ data: [], error: null }),
       ]);
       if (profiles.error) throw profiles.error;
       if (habits.error) throw habits.error;
-      if (revives.error) throw revives.error;
 
       // My own shared habits: the full 400 days (as Today). Friends': the last 90 days only.
       const me = await myId();
@@ -128,7 +118,6 @@ export function useGroupData(groupId: string | null, today: LocalDate) {
         profiles: profiles.data as ProfileRow[],
         habits: habits.data as SharedHabitRow[],
         checkIns,
-        revives: revives.data as ReviveRow[],
       };
     },
   });
@@ -187,22 +176,6 @@ export function useMyShares() {
       const { data, error } = await supabase
         .from('group_habits')
         .select('group_id, habit_id')
-        .eq('user_id', me);
-      if (error) throw error;
-      return data;
-    },
-  });
-}
-
-/** My own revives (the monthly allowance and the group streak of my habits). */
-export function useMyRevives() {
-  return useQuery({
-    queryKey: MY_REVIVES_KEY,
-    queryFn: async (): Promise<ReviveRow[]> => {
-      const me = await myId();
-      const { data, error } = await supabase
-        .from('revives')
-        .select('habit_id, local_date, used_on')
         .eq('user_id', me);
       if (error) throw error;
       return data;
@@ -349,23 +322,5 @@ export function useProfiles(ids: string[]) {
       if (error) throw error;
       return data;
     },
-  });
-}
-
-/** Use one revive on a late-logged day of my habit. The DB checks the rules again. */
-export function useRevive() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { habitId: string; date: LocalDate }) => {
-      const { error } = await supabase
-        .from('revives')
-        .insert({ habit_id: input.habitId, local_date: input.date });
-      if (error && error.code !== UNIQUE_VIOLATION) throw error;
-    },
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: MY_REVIVES_KEY }),
-        qc.invalidateQueries({ queryKey: GROUP_KEY }),
-      ]),
   });
 }

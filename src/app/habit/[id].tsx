@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { FixCountSheet } from '@/components/FixCountSheet';
-import { Flame } from '@/components/Flame';
+import { Flame, Star } from '@/components/Flame';
 import { HabitCalendar } from '@/components/HabitCalendar';
 import { HabitSettings } from '@/components/HabitSettings';
 import { Icon } from '@/components/Icon';
@@ -21,7 +21,7 @@ import {
   totals,
 } from '@/lib/habitStats';
 import { clampCount, formatDay, tapResult } from '@/lib/logging';
-import { habitStartDate, streaksByHabit } from '@/lib/history';
+import { goodWeeksByHabit, habitStartDate, streaksByHabit } from '@/lib/history';
 import { habitDisplayName } from '@/lib/habits';
 import { useHistory, useSetCount } from '@/lib/useCheckIns';
 import { useArchiveHabit, useUpdateHabit } from '@/lib/useHabitSettings';
@@ -66,6 +66,10 @@ export default function HabitDetail() {
   const startDate = habit ? habitStartDate(habit.created_at, timeZone) : today;
   const streak = useMemo(
     () => (rows && habit ? streaksByHabit([habit], rows, today, timeZone)[habit.id] : null),
+    [rows, habit, today, timeZone],
+  );
+  const weeks = useMemo(
+    () => (rows && habit ? goodWeeksByHabit([habit], rows, today, timeZone)[habit.id] : 0),
     [rows, habit, today, timeZone],
   );
 
@@ -165,9 +169,10 @@ export default function HabitDetail() {
           value={days(streak.current)}
         />
         <StatCard
-          icon={<Icon name="check" color="#157A42" size={24} strokeWidth={3} />}
-          label={t('habit.bestStreak')}
-          value={days(streak.longest)}
+          icon={<Star size={26} />}
+          label={t('habit.goodWeeks')}
+          value={t('habit.weeks', { count: weeks, n: n(weeks) })}
+          sub={t('habit.goodWeeksHint')}
         />
       </View>
       <View className="flex-row gap-3">

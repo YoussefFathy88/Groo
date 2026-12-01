@@ -1,9 +1,8 @@
 // Streak rules. Source of truth: docs/decisions.md and docs/streak-rules.md.
-import { addDays, daysBetween, type LocalDate, monthKey, weekStart } from './dates';
+import { addDays, daysBetween, type LocalDate, weekStart } from './dates';
 
-/** A day can be logged up to this many days late and still count for the group. */
+/** A day can be logged up to this many days late and still count in "Who showed up most this week". */
 export const GROUP_WINDOW_DAYS = 2;
-export const REVIVES_PER_MONTH = 3;
 
 export type CheckIn = {
   /** The local day the habit was done. */
@@ -12,13 +11,6 @@ export type CheckIn = {
   count: number;
   /** The local day the check-in was saved. Later than `date` means a late log. */
   loggedOn: LocalDate;
-};
-
-export type Revive = {
-  /** The day whose late check-in is saved for the group streak. */
-  date: LocalDate;
-  /** The local day the revive was used. Counts toward that month's allowance. */
-  usedOn: LocalDate;
 };
 
 export type StreakRules = {
@@ -88,51 +80,36 @@ export function personalStreak(checkIns: CheckIn[], rules: StreakRules, today: L
   return computeStreak(done, rules, today);
 }
 
-/** Streak friends see: a day counts if logged within the window, or revived. */
-export function groupStreak(
-  checkIns: CheckIn[],
-  revives: Revive[],
-  rules: StreakRules,
-  today: LocalDate,
-): Streak {
-  const revived = new Set(revives.map((r) => r.date));
-  const done = new Set(
-    checkIns
-      .filter((c) => c.count >= 1 && (isOnTimeForGroup(c) || revived.has(c.date)))
-      .map((c) => c.date),
-  );
-  return computeStreak(done, rules, today);
-}
-
-export function revivesLeft(revives: Revive[], today: LocalDate): number {
-  const used = revives.filter((r) => monthKey(r.usedOn) === monthKey(today)).length;
-  return Math.max(0, REVIVES_PER_MONTH - used);
-}
-
 /**
- * Whether to offer "Revive?" for a late check-in: it missed the group window,
- * a revive is left this month, and reviving actually raises the group streak.
- * `checkIns` and `revives` are this habit's only; `left` is the user's monthly allowance
- * across all habits (revivesLeft over all their revives).
+ * "Good weeks" (the star): Saturday-to-Friday weeks where the missed days were not more than the
+ * habit's rest days per week. Weeks run from the week of the habit's start day (or an earlier
+ * backfilled day) to this week. Days before that first day are not misses (a habit created
+ * mid-week only counts its own days). A good week needs at least one done day.
+ * The current week counts only once it can no longer fail: its days still to come (today if not
+ * logged yet, and the rest of the week) are treated as missed. So the number never drops on its own
+ * (only an undo can lower it), and logging a past day can only raise it.
+ * Check-ins after `today` are ignored.
  */
-export function canRevive(
-  checkIn: CheckIn,
-  checkIns: CheckIn[],
-  revives: Revive[],
-  rules: StreakRules,
-  today: LocalDate,
-  left: number,
-): boolean {
-  if (checkIn.count < 1 || isOnTimeForGroup(checkIn)) return false;
-  if (revives.some((r) => r.date === checkIn.date)) return false;
-  if (left <= 0) return false;
+export function goodWeeks(checkIns: CheckIn[], rules: StreakRules, today: LocalDate): number {
+  const done = new Set(
+    checkIns.filter((c) => c.count >= 1 && c.date <= today).map((c) => c.date),
+  );
+  let first = rules.startDate;
+  for (const day of done) if (day < first) first = day;
+  if (first > today) return 0;
 
-  const before = groupStreak(checkIns, revives, rules, today).current;
-  const after = groupStreak(
-    checkIns,
-    [...revives, { date: checkIn.date, usedOn: today }],
-    rules,
-    today,
-  ).current;
-  return after > before;
+  let good = 0;
+  const thisWeek = weekStart(today);
+  for (let week = weekStart(first); week <= thisWeek; week = addDays(week, 7)) {
+    let doneDays = 0;
+    let misses = 0;
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(week, i);
+      if (day < first) continue;
+      if (done.has(day)) doneDays += 1;
+      else misses += 1;
+    }
+    if (doneDays >= 1 && misses <= rules.restDaysPerWeek) good += 1;
+  }
+  return good;
 }
