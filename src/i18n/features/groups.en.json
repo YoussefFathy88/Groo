@@ -119,6 +119,14 @@
       "status": "{{logged}} of {{total}} logged",
       "open": "Open squad"
     },
+    "rename": {
+      "button": "Rename group",
+      "title": "Rename group",
+      "save": "Save",
+      "busy": "Saving...",
+      "cancel": "Cancel",
+      "tooLong": "40 characters at most."
+    },
     "leave": "Leave group",
     "leaveConfirm": "Tap again to leave",
     "leaving": "Leaving..."

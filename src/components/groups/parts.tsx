@@ -34,7 +34,7 @@ export function Avatar({
 type BtnProps = {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'amber' | 'quiet';
+  kind?: 'primary' | 'secondary' | 'amber' | 'quiet' | 'tint' | 'danger';
   icon?: IconName;
   disabled?: boolean;
   busy?: boolean;
@@ -47,6 +47,9 @@ const KIND = {
   secondary: { box: 'border-line bg-white', text: 'text-green-dark', icon: '#157A42' },
   amber: { box: 'border-amber-dark bg-amber', text: 'text-amber-ink', icon: '#2A1A00' },
   quiet: { box: 'border-line bg-[#F2F4F2]', text: 'text-muted', icon: '#6B7570' },
+  // Soft green (secondary action that must not look disabled) and soft red outline (leave / delete).
+  tint: { box: 'border-green-line bg-green-tint', text: 'text-green-dark', icon: '#157A42' },
+  danger: { box: 'border-red-line bg-white', text: 'text-red', icon: '#C0392B' },
 } as const;
 
 /** Chunky button (3D bottom edge), min 48px high. */

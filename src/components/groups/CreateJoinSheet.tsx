@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, TextInput, View } from 'react-native';
 
+import { GROUP_NAME_MAX } from '@/lib/groupName';
 import { groupErrorKey, normalizeInviteCode } from '@/lib/groupView';
 import { useCreateGroup, useJoinGroup } from '@/lib/useGroups';
 
@@ -9,7 +10,6 @@ import { Btn, Note, Sheet, SheetHeader } from './parts';
 
 export type CreateJoinMode = 'create' | 'join';
 
-const GROUP_NAME_MAX = 40;
 
 type Props = {
   mode: CreateJoinMode | null;
