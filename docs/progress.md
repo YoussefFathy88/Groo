@@ -15,6 +15,7 @@ file in `Office\secrets\`, live public values in `.env`. **LIVE 2026-11-29: http
 auth settings, 3 functions + secrets, Vault, web, Joee admin). Brevo email wired (reset via Auth SMTP, waitlist via API). Open: Joee's
 real checks (set password via "Forgot password?", log a habit, /admin, reminder, Claude MCP), `main` branch later.
 **2026-12-01 friends feedback (Joee)** built, merged locally, not live yet: nudge removed (encouragement epic in parking lot), "Who showed up most this week" list (everyone shows, counts from join day) replaces the points leaderboard, separate Create account page (name, avatar, email, password x2), "⋯" menu on Today tasks, ready-made habit names follow the app language. 399 unit + 309 pgTAP, e2e AR/EN pass; gate: dev ✓ test ✓ review ✓. Follow-up: reminder push + MCP still use the stored habit name.
+**2026-12-01 friends feedback 2 (Joee, 1A-5A)** built locally, not live yet: each habit shows day streak + good weeks (no header totals, points hidden), one streak everywhere (group streak + revives removed from UI), Delete habit replaces Archive, Squad Join green / Leave red + owner renames group, new My progress page (Me → Week/Month/Year). 421 unit, e2e AR/EN 390/1280 pass; gate: dev ✓ test ✓ review ✓. Live published 2026-12-01 = friends feedback 1 only.
 - Demo users (local): a.demo@groo.test / b.demo@groo.test, password Demopass1234. a.demo is admin locally.
 
 ## Done
