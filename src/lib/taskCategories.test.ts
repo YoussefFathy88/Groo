@@ -2,8 +2,11 @@ import {
   categoryName,
   cleanCategoryName,
   groupByCategory,
+  groupTodayTasks,
   nextColor,
+  parseDayFolded,
   parseFolded,
+  saveDayFolded,
   patchCategory,
   sectionKey,
   sortCategories,
@@ -153,6 +156,59 @@ describe('folded sections', () => {
   test('toggle adds and removes', () => {
     expect(toggleFolded([], 'w')).toEqual(['w']);
     expect(toggleFolded(['w', 'other'], 'w')).toEqual(['other']);
+  });
+});
+
+describe('groupTodayTasks', () => {
+  const cats = [work, study, family, gym];
+  test('one category (or none) = null, Today stays flat', () => {
+    expect(groupTodayTasks([], cats, [])).toBeNull();
+    const a = task({ category_id: 'w' });
+    const b = task({ category_id: 'w', done_at: '2026-12-02T08:00:00Z' });
+    expect(groupTodayTasks([a, b], cats, [a, b])).toBeNull();
+    const c = task();
+    const d = task({ category_id: 'gone' }); // deleted category counts as Other
+    expect(groupTodayTasks([c, d], cats, [c, d])).toBeNull();
+  });
+  test('2+ categories: chip order, Other last, list order kept inside', () => {
+    const a = task({ category_id: 'w' });
+    const b = task(); // Other
+    const c = task({ category_id: 'g' });
+    const d = task({ category_id: 'w', done_at: '2026-12-02T08:00:00Z' });
+    const e = task({ category_id: 'gone' });
+    const later = [task({ category_id: 'g' }), task({ category_id: 'g' })]; // Gym most used
+    const sections = groupTodayTasks([a, b, c, d, e], cats, [a, b, c, d, e, ...later])!;
+    expect(sections.map((s) => sectionKey(s.category))).toEqual(['g', 'w', 'other']);
+    expect(sections[1].tasks.map((t) => t.id)).toEqual([a.id, d.id]);
+    expect(sections[2].tasks.map((t) => t.id)).toEqual([b.id, e.id]);
+  });
+  test('Other plus one category is 2 sections; a done task counts', () => {
+    const a = task({ category_id: 's', done_at: '2026-12-02T08:00:00Z' });
+    const b = task();
+    expect(groupTodayTasks([a, b], cats, [a, b])!.map((s) => sectionKey(s.category))).toEqual([
+      's',
+      'other',
+    ]);
+  });
+});
+
+describe('day-scoped folded sections (Today)', () => {
+  test('same day keeps the folds', () => {
+    expect(parseDayFolded(saveDayFolded('2026-12-02', ['w', 'other']), '2026-12-02')).toEqual([
+      'w',
+      'other',
+    ]);
+  });
+  test('a new day starts all open', () => {
+    expect(parseDayFolded(saveDayFolded('2026-12-02', ['w']), '2026-12-03')).toEqual([]);
+  });
+  test('bad input = nothing folded', () => {
+    expect(parseDayFolded(null, '2026-12-02')).toEqual([]);
+    expect(parseDayFolded('nope', '2026-12-02')).toEqual([]);
+    expect(parseDayFolded('["w"]', '2026-12-02')).toEqual([]);
+    expect(parseDayFolded('null', '2026-12-02')).toEqual([]);
+    expect(parseDayFolded('{"date":"2026-12-02","folded":"w"}', '2026-12-02')).toEqual([]);
+    expect(parseDayFolded('{"date":"2026-12-02","folded":["w",3]}', '2026-12-02')).toEqual(['w']);
   });
 });
 

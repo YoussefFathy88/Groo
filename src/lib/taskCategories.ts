@@ -171,6 +171,56 @@ export function groupByCategory(
   return other.length > 0 ? [...sections, make(null, other)] : sections;
 }
 
+export type TodaySection = {
+  /** null = "Other". */
+  category: TaskCategory | null;
+  /** In the order Today lists them (open first, then done that day). */
+  tasks: Task[];
+};
+
+/**
+ * Today screen sections (2026-12-02): only when the listed tasks (open and done) span 2+
+ * categories, "Other" counting as one; else null and Today shows the flat list as before.
+ * Order = chip order (`allTasks` = every loaded task, for "most used"), Other last. Inside a
+ * section the tasks keep the order Today already gives them.
+ */
+export function groupTodayTasks(
+  list: readonly Task[],
+  categories: readonly TaskCategory[],
+  allTasks: readonly Task[],
+): TodaySection[] | null {
+  const known = new Set(categories.map((c) => c.id));
+  const keyOf = (t: Task) =>
+    t.category_id !== null && known.has(t.category_id) ? t.category_id : null;
+  if (new Set(list.map(keyOf)).size < 2) return null;
+  const sections: TodaySection[] = sortCategories(categories, allTasks)
+    .map((c) => ({ category: c, tasks: list.filter((t) => keyOf(t) === c.id) }))
+    .filter((s) => s.tasks.length > 0);
+  const other = list.filter((t) => keyOf(t) === null);
+  return other.length > 0 ? [...sections, { category: null, tasks: other }] : sections;
+}
+
+/**
+ * Today's folded sections are kept for one local day only, so a new day starts all open and no
+ * task due today stays hidden. Saved as {"date": "YYYY-MM-DD", "folded": [...]}.
+ */
+export function parseDayFolded(raw: string | null | undefined, today: LocalDate): string[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object') return [];
+    const { date, folded } = value as { date?: unknown; folded?: unknown };
+    if (date !== today || !Array.isArray(folded)) return [];
+    return folded.filter((v): v is string => typeof v === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function saveDayFolded(today: LocalDate, folded: readonly string[]): string {
+  return JSON.stringify({ date: today, folded });
+}
+
 /** Section key for the remembered folded state ("other" for Other). */
 export function sectionKey(category: TaskCategory | null): string {
   return category?.id ?? 'other';
