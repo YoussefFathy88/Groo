@@ -19,6 +19,8 @@ export function useTodayFoldedSections(today: LocalDate) {
     scope: null,
     list: [],
   });
+  // Loaded = the saved folds for this user + day are in (no key = nothing to load).
+  const loaded = !scope || state.scope === scope;
   const folded = state.scope === scope ? state.list : [];
 
   useEffect(() => {
@@ -28,17 +30,21 @@ export function useTodayFoldedSections(today: LocalDate) {
       .then((raw) => {
         if (alive) setState({ scope, list: parseDayFolded(raw, today) });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) setState({ scope, list: [] });
+      });
     return () => {
       alive = false;
     };
   }, [key, scope, today]);
 
   const toggle = (section: string) => {
+    // A tap before the saved folds load would overwrite them: ignore it (it takes a moment at most).
+    if (!loaded) return;
     const next = toggleFolded(folded, section);
     setState({ scope, list: next });
     if (key) AsyncStorage.setItem(key, saveDayFolded(today, next)).catch(() => undefined);
   };
 
-  return { folded, toggle };
+  return { folded, toggle, loaded };
 }

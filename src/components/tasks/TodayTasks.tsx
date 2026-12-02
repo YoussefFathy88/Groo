@@ -35,7 +35,9 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
   const lang = i18n.language as Language;
   const tasks = useTasks();
   const categories = useTaskCategories();
-  const { folded, toggle: toggleFold } = useTodayFoldedSections(today);
+  const { folded, toggle: toggleFold, loaded: foldsLoaded } = useTodayFoldedSections(today);
+  // Wait for categories + saved folds so Today doesn't jump from a flat list to sections.
+  const ready = !categories.isPending && foldsLoaded;
   const update = useUpdateTask({ onError });
   const remove = useDeleteTask({ onError });
   const toggle = useCheerToggle(tasks.data, today, update.toggle);
@@ -74,8 +76,8 @@ export function TodayTasks({ date, today, timeZone, onError }: Props) {
         </Text>
       )}
       {/* No category dot on Today rows: a section header shows the color (2026-12-02). */}
-      {list.length > 0 && !sections && <View className="gap-0.5">{list.map(row)}</View>}
-      {sections && (
+      {ready && list.length > 0 && !sections && <View className="gap-0.5">{list.map(row)}</View>}
+      {ready && sections && (
         <View className="gap-1">
           {sections.map((s) => {
             const key = sectionKey(s.category);
