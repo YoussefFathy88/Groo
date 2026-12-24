@@ -2,8 +2,12 @@
 -- Private: owner only. Students can never open a course for themselves: only service_role / SQL
 -- writes enrollments for now. AI clients (tokens with a client_id claim) get nothing here.
 
+-- The foreign keys briefly lock public.profiles against writes: give up fast instead of queueing.
+set lock_timeout = '5s';
+
 -- Enrollments --------------------------------------------------------------------------------
--- Active = revoked_at is null.
+-- Active = revoked_at is null: every access check must test that, not just that a row exists.
+-- One row per student and course, so opening a course again after a revoke sets revoked_at to null.
 create table public.academy_enrollments (
   user_id uuid not null references public.profiles (id) on delete cascade,
   course_key text not null
@@ -35,11 +39,11 @@ create table public.academy_lesson_progress (
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   course_key text not null
     check (char_length(course_key) <= 40 and course_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-  -- Module.lesson, like '1.3'.
-  lesson_key text not null check (lesson_key ~ '^[0-9]{1,2}\.[0-9]{1,2}$'),
+  -- Module.lesson, like '0.1' or '1.3' (no leading zeros, so one lesson has one key).
+  lesson_key text not null check (lesson_key ~ '^(0|[1-9][0-9]?)\.[1-9][0-9]?$'),
   -- Where the video stopped; a lesson is never longer than a day.
   last_second integer not null default 0 check (last_second between 0 and 86400),
-  completed_at timestamptz,
+  completed_at timestamptz check (isfinite(completed_at)),
   updated_at timestamptz not null default now(),
   primary key (user_id, course_key, lesson_key)
 );
@@ -123,3 +127,5 @@ revoke execute on function private.academy_lesson_progress_guard() from public, 
 create trigger academy_lesson_progress_guard
   before update on public.academy_lesson_progress
   for each row execute function private.academy_lesson_progress_guard();
+
+reset lock_timeout;

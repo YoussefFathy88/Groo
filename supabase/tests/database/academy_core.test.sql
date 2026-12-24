@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(57);
 
 insert into auth.users (id, email) values
   ('81111111-1111-1111-1111-111111111111', 'academy-a@test.dev'),
@@ -99,6 +99,12 @@ select throws_ok($$ insert into public.academy_lesson_progress (course_key, less
   values ('claude-basics', 'intro') $$, '23514', null, 'lesson_key format checked');
 select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key)
   values ('claude-basics', '100.1') $$, '23514', null, 'lesson_key length checked');
+select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key)
+  values ('claude-basics', '01.1') $$, '23514', null, 'lesson_key has no leading zeros');
+select lives_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key)
+  values ('claude-basics', '0.1') $$, 'the welcome module (0.x) is a valid key');
+select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key, completed_at)
+  values ('claude-basics', '1.5', 'infinity') $$, '23514', null, 'completed_at is a real date');
 
 -- Another student's rows, and a course only the other student has.
 select throws_ok($$ insert into public.academy_lesson_progress (user_id, course_key, lesson_key)
@@ -108,6 +114,14 @@ select throws_ok($$ insert into public.academy_lesson_progress (user_id, course_
   on conflict (user_id, course_key, lesson_key) do update set last_second = excluded.last_second $$,
   '42501', null, 'A cannot upsert over B''s row');
 update public.academy_lesson_progress set last_second = 1 where user_id = '82222222-2222-2222-2222-222222222222';
+-- No WHERE on purpose: a WHERE also applies the select policy, which would hide a broken update policy.
+savepoint no_where;
+update public.academy_lesson_progress set last_second = 1;
+reset role;
+select is((select last_second from public.academy_lesson_progress
+  where user_id = '82222222-2222-2222-2222-222222222222' and lesson_key = '1.1'), 50,
+  'an update without WHERE never reaches B''s row');
+rollback to savepoint no_where;
 select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key)
   values ('only-b', '1.1') $$, '42501', null, 'no progress without an enrollment');
 reset role;
@@ -123,6 +137,11 @@ select throws_ok($$ insert into public.academy_lesson_progress (course_key, less
   values ('claude-basics', '2.1') $$, '42501', null, 'AI client cannot add progress');
 select is_empty($$ update public.academy_lesson_progress set last_second = 7 returning 1 $$,
   'AI client cannot update progress');
+
+reset role;
+select is((select count(*)::int from pg_policies where schemaname = 'public'
+  and tablename in ('academy_enrollments', 'academy_lesson_progress') and permissive = 'RESTRICTIVE' and cmd = 'ALL'
+  and qual like '%client_id%IS NULL%' and with_check like '%client_id%IS NULL%'), 2, 'both tables block AI clients themselves');
 
 -- ===== anon =====
 set local role anon;
@@ -148,6 +167,14 @@ select throws_ok($$ insert into public.academy_lesson_progress (course_key, less
   '42501', null, 'no upsert after revoke');
 select is((select last_second from public.academy_lesson_progress where lesson_key = '1.3'), 99,
   'old progress stays readable and unchanged after revoke');
+
+-- Opening it again brings the same row back.
+set local role service_role;
+update public.academy_enrollments set revoked_at = null
+  where user_id = '81111111-1111-1111-1111-111111111111';
+set local role authenticated;
+select lives_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key)
+  values ('claude-basics', '2.1') $$, 'progress works again after the course is reopened');
 
 -- ===== Account delete =====
 reset role;
