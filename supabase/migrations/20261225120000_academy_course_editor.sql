@@ -101,8 +101,8 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(p_title ->> 'ar', '') !~ '[^\s\u00A0\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'
-    or coalesce(p_title ->> 'en', '') !~ '[^\s\u00A0\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]';
+  select coalesce(p_title ->> 'ar', '') !~ '[^\s\u0001-\u001F\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E0FFF]'
+    or coalesce(p_title ->> 'en', '') !~ '[^\s\u0001-\u001F\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E0FFF]';
 $$;
 
 -- Null when the document is valid, else the place of the first problem. Types are tested step by
@@ -235,11 +235,12 @@ as $$
   ));
 $$;
 
--- A student can only start a lesson that is in the course draft. Without this, one made-up
--- lesson_key would count as a used lesson that is missing, and block every save. Published
--- lessons are always in the draft, so students can start everything they see. The row lock
--- makes "first student starts it" and "admin deletes it" wait for each other.
--- After insert: row security has already passed, and saving an existing row does not come here.
+-- A student can only start a lesson that students can see: one in the published copy (hidden lessons
+-- and draft-only lessons are not in it). Without this, a made-up or hidden lesson_key would count as a
+-- used lesson and block saving or deleting. Rows that already exist can still be saved after their
+-- lesson is hidden. The row lock makes "first student starts it" and "admin deletes it" wait for each
+-- other. After insert: row security has already passed; a row's keys cannot be changed afterwards
+-- (academy_lesson_progress_guard).
 create function private.academy_lesson_progress_known_lesson()
 returns trigger
 language plpgsql
@@ -247,14 +248,14 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_draft jsonb;
+  v_published jsonb;
 begin
-  select c.draft into v_draft
+  select c.published into v_published
   from public.academy_courses c
   where c.course_key = new.course_key
   for key share;
-  if found and not jsonb_path_exists(v_draft, '$.modules[*].lessons[*] ? (@.id == $id)',
-    jsonb_build_object('id', new.lesson_key)) then
+  if found and not coalesce(jsonb_path_exists(v_published, '$.modules[*].lessons[*] ? (@.id == $id)',
+    jsonb_build_object('id', new.lesson_key)), false) then
     raise exception 'unknown lesson' using errcode = '23503';
   end if;
   return null;

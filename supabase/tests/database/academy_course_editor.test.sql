@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(231);
+select plan(259);
 
 insert into auth.users (id, email) values
   ('91111111-1111-1111-1111-111111111111', 'editor-admin@test.dev'),
@@ -266,6 +266,7 @@ update public.academy_courses set draft = (select d from good);
 update public.academy_courses set published = null, published_version = null, published_at = null;
 insert into public.academy_enrollments (user_id, course_key) values
   ('92222222-2222-2222-2222-222222222222', 'ai-content-company'), ('92222222-2222-2222-2222-222222222222', 'other');
+update public.academy_courses set (published, published_version, published_at) = (select private.academy_public_copy(d), 1, now() from good);
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"92222222-2222-2222-2222-222222222222","role":"authenticated"}';
 select lives_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) values ('ai-content-company', 'llms'),
@@ -277,6 +278,7 @@ select throws_ok($$ insert into public.academy_lesson_progress (course_key, less
 select lives_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) values ('other', 'agent-rules') $$,
   'a course without a document is not checked');
 reset role;
+update public.academy_courses set published = null, published_version = null, published_at = null;
 -- The student loses the course: the rows still count.
 update public.academy_enrollments set revoked_at = now() where user_id = '92222222-2222-2222-2222-222222222222';
 set local request.jwt.claims = '{"sub":"91111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -323,8 +325,12 @@ select is(pg_temp.save_error((select d #- '{modules,0,lessons,2}' from good)), '
 select lives_ok($$ select public.academy_admin_publish_course('ai-content-company', (select draft_version from public.academy_courses)) $$,
   'publish without it');
 select ok(not public.academy_admin_course('ai-content-company') -> 'used_lessons' ? 'llms', 'it is no longer in used_lessons');
+-- A row from before the lesson was taken off the site.
+create temp table now_published on commit drop as select published from public.academy_courses;
+update public.academy_courses set (published, published_version, published_at) = (select private.academy_public_copy(d), 1, now() from good);
 insert into public.academy_lesson_progress (user_id, course_key, lesson_key)
   values ('92222222-2222-2222-2222-222222222222', 'ai-content-company', 'llms');
+update public.academy_courses set published = (select published from now_published);
 select is(public.academy_admin_course('ai-content-company') -> 'used_lessons' @> '["llms", "intro-me"]', true,
   'used_lessons has both kinds: with progress and published');
 select is(pg_temp.save_error((select d #- '{modules,0,lessons,2}' from good)), 'lesson_in_use: llms', 'hidden, but a student used it');
@@ -347,6 +353,47 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"91111111-1111-1111-1111-111111111111","role":"authenticated"}';
 select is(public.academy_admin_set_whatsapp(null), null, 'null clears it');
 select is(public.academy_public_settings(), '{"whatsapp_number": null}'::jsonb, 'cleared');
+
+-- ===== Students start only what they can see =====
+reset role;
+delete from public.academy_lesson_progress where course_key = 'ai-content-company';
+update public.academy_enrollments set revoked_at = null where user_id = '92222222-2222-2222-2222-222222222222';
+-- Draft: everything. Published: one lesson hidden, one module hidden.
+update public.academy_courses set draft = (select d from good), (published_version, published_at, published) = (1, now(), (select private.academy_public_copy(
+  jsonb_set(jsonb_set(d, '{modules,0,lessons,1,hidden}', 'true'), '{modules,1,hidden}', 'true')) from good));
+create temp table pick on commit drop as select d #>> '{modules,0,lessons,0,id}' as seen, d #>> '{modules,0,lessons,1,id}' as hidden,
+  d #>> '{modules,1,lessons,0,id}' as in_hidden_module, d #>> '{modules,0,lessons,2,id}' as later from good;
+grant select on pick to authenticated;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"92222222-2222-2222-2222-222222222222","role":"authenticated"}';
+select lives_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) select 'ai-content-company', seen from pick $$,
+  'a visible lesson can be started');
+select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) select 'ai-content-company', hidden from pick $$,
+  '23503', 'unknown lesson', 'a hidden lesson cannot be started');
+select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) select 'ai-content-company', in_hidden_module from pick $$,
+  '23503', 'unknown lesson', 'a lesson in a hidden module cannot be started');
+select throws_ok($$ update public.academy_lesson_progress set lesson_key = (select hidden from pick)
+  where course_key = 'ai-content-company' $$, '42501', 'lesson progress keys cannot change', 'a row cannot be moved to a hidden lesson');
+insert into public.academy_lesson_progress (course_key, lesson_key) values ('other', 'made-up-elsewhere');
+select throws_ok($$ update public.academy_lesson_progress set course_key = 'ai-content-company' where lesson_key = 'made-up-elsewhere' $$,
+  '42501', 'lesson progress keys cannot change', 'a row cannot be moved in from another course');
+reset role;
+update public.academy_courses set published = null, published_version = null, published_at = null;
+set local role authenticated;
+select throws_ok($$ insert into public.academy_lesson_progress (course_key, lesson_key) select 'ai-content-company', later from pick $$,
+  '23503', 'unknown lesson', 'a draft-only lesson cannot be started');
+select lives_ok($$ update public.academy_lesson_progress set last_second = 5, lesson_key = lesson_key
+  where course_key = 'ai-content-company' $$, 'a started lesson can still be saved after it is taken off the site');
+select lives_ok($$ insert into public.academy_lesson_progress (user_id, course_key, lesson_key, last_second)
+  select '92222222-2222-2222-2222-222222222222', 'ai-content-company', seen, 9 from pick
+  on conflict (user_id, course_key, lesson_key) do update set last_second = excluded.last_second $$, 'also by upsert');
+reset role;
+
+-- ===== Titles that show nothing =====
+select ok(private.academy_title_blank(jsonb_build_object('ar', chr(c), 'en', 'x')), 'blank title: character ' || to_hex(c))
+from unnest(array[32, 160, 173, 847, 1564, 4447, 4448, 6158, 8203, 10240, 12288, 12644, 65039, 65279, 65440, 917569]) c;
+select ok(not private.academy_title_blank(jsonb_build_object('ar', w, 'en', w)), 'readable title: ' || w)
+from unnest(array['a', 'درس', '١', '🎬']) w;
 
 select * from finish();
 rollback;
