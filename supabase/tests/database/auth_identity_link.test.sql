@@ -1,7 +1,7 @@
 -- Auth identity linking and credential cleanup.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values
   ('11900000-0000-4000-8000-000000000001', 'new@example.test', null, '{"full_name":"Google Display Name"}'),
@@ -11,7 +11,9 @@ insert into auth.users (id, email, encrypted_password, raw_user_meta_data) value
 -- Give the first identity a clean account and seed an existing account with prior identities.
 insert into auth.identities (user_id, provider, provider_id, identity_data) values
   ('11900000-0000-4000-8000-000000000001', 'google', 'google-new', '{"sub":"google-new","email":"new@example.test"}'),
-  ('11900000-0000-4000-8000-000000000002', 'google', 'google-old', '{"sub":"google-old","email":"old@example.test"}'),
+  ('11900000-0000-4000-8000-000000000002', 'google', 'google-old', '{"sub":"google-old","email":"old@example.test"}');
+
+insert into auth.identities (user_id, provider, provider_id, identity_data) values
   ('11900000-0000-4000-8000-000000000002', 'email', '11900000-0000-4000-8000-000000000002', '{"email":"linked@example.test"}'),
   ('11900000-0000-4000-8000-000000000003', 'email', '11900000-0000-4000-8000-000000000003', '{"email":"other@example.test"}');
 
@@ -32,6 +34,13 @@ insert into auth.refresh_tokens (token, user_id, session_id) values
 insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to) values
   ('11920000-0000-4000-8000-000000000002', '11900000-0000-4000-8000-000000000002', 'recovery_token', 'link-token-fixture', 'linked@example.test'),
   ('11920000-0000-4000-8000-000000000003', '11900000-0000-4000-8000-000000000003', 'recovery_token', 'other-token-fixture', 'other@example.test');
+
+select is((select encrypted_password from auth.users where id = '11900000-0000-4000-8000-000000000002'),
+  'original-password-fixture'::varchar, 'the account has its prior password before linking');
+select results_eq(
+  $$select provider_id from auth.identities where user_id = '11900000-0000-4000-8000-000000000002' order by provider$$,
+  $$values ('11900000-0000-4000-8000-000000000002'::text), ('google-old'::text)$$,
+  'the account has both prior identities before linking');
 
 insert into auth.identities (user_id, provider, provider_id, identity_data) values
   ('11900000-0000-4000-8000-000000000002', 'google', 'google-linked', '{"sub":"google-linked","email":"linked@example.test"}');
