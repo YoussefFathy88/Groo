@@ -10,11 +10,12 @@ Groo Academy (paid course site, `Workshops\Groo Academy`) shares Groo's Supabase
   - A lesson that is published or has progress cannot be dropped from the draft: hide it, publish, then delete it if nobody used it.
   - New course: create its `academy_courses` row before enrolling anyone. Without the row, lesson ids are not checked, and a made-up one would block saving later.
   - Editing the seed in the migration after it is live changes nothing: edit on `/admin/course`.
-- **Status 2026-12-25: both local only, on branch `academy-course-editor`.** Pushing the production branch applies migrations, so merging this branch there IS the live step: only with Joe's yes.
+- `20261227100000_academy_lesson_opens.sql`: `academy_lesson_opens` records the first and last time a student opened a lesson. It accepts the same permanent lesson IDs as `academy_lesson_progress`. Only the server role has table access.
+- **Status 2026-12-26: all three migrations are local only, on branch `academy-base`.** Pushing these migrations to the production branch applies them live and requires Joe's approval.
 
 ## Live step
 - Avoid :00, :15, :30 and :45 (the reminder job writes to `profiles`). The migrations give up after 5 s if a table is busy; run them again.
-- After: check that all four tables have RLS on and are not in the Realtime publication, and that anon gets 401 from `academy_admin_course`.
+- After: check that all five tables have RLS on and are not in the Realtime publication, and that anon gets 401 from `academy_admin_course`.
 - Joe must be in `private.admins` to edit (`supabase/seed-admin.sql`), and the WhatsApp number is empty until he saves it on the page.
 
 ## Rollback
@@ -40,9 +41,10 @@ alter table public.academy_lesson_progress add constraint academy_lesson_progres
 comment on column public.academy_lesson_progress.lesson_key is null;
 ```
 
-**Core too** (after the editor part). Deletes all enrollments and progress, so export first once real students exist.
+**Core too** (after the editor part). Deletes all enrollments, progress and lesson opens, so export first once real students exist.
 ```sql
 set lock_timeout = '5s';
+drop table public.academy_lesson_opens;
 drop table public.academy_lesson_progress;
 drop table public.academy_enrollments;
 drop function private.academy_lesson_progress_guard();
