@@ -3,6 +3,10 @@
 Last updated: 2026-12-02 · Branch: `feature/m1-launch` (pushed to `claude/keen-ride-3fn08i` at go-live; later commits pushed through c47c237) · Keep this file under ~80 lines.
 
 ## Where we are
+Auth identity linking (2026-12-26) is built locally on `feature/google-auth-identity-link`, based on `academy-base`.
+The migration clears prior credentials and sessions when an external identity is linked. All 764 local pgTAP assertions pass.
+Architect review and the shared Google sign-in integration check are pending.
+
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
