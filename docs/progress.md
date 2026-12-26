@@ -4,7 +4,8 @@ Last updated: 2026-12-02 · Branch: `feature/m1-launch` (pushed to `claude/keen-
 
 ## Where we are
 Auth identity linking (2026-12-26) is built locally on `feature/google-auth-identity-link`, based on `academy-base`.
-The migration clears prior credentials and sessions when an external identity is linked. All 766 local pgTAP assertions pass.
+Linking clears prior credentials, sessions, connector grants, pending email changes, and reminder devices.
+Registering a reminder device requires an active session. All 779 local pgTAP assertions pass.
 Architect review and the shared Google sign-in integration check are pending.
 
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
