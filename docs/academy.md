@@ -20,7 +20,7 @@ Groo Academy (paid course site, `Workshops\Groo Academy`) shares Groo's Supabase
 ## Rollback
 As a new migration, never by deleting the applied file. Put the old site back first.
 
-**Editor only.** Deletes the draft, the published course and the WhatsApp number: export them first (`npm run outline` in Groo Academy, for the course).
+**Editor only.** Deletes the draft, the published course and the WhatsApp number: export `draft`, `published` and the number from the LIVE database to a private file outside this repo first, and check the file (`npm run outline` reads only the local database, so it does not save live edits).
 ```sql
 set lock_timeout = '5s';
 drop trigger academy_lesson_progress_known_lesson on public.academy_lesson_progress;
