@@ -5,7 +5,7 @@ Groo Academy (paid course site, `Workshops\Groo Academy`) shares Groo's Supabase
 - `20261224120000_academy_core.sql`: `academy_enrollments` (who has the course, read-only for students) and `academy_lesson_progress`.
 - `20261225120000_academy_course_editor.sql`: the course as one document per course (`academy_courses`: private draft + published copy), `academy_settings` (WhatsApp number), 6 `academy_*` functions, the course itself as seed (5 modules, 25 lessons). Spec: `Workshops\Groo Academy\docs\course-editor.md`.
   - The notes (`goal`, `shows`, `quiz`) are only in the draft, and only `academy_admin_course` returns it (admins, never AI clients).
-  - `lesson_key` in the progress table is now the permanent lesson id. Old '1.3' keys are deleted. A student can only start a lesson that is in the draft, so a made-up key cannot block saving.
+  - `lesson_key` in the progress table is now the permanent lesson id. Old '1.3' keys are deleted. A student can only start a lesson that is published and visible, so a made-up or hidden key cannot block saving.
   - **Never put real notes in this repo: it is public.** The seed has empty notes and the tests use made-up ones. The real notes are loaded after the migration from Groo Academy's `docs/course-seed.json`, through `academy_admin_save_course` (as an admin), then publish.
   - A lesson that is published or has progress cannot be dropped from the draft: hide it, publish, then delete it if nobody used it.
   - New course: create its `academy_courses` row before enrolling anyone. Without the row, lesson ids are not checked, and a made-up one would block saving later.
