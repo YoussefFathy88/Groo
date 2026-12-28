@@ -18,6 +18,7 @@ import { Avatar } from '@/components/Avatar';
 import { AvatarPickerSheet } from '@/components/AvatarPickerSheet';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
+import { PrivacyLink } from '@/components/PrivacyLink';
 import { signUpErrorKey, signUpProblems } from '@/lib/auth';
 import { validateDisplayName } from '@/lib/profile';
 import { queryClient } from '@/lib/queryClient';
@@ -173,6 +174,7 @@ export default function SignUp() {
             <Text className="font-semibold text-base text-muted">{t('signUp.haveAccount')}</Text>
             <LinkButton label={t('signIn.signIn')} onPress={() => router.dismissTo('/sign-in')} />
           </View>
+          <PrivacyLink />
         </View>
       </ScrollView>
       <AvatarPickerSheet

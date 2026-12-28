@@ -8,6 +8,8 @@ Linking clears prior credentials, sessions, connector grants, pending email chan
 Registering a reminder device requires an active session. All 779 local pgTAP assertions pass.
 Architect review and the shared Google sign-in integration check are pending.
 
+The bilingual Groo and Groo Academy privacy page is drafted locally on `privacy-page` from the current production web build. The welcome and sign-up pages link to it. The policy text is approved and the shared support address is in place. Publication requires a separate approval.
+
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
