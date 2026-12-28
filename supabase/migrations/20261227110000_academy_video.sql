@@ -19,8 +19,27 @@ comment on table public.academy_free_lessons is
 -- RLS on and no policies: nothing for anon or authenticated, even if a grant slips in later.
 alter table public.academy_free_lessons enable row level security;
 revoke all on public.academy_free_lessons from public, anon, authenticated, service_role;
--- Read only, so nothing skips the checks in academy_admin_set_free_lesson.
-grant select on public.academy_free_lessons to service_role;
+
+-- Opened lessons stay in the draft --------------------------------------------------------
+-- Replaces the course editor's version, adding opens: deleting an opened lesson would drop its
+-- minutes from the refund count. Lessons that must stay: any student has a progress row or an open
+-- for it (revoked students too), or students can see it now. To delete a published lesson nobody
+-- used: hide, publish, delete. create or replace keeps the privileges (closed to the API roles).
+create or replace function private.academy_kept_lessons(p_course_key text)
+returns table (lesson_id text)
+language sql
+stable
+set search_path = ''
+as $$
+  select p.lesson_key from public.academy_lesson_progress p where p.course_key = p_course_key
+  union
+  select o.lesson_key from public.academy_lesson_opens o where o.course_key = p_course_key
+  union
+  select l.e ->> 'id'
+  from public.academy_courses c, jsonb_array_elements(c.published -> 'modules') m(e),
+    jsonb_array_elements(m.e -> 'lessons') l(e)
+  where c.course_key = p_course_key;
+$$;
 
 -- May the caller watch this lesson? ----------------------------------------------------------
 -- The order matters:

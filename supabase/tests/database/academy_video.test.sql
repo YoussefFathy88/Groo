@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(65);
 
 insert into auth.users (id, email) values
   ('91111111-1111-1111-1111-111111111111', 'video-admin@test.dev'),
@@ -26,9 +26,9 @@ select ok((select relrowsecurity from pg_class where oid = 'public.academy_free_
 select is((select count(*)::int from pg_policies where tablename = 'academy_free_lessons'), 0, 'no policies');
 select table_privs_are('public', 'academy_free_lessons', 'anon', '{}'::text[], 'anon: nothing');
 select table_privs_are('public', 'academy_free_lessons', 'authenticated', '{}'::text[], 'students: nothing');
-select table_privs_are('public', 'academy_free_lessons', 'service_role', array['SELECT'], 'service_role: read only');
+select table_privs_are('public', 'academy_free_lessons', 'service_role', '{}'::text[], 'service_role: nothing');
 select ok(not has_any_column_privilege(r, 'public.academy_free_lessons', 'select, insert, update'), r || ': no column grants')
-from (values ('anon'), ('authenticated')) x(r);
+from (values ('anon'), ('authenticated'), ('service_role')) x(r);
 select is(has_function_privilege(r, f, 'execute'), r = 'authenticated' or (r = 'anon' and f !~ 'admin'), r || ' execute: ' || f)
 from (values ('public.academy_open_lesson(text, text)'), ('public.academy_free_lessons_list(text)'),
     ('public.academy_admin_set_free_lesson(text, text, boolean)')) x(f),
@@ -79,7 +79,7 @@ from (values ('anon', 'signed_out'), ('unpaid', 'not_open'), ('revoked', 'not_op
 grant select on cases to anon, authenticated;
 
 create function pg_temp.wrong(p_who text) returns text language sql as $$
-  select string_agg(coalesce(course, 'null') || '/' || coalesce(lesson, 'null') || ' gave ' || got, ', ')
+  select string_agg(coalesce(course, 'null') || '/' || coalesce(lesson, 'null') || ' gave ' || coalesce(got, '<NULL>'), ', ')
   from (select course, lesson, state, public.academy_open_lesson(course, lesson) as got
     from cases where who = p_who) x
   where got is distinct from state;
@@ -173,6 +173,30 @@ select is(public.academy_admin_set_free_lesson('video-test', 'gone', false), fal
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select is(public.academy_open_lesson('video-test', 'paid-b'), 'signed_out', 'unmarked: locked again');
+
+-- ===== Opened lessons cannot be deleted =====
+-- new-d is draft only. Give it an open, then hidden-c stays never opened.
+reset role;
+select ok(not has_function_privilege(r, 'private.academy_kept_lessons(text)', 'execute'), r || ' cannot call kept_lessons')
+from (values ('anon'), ('authenticated'), ('service_role')) x(r);
+insert into public.academy_lesson_opens (user_id, course_key, lesson_key)
+values ('92222222-2222-2222-2222-222222222222', 'video-test', 'new-d');
+create temp table drafts on commit drop as
+select c.draft_version as v,
+  jsonb_set(c.draft, '{modules,0,lessons}', (select jsonb_agg(l order by n)
+    from jsonb_array_elements(c.draft #> '{modules,0,lessons}') with ordinality t(l, n) where l ->> 'id' <> 'new-d')) as no_opened,
+  jsonb_set(c.draft, '{modules,0,lessons}', (select jsonb_agg(l order by n)
+    from jsonb_array_elements(c.draft #> '{modules,0,lessons}') with ordinality t(l, n) where l ->> 'id' <> 'hidden-c')) as no_unused
+from public.academy_courses c where c.course_key = 'video-test';
+grant select on drafts to authenticated;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"91111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select ok(public.academy_admin_course('video-test') -> 'used_lessons' ? 'new-d', 'an opened lesson is listed as used');
+select ok(not public.academy_admin_course('video-test') -> 'used_lessons' ? 'hidden-c', 'a never opened one is not');
+select throws_ok($$ select public.academy_admin_save_course('video-test', (select v from drafts), (select no_opened from drafts)) $$,
+  'P0001', 'lesson_in_use', 'an opened, unpublished lesson cannot be deleted');
+select lives_ok($$ select public.academy_admin_save_course('video-test', (select v from drafts), (select no_unused from drafts)) $$,
+  'a never opened lesson can be deleted');
 
 select * from finish();
 rollback;
