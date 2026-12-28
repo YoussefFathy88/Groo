@@ -83,17 +83,19 @@
       <p class="intro">السياسة دي بتوضح إزاي بنستخدم بياناتك في <bdi>Groo</bdi> و<bdi>Groo Academy</bdi>.</p>
 
       <h2>حسابك والبيانات اللي بتحفظها</h2>
-      <p>بنحفظ اسمك وإيميلك عشان ندير حسابك المشترك بين الموقعين. لو بتدخل بكلمة سر، <bdi>Supabase</bdi> بيحفظ بصمة رقمية لكلمة السر. في <bdi>Groo</bdi> بنحفظ صورتك الرمزية وتفضيلاتك وعاداتك وتسجيلاتك ومهامك وملاحظاتك والمجموعات اللي انضمّيت لها. أعضاء مجموعتك يقدروا يشوفوا اسمك وصورتك الرمزية وتقدّمك في العادات اللي اخترت تشاركها. مهامك وملاحظاتك خاصة.</p>
-      <p>لو فعّلت التذكيرات، بنحفظ مواعيدها وبيانات اشتراك جهازك في الإشعارات. تذكير المهمة ممكن يظهر فيه عنوانها. في <bdi>Groo Academy</bdi> بنحفظ تسجيلك في الكورسات وتقدّمك في الدروس. لو أتحنا الدفع، هنوضّح هنا بيانات الدفع والجهات اللي بتعالجها قبل ما نفتح الشراء.</p>
+      <p>بنحفظ اسمك وإيميلك عشان ندير حسابك المشترك بين الموقعين. لو بتدخل بكلمة سر، <bdi>Supabase</bdi> بيحفظ بصمة رقمية لكلمة السر. في <bdi>Groo</bdi> بنحفظ صورتك الرمزية وتفضيلاتك وعاداتك وتسجيلاتك ومهامك وملاحظاتك والمجموعات اللي انضمّيت لها. أعضاء مجموعتك يقدروا يشوفوا اسمك وصورتك الرمزية وتقدّمك في العادات اللي اخترت تشاركها. مهامك وملاحظاتك بتفضل خارج المجموعة.</p>
+      <p>لو فعّلت التذكيرات، بنحفظ مواعيدها وبيانات اشتراك جهازك في الإشعارات. خدمة الإشعارات في متصفحك بتوصّل التذكيرات لجهازك. تذكير المهمة ممكن يظهر فيه عنوانها. في <bdi>Groo Academy</bdi> بنحفظ تسجيلك في الكورسات وتقدّمك في الدروس. لو أتحنا الدفع، هنوضّح هنا بيانات الدفع والجهات اللي بتعالجها قبل ما نفتح الشراء.</p>
 
       <h2>الدخول بجوجل</h2>
       <p>لو اخترت الدخول بجوجل بعد إتاحته، جوجل بتبعت لنا اسمك وإيميلك ورابط صورة حسابك لو متاح. بنستخدم البيانات دي لتسجيل دخولك وإنشاء حسابك أو ربطه بحسابك الحالي. بيانات حساب جوجل اللي شاركتها ممكن تتخزن ضمن بيانات تسجيل الدخول في <bdi>Supabase</bdi>.</p>
 
       <h2>الخدمات اللي بتساعدنا نشغّل الموقعين</h2>
-      <p>بنستخدم <bdi>Supabase</bdi> لتسجيل الدخول وتخزين البيانات، و<bdi>Cloudflare</bdi> لاستضافة الموقعين والحماية من الطلبات الآلية في قائمة الانتظار، و<bdi>Brevo</bdi> لإرسال رسائل زي إعادة تعيين كلمة السر وتأكيد الاشتراك في قائمة الانتظار. لو اشتركت في القائمة، بنستخدم إيميلك عشان نبلّغك بإطلاق التطبيق. لو تقارير الأخطاء مفعّلة، <bdi>Sentry</bdi> بيستقبل معلومات تقنية عن الأخطاء عشان نصلحها، وبنفلتر عناوين الإيميل ورموز الدخول من التقارير. بنستخدم التخزين في المتصفح وملفات تعريف الارتباط عشان تفضل مسجّل دخولك أو عشان نفتكر اللغة اللي اخترتها.</p>
+      <p>بنستخدم <bdi>Supabase</bdi> لتسجيل الدخول وتخزين البيانات، و<bdi>Cloudflare</bdi> لاستضافة الموقعين والحماية من الطلبات الآلية في قائمة الانتظار، و<bdi>Brevo</bdi> لإرسال رسائل زي إعادة تعيين كلمة السر وتأكيد الاشتراك في قائمة الانتظار. لو اشتركت في القائمة، بنستخدم إيميلك عشان نبلّغك بإطلاق التطبيق.</p>
+      <p>لما تبعت طلب لقائمة الانتظار، <bdi>Cloudflare Turnstile</bdi> ممكن يستقبل عنوان الإنترنت بتاع جهازك (<bdi>IP</bdi>) لو متاح. بنحفظ بصمة رقمية للعنوان مع إيميلك ووقت الطلب عشان نحدّ من الطلبات المتكررة.</p>
+      <p>لو تقارير الأخطاء مفعّلة، <bdi>Sentry</bdi> بيستقبل معلومات تقنية عن الأخطاء عشان نصلحها، وبنفلتر عناوين الإيميل ورموز الدخول من التقارير. بنستخدم التخزين في المتصفح وملفات تعريف الارتباط عشان تفضل مسجّل دخولك أو عشان نفتكر اللغة اللي اخترتها.</p>
 
       <h2>ربط أدوات الذكاء الاصطناعي</h2>
-      <p>لو وافقت على ربط أداة بحسابك، الأداة تقدر تستخدم الوظائف المتاحة لها، زي قراءة عاداتك ومهامك وتسجيلها في <bdi>Groo</bdi>. الأداة اللي بتختارها بتتعامل مع البيانات دي حسب سياسة الخصوصية بتاعتها.</p>
+      <p>لو وافقت على ربط أداة بحسابك، الأداة تقدر تستخدم الوظائف المتاحة لها، زي قراءة عاداتك ومهامك وتسجيلها في <bdi>Groo</bdi>. حسب نوع الربط، الأداة ممكن كمان تقرأ ملاحظات العادات وتقرأ أو تعدّل ملاحظات المهام. الأداة اللي بتختارها بتتعامل مع البيانات دي حسب سياسة الخصوصية بتاعتها.</p>
 
       <h2>التواصل وحذف بياناتك</h2>
       <p>لو عندك سؤال أو عايز تطلب حذف حسابك وبياناته أو إزالة إيميلك من قائمة الانتظار، راسلنا على <strong>[بريد الخصوصية – لسه هيتحدد]</strong>. اكتب الإيميل المرتبط بحسابك عشان نقدر نحدّد طلبك.</p>
@@ -104,17 +106,19 @@
       <p class="intro">This policy explains how Groo and Groo Academy use your information.</p>
 
       <h2>Your account and what you save</h2>
-      <p>We store your name and email to manage your account across both sites. If you sign in with a password, Supabase stores a hashed version of it. In Groo, we store your avatar, preferences, habits and check-ins, tasks, notes, and the groups you join. Group members can see your name, avatar, and progress on habits you choose to share. Your tasks and notes are private.</p>
-      <p>If you turn on reminders, we store your reminder settings and your device’s push subscription. A task reminder can display the task title. In Groo Academy, we store your course enrollment and lesson progress. If we introduce paid checkout, we’ll explain here what payment information is used and who processes it before checkout opens.</p>
+      <p>We store your name and email to manage your account across both sites. If you sign in with a password, Supabase stores a hashed version of it. In Groo, we store your avatar, preferences, habits and check-ins, tasks, notes, and the groups you join. Group members can see your name, avatar, and progress on habits you choose to share. Your tasks and notes stay out of groups.</p>
+      <p>If you turn on reminders, we store your reminder settings and your device’s push subscription. Your browser’s push service delivers reminders. A task reminder can display the task title. In Groo Academy, we store your course enrollment and lesson progress. If we introduce paid checkout, we’ll explain here what payment information is used and who processes it before checkout opens.</p>
 
       <h2>Signing in with Google</h2>
       <p>If you choose Google sign-in once it’s available, Google shares your name, email address, and profile picture URL if available. We use this information to sign you in and create or link your Groo account. The Google profile information you share can be stored in your Supabase sign-in profile.</p>
 
       <h2>Services we use</h2>
-      <p>Supabase handles sign-in and data storage. Cloudflare hosts the sites and helps block automated waitlist requests. Brevo delivers emails such as password resets and waitlist confirmations. If you join the waitlist, we use your email to let you know when the app launches. When error reporting is enabled, Sentry receives technical error reports to help us fix issues, with filters for email addresses and sign-in tokens. Browser storage and cookies help keep you signed in or remember your language.</p>
+      <p>Supabase handles sign-in and data storage. Cloudflare hosts the sites and helps block automated waitlist requests. Brevo delivers emails such as password resets and waitlist confirmations. If you join the waitlist, we use your email to let you know when the app launches.</p>
+      <p>When you submit the waitlist form, Cloudflare Turnstile can receive your IP address if available. We store a hashed version of that address with your email and submission time to limit repeated requests.</p>
+      <p>When error reporting is enabled, Sentry receives technical error reports to help us fix issues, with filters for email addresses and sign-in tokens. Browser storage and cookies help keep you signed in or remember your language.</p>
 
       <h2>Connecting AI tools</h2>
-      <p>If you approve a connection, the tool can use the functions available to it, such as reading or logging your Groo habits and tasks. The tool you choose handles the information it receives under its own privacy policy.</p>
+      <p>If you approve a connection, the tool can use the functions available to it, such as reading or logging your Groo habits and tasks. Depending on the connection, it can also read habit notes and read or edit task notes. The tool you choose handles the information it receives under its own privacy policy.</p>
 
       <h2>Contact and deletion</h2>
       <p>For privacy questions, to request deletion of your account and its data, or to remove your email from the waitlist, contact <strong>[privacy contact email to be confirmed]</strong>. Include your account email so we can identify your request.</p>
