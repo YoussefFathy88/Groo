@@ -18,13 +18,13 @@
 
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
+import { sendMail, type Mail } from '../_shared/mail.ts';
 import { pickServiceKey } from '../_shared/serviceKey.ts';
 
 import {
   buildConfirmEmail,
   clientIp,
   confirmLink,
-  parseFrom,
   parseRequest,
   toBase64Url,
   toHex,
@@ -81,30 +81,8 @@ async function isHuman(token: string, ip: string): Promise<boolean> {
   }
 }
 
-async function sendMail(to: string, mail: { subject: string; text: string; html: string }) {
-  const from = env('SMTP_FROM');
-  const brevoKey = env('BREVO_API_KEY');
-  if (brevoKey) {
-    const sender = parseFrom(from);
-    if (!sender) throw new Error('SMTP_FROM is not a valid sender');
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ sender, to: [{ email: to }], subject: mail.subject, htmlContent: mail.html, textContent: mail.text }),
-    });
-    if (!res.ok) throw new Error(`brevo ${res.status}`);
-    return;
-  }
-  const port = Number(env('SMTP_PORT') || '587');
-  const user = env('SMTP_USER');
-  const transport = nodemailer.createTransport({
-    host: env('SMTP_HOST'),
-    port,
-    secure: port === 465,
-    auth: user ? { user, pass: env('SMTP_PASS') } : undefined,
-  });
-  await transport.sendMail({ from, to, subject: mail.subject, text: mail.text, html: mail.html });
-}
+const sendConfirmation = (to: string, mail: Mail) =>
+  sendMail({ env, createTransport: (o) => nodemailer.createTransport(o) }, env('SMTP_FROM'), to, mail);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -155,7 +133,7 @@ Deno.serve(async (req) => {
   if (status !== 'send') return json(200, { ok: true });
 
   try {
-    await sendMail(input.email, buildConfirmEmail(input.locale, link));
+    await sendConfirmation(input.email, buildConfirmEmail(input.locale, link));
   } catch (e) {
     console.error('confirmation email failed', String((e as Error).message ?? e));
     return json(500, { error: 'server' });

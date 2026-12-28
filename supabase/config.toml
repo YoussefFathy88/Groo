@@ -444,3 +444,7 @@ verify_jwt = false
 [functions.join-waitlist]
 # Public waitlist signup: Cloudflare Turnstile + DB rate limits are the gate, not a user JWT.
 verify_jwt = false
+
+# Checks the caller itself (the database API verifies the token); see its index.ts.
+[functions.academy-emails]
+verify_jwt = false
