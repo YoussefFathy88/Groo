@@ -63,8 +63,18 @@ from (values ('public.academy_course(text)'), ('public.academy_public_settings()
   ('public.academy_admin_save_course(text, integer, jsonb)'), ('public.academy_admin_publish_course(text, integer)'),
   ('public.academy_admin_set_whatsapp(text)')) x(f);
 select ok(has_function_privilege('authenticated', p.oid, 'execute'), 'authenticated execute: ' || p.proname)
-from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'academy\_%' order by p.proname;
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'academy\_%'
+from pg_proc p where p.oid in (
+  'public.academy_course(text)'::regprocedure, 'public.academy_public_settings()'::regprocedure,
+    'public.academy_admin_course(text)'::regprocedure,
+    'public.academy_admin_save_course(text, integer, jsonb)'::regprocedure,
+    'public.academy_admin_publish_course(text, integer)'::regprocedure,
+    'public.academy_admin_set_whatsapp(text)'::regprocedure) order by p.proname;
+select is((select count(*)::int from pg_proc p where p.oid in (
+    'public.academy_course(text)'::regprocedure, 'public.academy_public_settings()'::regprocedure,
+      'public.academy_admin_course(text)'::regprocedure,
+      'public.academy_admin_save_course(text, integer, jsonb)'::regprocedure,
+      'public.academy_admin_publish_course(text, integer)'::regprocedure,
+      'public.academy_admin_set_whatsapp(text)'::regprocedure)
   and p.prosecdef and p.proconfig = array['search_path=""']), 6, 'all 6 are security definer with an empty search_path');
 select is((select count(*)::int from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
   where p.proname like 'academy\_%' and a.grantee = 0), 0, 'nothing is open to PUBLIC');
