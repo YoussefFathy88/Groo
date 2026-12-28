@@ -16,6 +16,7 @@ import {
   NoticeBox,
   PasswordInput,
 } from '@/components/AuthParts';
+import { GoogleButton } from '@/components/GoogleButton';
 import { Logo } from '@/components/Logo';
 import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -41,6 +42,8 @@ export default function SignIn() {
   const [busy, setBusy] = useState<Busy>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [resetTo, setResetTo] = useState<string | null>(null);
+
+  const [googleUsable, setGoogleUsable] = useState(false);
 
   const address = email.trim().toLowerCase();
   const emailInvalid = tried !== null && !isValidEmail(email);
@@ -145,6 +148,7 @@ export default function SignIn() {
               </Text>
               <Text className="max-w-[320px] text-center font-semibold text-base text-[#4A554F]">{t('signIn.sub')}</Text>
             </View>
+            <GoogleButton onUsable={setGoogleUsable} />
             {emailField(onSignIn)}
             <FieldLabel id="password-label" text={t('signIn.passwordLabel')} />
             <PasswordInput
@@ -156,7 +160,14 @@ export default function SignIn() {
               invalid={passwordKey !== null}
             />
             {passwordKey && <Text className="font-bold text-sm text-[#8A5A00]">{t(passwordKey)}</Text>}
-            <NoticeBox text={errorKey && t(errorKey)} />
+            <NoticeBox
+              text={
+                errorKey &&
+                (errorKey === 'signIn.errors.wrongPassword' && googleUsable
+                  ? `${t(errorKey)} ${t('google.hint')}`
+                  : t(errorKey))
+              }
+            />
             <View className="flex-row">
               <BigButton label={t(busy === 'signIn' ? 'signIn.signingIn' : 'signIn.signIn')} onPress={onSignIn} busy={busy === 'signIn'} />
             </View>

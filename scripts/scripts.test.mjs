@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { checkEnv, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
+import { checkEnv, checkGoogleInDist, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
 import { generateVapid, insideGitWorkTree, writeVapidFile } from './gen-vapid.mjs';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,6 +12,7 @@ const good = {
   EXPO_PUBLIC_SUPABASE_URL: LIVE_SUPABASE_URL,
   EXPO_PUBLIC_SITE_URL: LIVE_SITE_URL,
   EXPO_PUBLIC_TURNSTILE_SITE_KEY: '0x4AAAAAAAreal',
+  EXPO_PUBLIC_GOOGLE_CLIENT_ID: '123456789012-abcdefghij0123456789abcdefghij01.apps.googleusercontent.com',
   EXPO_PUBLIC_SUPABASE_KEY: LIVE_PUBLISHABLE_KEY,
   EXPO_PUBLIC_VAPID_PUBLIC_KEY: generateVapid().publicKey,
 };
@@ -116,4 +117,24 @@ test('live-shaped bundle passes: supabase-js bare localhost strings are fine', (
 });
 test('scan catches secrets and URL-shaped local values', () => {
   assert.equal(scanFiles([{ path: 'a.js', text: 'sb_secret_abcdefghijklmnopqrstu http://localhost:5532 2x00000000000000000000AA' }]).length, 3);
+});
+
+test('Google client ID: required and well formed, unless the button is off on purpose', () => {
+  const id = good.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+  const without = { ...good, EXPO_PUBLIC_GOOGLE_CLIENT_ID: undefined };
+  assert.equal(checkEnv(without).length, 1);
+  assert.deepEqual(checkEnv(without, { noGoogle: true }), []);
+  assert.equal(checkEnv(good, { noGoogle: true }).length, 1);
+  for (const bad of ['test-local.apps.googleusercontent.com', 'abc', `${id}.evil.example`, ` ${id}x`])
+    assert.equal(checkEnv({ ...good, EXPO_PUBLIC_GOOGLE_CLIENT_ID: bad }).length, 1, bad);
+});
+
+test('the build holds exactly the intended Google client ID, or none', () => {
+  const id = good.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+  const js = (text) => [{ path: 'dist/a.js', text }];
+  assert.deepEqual(checkGoogleInDist(js(`x="${id}"`), id), []);
+  assert.deepEqual(checkGoogleInDist(js('no id here'), undefined), []);
+  assert.equal(checkGoogleInDist(js('no id here'), id).length, 1);
+  assert.equal(checkGoogleInDist(js(`x="${id}"`), undefined).length, 1);
+  assert.equal(checkGoogleInDist(js(`x="test-local.apps.googleusercontent.com"`), id).length, 2);
 });

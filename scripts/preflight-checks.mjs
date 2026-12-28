@@ -77,9 +77,22 @@ function jwtRole(v) {
   }
 }
 
-/** Returns a list of problems (empty = fine). */
-export function checkEnv(env, { hasEnvLocal = false } = {}) {
+const GOOGLE_ID_RE = /^\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com$/;
+const GOOGLE_IN_TEXT_RE = /[A-Za-z0-9_-]+\.apps\.googleusercontent\.com/g;
+
+/**
+ * Returns a list of problems (empty = fine).
+ * noGoogle: this build is meant to have no Google button (PREFLIGHT_NO_GOOGLE=1).
+ */
+export function checkEnv(env, { hasEnvLocal = false, noGoogle = false } = {}) {
   const problems = [];
+  const google = env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+  if (noGoogle) {
+    if (google) problems.push('PREFLIGHT_NO_GOOGLE is set but EXPO_PUBLIC_GOOGLE_CLIENT_ID has a value: remove one of them');
+  } else if (!google)
+    problems.push('EXPO_PUBLIC_GOOGLE_CLIENT_ID is missing (to build without the Google button: PREFLIGHT_NO_GOOGLE=1)');
+  else if (!GOOGLE_ID_RE.test(google))
+    problems.push('EXPO_PUBLIC_GOOGLE_CLIENT_ID is not a Google web client ID (numbers-letters.apps.googleusercontent.com)');
   if (hasEnvLocal) problems.push('.env.local exists (it points the build at the local DB): delete it');
   if (env.EXPO_PUBLIC_SUPABASE_URL !== LIVE_SUPABASE_URL)
     problems.push(`EXPO_PUBLIC_SUPABASE_URL must be ${LIVE_SUPABASE_URL}`);
@@ -110,6 +123,15 @@ export function scanFiles(files) {
     if (SECRET_KEY_RE.test(f.text)) found.push(`${f.path}: sb_secret_ key`);
   }
   return found;
+}
+
+/** The built files must hold exactly the intended Google client ID, or none when `expected` is empty. */
+export function checkGoogleInDist(files, expected) {
+  const seen = new Set();
+  for (const f of files) for (const [id] of f.text.matchAll(GOOGLE_IN_TEXT_RE)) seen.add(id);
+  const problems = [...seen].filter((id) => id !== expected).map((id) => `unexpected Google client ID in the build: ${id}`);
+  if (expected && !seen.has(expected)) problems.push('the Google client ID is not in the build');
+  return problems;
 }
 
 /** Positive check: the live Supabase host must appear in a JS file of the bundle. */
