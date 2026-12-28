@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(230);
+select plan(241);
 
 -- 1 admin, 2 student A, 3 student B, 4 revoked student, 5 student C. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -93,6 +93,10 @@ select results_eq($$ select public, file_size_limit, allowed_mime_types from sto
 select policies_are('storage', 'objects', array['academy receipts: students add to their own folder',
   'academy receipts: only admins read']);
 
+select is(has_function_privilege(r, 'private.academy_may_upload_receipt()', 'execute'), r = 'authenticated',
+  r || ' execute: the upload helper')
+from (values ('anon'), ('authenticated'), ('service_role')) y(r);
+
 -- ===== Checkout closed =====
 set local role anon;
 select pg_temp.claims(null);
@@ -107,6 +111,8 @@ select pg_temp.claims(2);
 select throws_ok($$ select public.academy_quote('pay-test') $$, 'P0001', 'checkout_closed', 'closed: no quote');
 select throws_ok($$ select pg_temp.pay(2, 'one.jpg') $$, 'P0001', 'checkout_closed', 'closed: no submit');
 select is(public.academy_my_payment('pay-test'), null, 'no payment yet');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'academy-receipts',
+  pg_temp.path(2, 'closed.jpg')), '42501', null, 'closed: no upload');
 
 -- ===== Only admins run the admin functions =====
 create temp table admin_calls (c text) on commit drop;
@@ -333,6 +339,13 @@ reset role;
 select ok((select revoked_at is null from public.academy_enrollments
   where user_id = pg_temp.uid(4) and course_key = 'pay-test'), 'reopened');
 
+-- ===== Deleting accounts =====
+reset role;
+select throws_ok(format('delete from auth.users where id = %L', pg_temp.uid(2)), '23503', null,
+  'a user with a payment cannot be deleted');
+select lives_ok(format('delete from auth.users where id = %L', pg_temp.uid(5)), 'a user without payments can');
+select is((select count(*)::int from public.profiles where id = pg_temp.uid(5)), 0, 'and is gone');
+
 -- ===== The tables themselves =====
 set local role authenticated;
 select pg_temp.claims(2);
@@ -349,6 +362,13 @@ from (values ('academy-receipts', pg_temp.path(3, 'x.jpg')), ('academy-receipts'
   ('academy-receipts', pg_temp.path(2, 'sub/x.jpg')), ('academy-receipts', pg_temp.path(2, 'x.svg')),
   ('other-bucket', pg_temp.path(2, 'x.jpg'))) x(b, p);
 select is((select count(*)::int from storage.objects), 0, 'a student reads no receipt, not even their own');
+-- Student 2 has 7 files now.
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'academy-receipts',
+  pg_temp.path(2, f)), 'upload ' || f) from (values ('n8.jpg'), ('n9.jpg')) x(f);
+select lives_ok(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'academy-receipts',
+  pg_temp.path(2, 'n10.jpg')), 'allowed with 9 files there');
+select throws_ok(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'academy-receipts',
+  pg_temp.path(2, 'n11.jpg')), '42501', null, 'refused with 10 files there');
 select pg_temp.claims(3);
 select is((select count(*)::int from storage.objects), 0, 'another student reads nothing');
 select pg_temp.claims(4);
@@ -365,7 +385,7 @@ select throws_ok(format('insert into storage.objects (bucket_id, name) values (%
   pg_temp.path(2, 'anon.jpg')), '42501', null, 'anon cannot add');
 set local role authenticated;
 select pg_temp.claims(1);
-select is((select count(*)::int from storage.objects where bucket_id = 'academy-receipts'), 25, 'the admin reads all');
+select is((select count(*)::int from storage.objects where bucket_id = 'academy-receipts'), 28, 'the admin reads all');
 
 select * from finish();
 rollback;

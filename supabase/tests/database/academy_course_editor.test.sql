@@ -80,6 +80,8 @@ select is((select count(*)::int from pg_proc p, aclexplode(coalesce(p.proacl, ac
   where p.proname like 'academy\_%' and a.grantee = 0), 0, 'nothing is open to PUBLIC');
 select is((select count(*)::int from pg_proc p, (values ('anon'), ('authenticated')) r(r)
   where p.pronamespace = 'private'::regnamespace and p.proname like 'academy\_%'
+  -- Not the course editor's: a policy helper for payment receipts, run by signed-in students.
+  and p.proname <> 'academy_may_upload_receipt'
   and has_function_privilege(r.r, p.oid, 'execute')), 0, 'helpers are closed to anon and students');
 
 -- The page's safety rests on these row locks (two sessions cannot be tested here).

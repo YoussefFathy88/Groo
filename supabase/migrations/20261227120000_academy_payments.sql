@@ -37,7 +37,8 @@ comment on table public.academy_coupons is
 -- Payments -----------------------------------------------------------------------------------
 create table public.academy_payments (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
+  -- A money record: deleting the account is refused until its payments and receipts are handled.
+  user_id uuid not null references public.profiles (id) on delete restrict,
   course_key text not null
     check (char_length(course_key) <= 40 and course_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   list_price_egp integer not null check (list_price_egp >= 1),
@@ -86,6 +87,23 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('academy-receipts', 'academy-receipts', false, 5242880,
   array['image/jpeg', 'image/png', 'image/webp']);
 
+-- For the upload policy: checkout is open and the caller has fewer than 10 files. Signed-in users
+-- may run it (the policy runs as them); the API does not serve schema private.
+create function private.academy_may_upload_receipt()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.academy_settings s where s.checkout_open)
+    and (select count(*) from storage.objects o
+      where o.bucket_id = 'academy-receipts'
+        and starts_with(o.name, auth.uid()::text || '/')) < 10;
+$$;
+revoke execute on function private.academy_may_upload_receipt() from public, anon, service_role;
+grant execute on function private.academy_may_upload_receipt() to authenticated;
+
 -- No update or delete policy: a receipt cannot be replaced after it was sent.
 create policy "academy receipts: students add to their own folder"
   on storage.objects for insert
@@ -93,6 +111,7 @@ create policy "academy receipts: students add to their own folder"
   with check (
     bucket_id = 'academy-receipts'
     and (select auth.jwt() ->> 'client_id') is null
+    and (select private.academy_may_upload_receipt())
     and name ~ ('^' || (select auth.uid())::text || '/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$')
   );
 
@@ -142,6 +161,8 @@ as $$
     upper(translate(p_reference, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')),
     '[^0-9A-Z]', '', 'g');
 $$;
+create index academy_payments_reference_key_idx
+  on public.academy_payments (private.academy_reference_key(reference));
 
 -- What the student may know about a payment.
 create function private.academy_payment_for_student(p public.academy_payments)
@@ -382,6 +403,9 @@ begin
   end if;
   perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
   select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   -- Twice does nothing, and never reopens a course closed since.
   if v_payment.status = 'approved' then
     return 'approved';
@@ -421,6 +445,9 @@ begin
   end if;
   perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
   select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   if v_payment.status = 'rejected' then
     return 'rejected';
   end if;
@@ -458,6 +485,9 @@ begin
   end if;
   perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
   select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   if v_payment.status = 'refunded' then
     return 'refunded';
   end if;
