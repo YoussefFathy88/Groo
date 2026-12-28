@@ -19,6 +19,7 @@ import {
 import { GoogleButton } from '@/components/GoogleButton';
 import { Logo } from '@/components/Logo';
 import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem } from '@/lib/auth';
+import { endGoogleAttempt } from '@/lib/googleSignIn';
 import { supabase } from '@/lib/supabase';
 
 /** Where the reset email's link lands: the set-new-password page. */
@@ -55,6 +56,7 @@ export default function SignIn() {
     setErrorKey(null);
     if (!isValidEmail(email) || passwordProblem(password, 'signIn')) return;
     setBusy('signIn');
+    await endGoogleAttempt();
     const { error } = await supabase.auth.signInWithPassword({ email: address, password });
     setBusy(null);
     // Success: the session listener in the root layout moves on to the app.

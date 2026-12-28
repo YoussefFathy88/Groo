@@ -1,4 +1,13 @@
-import { googleClientId, isInAppBrowser, makeNonce, sha256Hex, withTimeout } from './googleSignIn';
+import {
+  endGoogleAttempt,
+  googleClientId,
+  isInAppBrowser,
+  makeNonce,
+  sha256Hex,
+  startGoogleAttempt,
+  tokenNonce,
+  withTimeout,
+} from './googleSignIn';
 
 declare const require: (name: string) => any;
 const { createHash, webcrypto } = require('node:crypto');
@@ -48,3 +57,39 @@ test('withTimeout passes the answer through, or gives up', async () => {
   await expect(withTimeout(Promise.resolve(1), 50)).resolves.toBe(1);
   await expect(withTimeout(new Promise(() => {}), 5)).rejects.toMatchObject({ name: 'TimeoutError' });
 });
+
+test('tokenNonce reads the claim, or gives null', () => {
+  const body = btoa(JSON.stringify({ nonce: 'abc', name: '?>~' })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  expect(tokenNonce(`h.${body}.s`)).toBe('abc');
+  expect(tokenNonce('garbage')).toBeNull();
+  expect(tokenNonce(`h.${btoa('{}')}.s`)).toBeNull();
+});
+
+test('a newer attempt, or an email login, ends the old one', async () => {
+  const first = startGoogleAttempt();
+  const second = startGoogleAttempt();
+  expect(first.isCurrent()).toBe(false);
+  expect(first.handOver(async () => 1)).toBeNull();
+  await endGoogleAttempt();
+  expect(second.handOver(async () => 1)).toBeNull();
+});
+
+test('ending a stale attempt leaves the newer one alone', () => {
+  const first = startGoogleAttempt();
+  const second = startGoogleAttempt();
+  first.end();
+  expect(second.isCurrent()).toBe(true);
+});
+
+test('an email login waits for a session that is already being saved', async () => {
+  const order: string[] = [];
+  let finish = () => {};
+  const saving = startGoogleAttempt().handOver(
+    () => new Promise<void>((resolve) => (finish = () => (order.push('google saved'), resolve()))),
+  );
+  const email = endGoogleAttempt().then(() => order.push('email login'));
+  finish();
+  await Promise.all([saving, email]);
+  expect(order).toEqual(['google saved', 'email login']);
+});
+

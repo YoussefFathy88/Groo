@@ -40,3 +40,43 @@ export function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T> {
     );
   });
 }
+
+/** The `nonce` inside a Google token (not verified here: Supabase does that). Null when unreadable. */
+export function tokenNonce(token: string): string | null {
+  try {
+    const part = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/');
+    const nonce: unknown = JSON.parse(atob(part)).nonce;
+    return typeof nonce === 'string' ? nonce : null;
+  } catch {
+    return null;
+  }
+}
+
+// One Google attempt at a time. A newer attempt, an email login or sign-up, or leaving the page ends it,
+// so a late answer can never replace a session made in the meantime.
+let attempt = 0;
+let handover: Promise<unknown> = Promise.resolve();
+
+export function startGoogleAttempt() {
+  const id = ++attempt;
+  const isCurrent = () => id === attempt;
+  return {
+    isCurrent,
+    end() {
+      if (isCurrent()) attempt++;
+    },
+    /** Runs `apply` (which saves the session) only while this attempt is current; null when it is not. */
+    handOver<T>(apply: () => Promise<T>): Promise<T> | null {
+      if (!isCurrent()) return null;
+      const work = apply();
+      handover = work.catch(() => {});
+      return work;
+    },
+  };
+}
+
+/** Call before an email login or sign-up: ends the Google attempt and lets a save already under way finish first. */
+export async function endGoogleAttempt(waitMs = 12_000): Promise<void> {
+  attempt++;
+  await withTimeout(handover, waitMs).catch(() => {});
+}

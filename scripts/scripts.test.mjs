@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { checkEnv, checkGoogleInDist, parseEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
+import { checkEnv, checkGoogleInDist, exportEnv, scanFiles, effectiveEnv, forbiddenSources, hasLiveHost, LIVE_SUPABASE_URL, LIVE_SITE_URL, DEV_VAPID_KEY, LOCAL_PUBLISHABLE_KEY, LIVE_PUBLISHABLE_KEY } from './preflight-checks.mjs';
 import { generateVapid, insideGitWorkTree, writeVapidFile } from './gen-vapid.mjs';
+import { parseProjectEnv } from '@expo/env';
 import { tmpdir } from 'node:os';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,9 +32,6 @@ test('turnstile missing or test key refused', () => {
 test('vapid missing or dev key refused', () => {
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_VAPID_PUBLIC_KEY: '' }).length, 1);
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_VAPID_PUBLIC_KEY: DEV_VAPID_KEY }).length, 1);
-});
-test('parseEnv', () => {
-  assert.deepEqual(parseEnv('# c\nA=1\nB="two"\n\nC=x=y\r\n'), { A: '1', B: 'two', C: 'x=y' });
 });
 test('scanFiles finds dev values', () => {
   const hits = scanFiles([
@@ -97,13 +95,28 @@ test('vapid public format', () => {
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_VAPID_PUBLIC_KEY: 'BNotLongEnough' }).length, 1);
   assert.equal(checkEnv({ ...good, EXPO_PUBLIC_VAPID_PUBLIC_KEY: 'has spaces!' }).length, 1);
 });
-test('effectiveEnv precedence', () => {
-  const e = effectiveEnv(
-    { '.env': 'A=1\nB=1\nC=1', '.env.production': 'B=2\nC=2', '.env.local': 'C=3' },
-    { EXPO_PUBLIC_B: 'shell', OTHER: 'x' },
-  );
-  assert.deepEqual(e, { A: '1', B: '2', C: '3', EXPO_PUBLIC_B: 'shell' });
+test('effectiveEnv: shell EXPO_PUBLIC_* wins over the files', () => {
+  const e = effectiveEnv({ A: '1', EXPO_PUBLIC_B: 'file' }, { EXPO_PUBLIC_B: 'shell', OTHER: 'x' });
+  assert.deepEqual(e, { A: '1', EXPO_PUBLIC_B: 'shell' });
 });
+
+test('the .env files are read as Expo reads them, export lines included', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'groo-env-'));
+  try {
+    writeFileSync(join(dir, '.env'), 'export EXPO_PUBLIC_GOOGLE_CLIENT_ID=abc\n');
+    const { env } = parseProjectEnv(dir, { mode: 'production', silent: true, systemEnv: {} });
+    assert.equal(env.EXPO_PUBLIC_GOOGLE_CLIENT_ID, 'abc');
+    assert.equal(checkEnv({ ...good, ...env }, { noGoogle: true }).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('button off on purpose: the export gets an explicit empty client ID', () => {
+  assert.equal(exportEnv({ X: '1' }, { noGoogle: true }).EXPO_PUBLIC_GOOGLE_CLIENT_ID, '');
+  assert.equal('EXPO_PUBLIC_GOOGLE_CLIENT_ID' in exportEnv({}, {}), false);
+});
+
 test('forbiddenSources', () => {
   const r = forbiddenSources(['.env', '.env.example', '.env.local', '.env.production.local', '.env.development'], { EXPO_PUBLIC_X: '1', PATH: 'x' });
   assert.deepEqual(r.files, ['.env.local', '.env.production.local', '.env.development']);

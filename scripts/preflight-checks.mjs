@@ -24,32 +24,24 @@ export const DIST_FORBIDDEN = [
   '3x00000000000000000000',
 ];
 
-/** Parse a .env file body into an object (KEY=value lines, # comments, optional quotes). */
-export function parseEnv(text) {
-  const out = {};
-  for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq < 1) continue;
-    let value = line.slice(eq + 1).trim();
-    if (/^(".*"|'.*')$/.test(value)) value = value.slice(1, -1);
-    out[line.slice(0, eq).trim()] = value;
-  }
+/**
+ * The env the live build gets. `fileEnv` is what Expo itself reads from the .env files (@expo/env, so every
+ * syntax Expo accepts is seen here too); shell EXPO_PUBLIC_* wins over the files.
+ */
+export function effectiveEnv(fileEnv, shellEnv = {}) {
+  const out = { ...fileEnv };
+  for (const [k, v] of Object.entries(shellEnv)) if (k.startsWith('EXPO_PUBLIC_')) out[k] = v;
   return out;
 }
 
 /**
- * The env Expo uses for `expo export` (NODE_ENV=production):
- * .env < .env.production < .env.local < .env.production.local; shell EXPO_PUBLIC_* wins over all.
- * files: { '.env': text, ... } (missing = undefined).
+ * Env for the export step. With the button off on purpose the client ID is set to an explicit empty
+ * value: Expo never replaces a variable that is already set with one from a .env file.
  */
-export function effectiveEnv(files, shellEnv = {}) {
-  const out = {};
-  for (const name of ['.env', '.env.production', '.env.local', '.env.production.local'])
-    if (files[name] != null) Object.assign(out, parseEnv(files[name]));
-  for (const [k, v] of Object.entries(shellEnv)) if (k.startsWith('EXPO_PUBLIC_')) out[k] = v;
-  return out;
+export function exportEnv(shellEnv, { noGoogle = false } = {}) {
+  const env = { ...shellEnv, NODE_ENV: 'production' };
+  if (noGoogle) env.EXPO_PUBLIC_GOOGLE_CLIENT_ID = '';
+  return env;
 }
 
 /** Names of forbidden local/dev env files and shell EXPO_PUBLIC_* vars. */

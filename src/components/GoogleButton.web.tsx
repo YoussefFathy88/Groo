@@ -5,8 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { NoticeBox } from '@/components/AuthParts';
 import type { GoogleButtonProps } from '@/components/GoogleButton';
 import { authErrorKey } from '@/lib/auth';
-import { googleClientId, isInAppBrowser, makeNonce, withTimeout } from '@/lib/googleSignIn';
-import { supabase } from '@/lib/supabase';
+import {
+  googleClientId,
+  isInAppBrowser,
+  makeNonce,
+  startGoogleAttempt,
+  tokenNonce,
+  withTimeout,
+} from '@/lib/googleSignIn';
+import { createThrowawayClient, supabase } from '@/lib/supabase';
 
 const SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 const SCRIPT_MS = 8000;
@@ -27,6 +34,8 @@ type GoogleId = {
 type GoogleWindow = Window & { google?: { accounts?: { id?: GoogleId } } };
 
 let script: Promise<GoogleId> | null = null;
+let failedLoads = 0;
+let exchange: ReturnType<typeof createThrowawayClient> | null = null;
 
 /** Google's script, added once and only on the pages that show the button. A failed load can be tried again. */
 function loadGoogle(): Promise<GoogleId> {
@@ -34,17 +43,23 @@ function loadGoogle(): Promise<GoogleId> {
   if (ready) return Promise.resolve(ready);
   script ??= new Promise<GoogleId>((resolve, reject) => {
     const tag = document.createElement('script');
+    // A request that only hangs is given up too, so the next visit asks again.
     const fail = () => {
+      clearTimeout(timer);
       script = null;
+      failedLoads++;
       tag.remove();
       reject(new Error('Google sign-in did not load'));
     };
-    tag.src = SCRIPT_URL;
+    const timer = setTimeout(fail, SCRIPT_MS);
+    // The browser would tie a second request for the same address to the one still hanging.
+    tag.src = failedLoads ? `${SCRIPT_URL}?retry=${failedLoads}` : SCRIPT_URL;
     tag.async = true;
     tag.onload = () => {
       const id = (window as GoogleWindow).google?.accounts?.id;
-      if (id) resolve(id);
-      else fail();
+      if (!id) return fail();
+      clearTimeout(timer);
+      resolve(id);
     };
     tag.onerror = fail;
     document.head.append(tag);
@@ -71,6 +86,19 @@ export function GoogleButton({ onUsable }: GoogleButtonProps) {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [failures, setFailures] = useState(0);
 
+  // The attempt under way, if any. Leaving the page ends it.
+  const attempt = useRef<ReturnType<typeof startGoogleAttempt> | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        attempt.current?.end();
+        attempt.current = null;
+        setBusy(false);
+      },
+      [],
+    ),
+  );
+
   // Only the screen in front owns Google's one global setup (sign-up opens on top of sign-in).
   // A new nonce and a fresh button: on focus, on a new language and after every failure.
   useFocusEffect(
@@ -86,32 +114,57 @@ export function GoogleButton({ onUsable }: GoogleButtonProps) {
         setHidden((now) => now ?? (Date.now() - started < QUICK_MS ? 'gone' : 'blank'));
       }
 
+      // The token is traded on a client that keeps nothing. The session reaches the app only if this
+      // attempt is still the current one when the answer arrives: a late or replaced answer is dropped.
       async function signIn(token: string, nonce: string) {
+        const mine = startGoogleAttempt();
+        attempt.current = mine;
         setBusy(true);
         setErrorKey(null);
+        let failure: string | null = null;
         try {
-          const { error } = await withTimeout(
-            supabase.auth.signInWithIdToken({ provider: 'google', token, nonce }),
+          exchange ??= createThrowawayClient();
+          const { data, error } = await withTimeout(
+            exchange.auth.signInWithIdToken({ provider: 'google', token, nonce }),
             SEND_MS,
           );
-          // Success: the session listener moves on; the button stays busy until it does.
-          if (!error) return;
-          setErrorKey(authErrorKey(error));
+          if (error || !data.session) failure = authErrorKey(error);
+          else {
+            const { access_token, refresh_token } = data.session;
+            const saved = mine.handOver(() => supabase.auth.setSession({ access_token, refresh_token }));
+            // Success: the session listener moves on; the button stays busy until it does.
+            if (saved) {
+              const result = await saved;
+              if (!result.error) return;
+              failure = authErrorKey(result.error);
+            }
+          }
         } catch (error) {
-          // A very late success still signs the person in, and the session listener handles it.
-          setErrorKey((error as Error).name === 'TimeoutError' ? 'signIn.errors.offline' : 'signIn.errors.generic');
+          failure = (error as Error).name === 'TimeoutError' ? 'signIn.errors.offline' : 'signIn.errors.generic';
         }
+        // Replaced by an email login, a newer try or leaving the page: nothing to say.
+        if (mine.isCurrent()) setErrorKey(failure);
+        mine.end();
+        if (attempt.current !== mine) return;
+        attempt.current = null;
         setBusy(false);
         setFailures((count) => count + 1);
       }
 
       async function show(element: HTMLDivElement, id: string) {
-        const [google, nonce] = await Promise.all([withTimeout(loadGoogle(), SCRIPT_MS), makeNonce()]);
+        const [google, nonce] = await Promise.all([loadGoogle(), makeNonce()]);
         if (!live) return;
+        let used = false;
         google.initialize({
           client_id: id,
           nonce: nonce.hashed,
-          callback: ({ credential }) => void signIn(credential, nonce.raw),
+          callback: ({ credential }) => {
+            // Only while this button owns the page, once, and only for the nonce it asked for (a pop-up
+            // opened on another page and finished later answers with that page's nonce).
+            if (!live || used || tokenNonce(credential) !== nonce.hashed) return;
+            used = true;
+            void signIn(credential, nonce.raw);
+          },
           ux_mode: 'popup',
           auto_select: false,
         });

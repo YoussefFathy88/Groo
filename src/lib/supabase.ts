@@ -29,6 +29,16 @@ export const supabase = createClient(url, key, {
   },
 });
 
+/**
+ * A client that keeps nothing: it can trade a Google token for a session without signing anyone in.
+ * The caller decides whether that session is handed to `supabase`.
+ */
+export function createThrowawayClient() {
+  return createClient(url!, key!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'groo.google.throwaway' },
+  });
+}
+
 // Registered right away so Supabase's one-time PASSWORD_RECOVERY event (fired once the reset
 // link's tokens check out) is never missed, whichever screen mounts first.
 if (!isServer) {

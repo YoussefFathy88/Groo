@@ -21,6 +21,7 @@ import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { PrivacyLink } from '@/components/PrivacyLink';
 import { signUpErrorKey, signUpProblems } from '@/lib/auth';
+import { endGoogleAttempt } from '@/lib/googleSignIn';
 import { validateDisplayName } from '@/lib/profile';
 import { queryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
@@ -59,6 +60,7 @@ export default function SignUp() {
     const check = validateDisplayName(name);
     const displayName = check.ok ? check.name : '';
     setBusy(true);
+    await endGoogleAttempt();
     // The new-user trigger copies full_name into profiles.display_name, so the name is there
     // before Today first loads. Email confirmations are off (G3), so this returns a session.
     const { data, error } = await supabase.auth.signUp({
