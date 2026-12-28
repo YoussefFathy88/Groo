@@ -13,7 +13,8 @@ create table public.academy_payment_emails (
   claim uuid not null,
   claimed_at timestamptz not null,
   -- refused: the provider said no. unconfirmed: no answer, it may or may not have left.
-  error text check (error in ('not_configured', 'refused', 'unconfirmed')),
+  -- limited: held back by the cap on student-triggered emails; nothing was sent.
+  error text check (error in ('not_configured', 'refused', 'unconfirmed', 'limited')),
   primary key (payment_id, kind)
 );
 comment on table public.academy_payment_emails is
@@ -52,7 +53,7 @@ as $$
     when 'opened' then p.opened_email_at when 'rejected' then p.rejected_email_at end;
 $$;
 
--- sent, sending, not_sent, not_configured, refused or unconfirmed.
+-- sent, sending, not_sent, not_configured, refused, unconfirmed or limited.
 create function private.academy_email_state(p public.academy_payments, p_kind text)
 returns text
 language sql
@@ -105,7 +106,12 @@ comment on function public.academy_email_allowed(uuid) is
 
 -- The email function only (service_role) -----------------------------------------------------
 -- Takes the right to send one email. status: claimed (with claim and what to write), sent,
--- busy (being sent now), failed (p_retry false: only an admin tries again), wrong_state, not_found.
+-- busy (being sent now), failed (only p_retry, an admin asking on purpose, tries again),
+-- wrong_state, not_found.
+-- received and admin can be set off by anybody who signs up (an address is not proven), so they
+-- share a cap: it keeps the owner's inbox, strangers and the provider's daily quota (shared with
+-- password emails) safe. Over it the email is held as 'limited' until an admin sends it.
+-- opened and rejected follow an admin's decision and are never capped.
 create function public.academy_email_claim(p_payment_id uuid, p_kind text, p_retry boolean)
 returns jsonb
 language plpgsql
@@ -114,9 +120,14 @@ security definer
 set search_path = ''
 as $$
 declare
+  -- The cap. Change it here.
+  c_alerts_per_hour constant integer := 10;  -- new-payment emails to the owner
+  c_student_per_day constant integer := 60;  -- received and admin together, over all payments
   v_payment public.academy_payments;
   v_try public.academy_payment_emails;
   v_claim uuid := gen_random_uuid();
+  v_alerts integer := 0;
+  v_day integer := 0;
 begin
   -- Two calls for one payment take turns here.
   select p.* into v_payment from public.academy_payments p where p.id = p_payment_id
@@ -132,12 +143,28 @@ begin
   end if;
   select e.* into v_try from public.academy_payment_emails e
   where e.payment_id = p_payment_id and e.kind = p_kind;
-  if found then
+  if v_try.payment_id is not null then
     if v_try.error is null and v_try.claimed_at > clock_timestamp() - interval '90 seconds' then
       return jsonb_build_object('status', 'busy');
     end if;
     if p_retry is not true then
       return jsonb_build_object('status', 'failed', 'error', coalesce(v_try.error, 'unconfirmed'));
+    end if;
+  end if;
+  if p_kind in ('received', 'admin') then
+    -- Claims for different payments take turns here, so two cannot both take the last place.
+    perform pg_advisory_xact_lock(hashtextextended('academy_email_cap', 0));
+    select count(*) filter (where e.kind = 'admin' and e.claimed_at > clock_timestamp() - interval '1 hour'),
+      count(*)
+    into v_alerts, v_day
+    from public.academy_payment_emails e
+    where e.kind in ('received', 'admin') and e.error is distinct from 'limited'
+      and e.claimed_at > clock_timestamp() - interval '1 day';
+    if v_try.payment_id is null and p_retry is not true
+      and (v_day >= c_student_per_day or (p_kind = 'admin' and v_alerts >= c_alerts_per_hour)) then
+      insert into public.academy_payment_emails (payment_id, kind, claim, claimed_at, error)
+      values (p_payment_id, p_kind, v_claim, clock_timestamp(), 'limited');
+      return jsonb_build_object('status', 'failed', 'error', 'limited');
     end if;
   end if;
   insert into public.academy_payment_emails (payment_id, kind, claim, claimed_at)
@@ -152,7 +179,11 @@ begin
       'amount_egp', v_payment.amount_egp,
       'coupon', v_payment.coupon_code,
       'reference', v_payment.reference,
-      'reason', v_payment.reason)
+      'reason', v_payment.reason,
+      -- This alert may be the last one for a while: it says so. (A payment has two of the day's
+      -- places, hence the day's cap minus one.)
+      'more_waiting', p_kind = 'admin'
+        and (v_alerts + 1 >= c_alerts_per_hour or v_day + 1 >= c_student_per_day - 1))
     from auth.users u
     join public.profiles pr on pr.id = u.id
     left join public.academy_courses c on c.course_key = v_payment.course_key

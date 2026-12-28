@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(89);
 
 -- 1 admin, 2 student A, 3 student B. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -166,6 +166,83 @@ reset role;
 set local role authenticated;
 select pg_temp.claims(1);
 select is(public.academy_admin_approve_payment(pg_temp.pid(1)), 'approved', 'approve while an email is claimed');
+reset role;
+
+-- The cap on the student-triggered emails --------------------------------------------------
+-- Payments 101..180, all pending, each of its own student.
+insert into auth.users (id, email)
+select ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'cap-' || n || '@test.dev' from generate_series(101, 180) n;
+insert into public.academy_payments (id, user_id, course_key, list_price_egp, amount_egp, reference, receipt_path)
+select ('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
+  'mail-test', 1500, 1500, 'CAP-' || n, 'cap/' || n || '.png'
+from generate_series(101, 180) n;
+delete from public.academy_payment_emails;
+create function pg_temp.cap(n int, p_kind text, p_retry boolean default false) returns jsonb language sql as $$
+  select public.academy_email_claim(('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, p_kind, p_retry);
+$$;
+create temp table cap_got (n int, c jsonb);
+grant all on cap_got to service_role;
+
+set local role service_role;
+insert into cap_got select n, pg_temp.cap(n, 'admin') from generate_series(101, 110) n;
+select is((select count(*)::int from cap_got where c ->> 'status' = 'claimed'), 10, 'ten owner alerts an hour');
+select is((select array_agg(n order by n) from cap_got where (c -> 'payment' ->> 'more_waiting')::boolean), array[110], 'only the tenth says more may wait');
+select ok(exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted), 'counting holds a shared lock until commit');
+select is(pg_temp.cap(111, 'admin') ->> 'error', 'limited', 'the eleventh is held');
+select is(pg_temp.cap(111, 'admin') ->> 'error', 'limited', 'and stays held when asked again');
+select is(pg_temp.cap(111, 'received') ->> 'status', 'claimed', 'the student email has its own room');
+reset role;
+select is((select private.academy_email_state(p, 'admin') from public.academy_payments p where p.reference = 'CAP-111'), 'limited', 'the admin sees limited');
+select ok((select status = 'pending' and admin_email_at is null and decided_at is null from public.academy_payments where reference = 'CAP-111'), 'the payment is untouched');
+set local role authenticated;
+select pg_temp.claims(1);
+select is((select x -> 'emails' ->> 'admin' from jsonb_array_elements(public.academy_admin_payments('pending')) x where x ->> 'reference' = 'CAP-111'), 'limited', 'also in the list');
+select ok((select bool_or(x ->> 'reference' = 'CAP-111') from jsonb_array_elements(public.academy_admin_email_problems()) x), 'and among the problems');
+reset role;
+set local role service_role;
+select is(pg_temp.cap(111, 'admin', true) ->> 'status', 'claimed', 'the admin can still send it');
+reset role;
+-- An hour later there is room for alerts again, but what was held stays held until the admin sends it.
+update public.academy_payment_emails set claimed_at = claimed_at - interval '2 hours';
+set local role service_role;
+select is(pg_temp.cap(112, 'admin') ->> 'status', 'claimed', 'a new hour');
+reset role;
+
+-- The day's cap, both kinds together. 59 counted rows, held ones do not count.
+delete from public.academy_payment_emails;
+insert into public.academy_payment_emails (payment_id, kind, claim, claimed_at)
+select ('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'received', gen_random_uuid(), now() - interval '2 hours'
+from generate_series(101, 159) n;
+insert into public.academy_payment_emails (payment_id, kind, claim, claimed_at, error)
+select ('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'received', gen_random_uuid(), now(), 'limited'
+from generate_series(160, 165) n;
+set local role service_role;
+select is(pg_temp.cap(170, 'received') ->> 'status', 'claimed', 'the sixtieth of the day');
+select is(pg_temp.cap(171, 'received') ->> 'error', 'limited', 'the sixty-first is held');
+select is(pg_temp.cap(171, 'admin') ->> 'error', 'limited', 'owner alerts share the day');
+reset role;
+-- Decisions are never capped.
+set local role authenticated;
+select pg_temp.claims(1);
+select is(public.academy_admin_approve_payment('e0000000-0000-0000-0000-000000000172'), 'approved', 'approving at the cap');
+select is(public.academy_admin_reject_payment('e0000000-0000-0000-0000-000000000173', 'no such transfer'), 'rejected', 'rejecting at the cap');
+reset role;
+set local role service_role;
+select is(pg_temp.cap(172, 'opened') ->> 'status', 'claimed', 'course opened is never capped');
+select is(pg_temp.cap(173, 'rejected') ->> 'status', 'claimed', 'nor is a rejection');
+reset role;
+-- The last alert of a day that is filling up.
+delete from public.academy_payment_emails;
+insert into public.academy_payment_emails (payment_id, kind, claim, claimed_at)
+select ('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'received', gen_random_uuid(), now() - interval '2 hours'
+from generate_series(101, 158) n;
+set local role service_role;
+select is(pg_temp.cap(174, 'admin') -> 'payment' ->> 'more_waiting', 'true', 'near the end of the day it says so too');
+reset role;
+update public.academy_payment_emails set claimed_at = now() - interval '25 hours';
+set local role service_role;
+select is(pg_temp.cap(175, 'received') ->> 'status', 'claimed', 'a new day');
+select is(pg_temp.cap(175, 'admin') -> 'payment' ->> 'more_waiting', 'false', 'and a quiet one says nothing');
 reset role;
 
 select * from finish();

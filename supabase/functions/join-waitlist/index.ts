@@ -18,7 +18,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
-import { sendMail, type Mail } from '../_shared/mail.ts';
+import { describeMailError, sendMail, type Mail } from '../_shared/mail.ts';
 import { pickServiceKey } from '../_shared/serviceKey.ts';
 
 import {
@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
   try {
     await sendConfirmation(input.email, buildConfirmEmail(input.locale, link));
   } catch (e) {
-    console.error('confirmation email failed', String((e as Error).message ?? e));
+    console.error('confirmation email failed', describeMailError(e));
     return json(500, { error: 'server' });
   }
   return json(200, { ok: true });

@@ -1,10 +1,11 @@
 // academy-emails: the four Groo Academy payment emails.
 //
-// POST {paymentId, kind: received|admin|opened|rejected}, with the caller's own token.
-//   → 200 {status: sent|sending|not_configured|refused|unconfirmed} | 400 | 403 | 404 | 409 | 500
+// POST {paymentId, kind: received|admin|opened|rejected, retry?}, with the caller's own token.
+//   → 200 {status: sent|sending|not_configured|refused|unconfirmed|limited} | 400 | 403 | 404 | 409 | 500
 // Nothing else is taken from the request: who gets it, what it says and whether it may be sent come
 // from the database. The student of the payment may ask for received and admin; only an admin for
-// opened, rejected, and for trying a failed one again. verify_jwt is off: the database API checks
+// opened, rejected, and (with retry: true, the "send again" button) for trying a failed one again.
+// received and admin share a cap (limited): see academy_email_claim. verify_jwt is off: the database API checks
 // the token when academy_email_allowed runs as the caller.
 //
 // Each email is claimed in the database first, so it goes once. When the provider gives no answer
@@ -35,6 +36,12 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
+
+// Supabase keeps a function alive for work handed to waitUntil, also when the caller went away.
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void } | undefined;
+const keepAlive = (work: Promise<unknown>) => {
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
+};
 
 function deps(req: Request): Deps {
   const url = env('SUPABASE_URL');
@@ -69,11 +76,9 @@ function deps(req: Request): Deps {
     send: (from, to, mail) =>
       sendMail({ env, createTransport: (o) => nodemailer.createTransport(o) }, from, to, mail),
     log: (message, detail) => console.error(message, JSON.stringify(detail)),
+    later: (work) => keepAlive(work.catch(() => console.error('academy email late answer not recorded'))),
   };
 }
-
-// Supabase keeps a function alive for work handed to waitUntil, also when the caller went away.
-declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void } | undefined;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -82,7 +87,7 @@ Deno.serve(async (req) => {
     .json()
     .catch(() => null)
     .then((body) => handle(body, deps(req)));
-  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work.catch(() => undefined));
+  keepAlive(work.catch(() => undefined));
   try {
     const answer = await work;
     return json(answer.status, answer.body);

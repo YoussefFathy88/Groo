@@ -20,6 +20,17 @@ export function parseFrom(from: string): { name?: string; email: string } | null
   return /^[^\s<>@]+@[^\s<>@]+$/.test(from.trim()) ? { email: from.trim() } : null;
 }
 
+/**
+ * What may be logged about a failed send: the code and status only. A mail server's own message can
+ * repeat the address.
+ */
+export function describeMailError(error: unknown): string {
+  const e = (error ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
+  const brevo = /^brevo (\d{3})$/.exec(e.message ?? '');
+  if (brevo) return `brevo ${brevo[1]}`;
+  return [e.code, e.command, e.responseCode].filter(Boolean).join(' ') || 'no code';
+}
+
 export async function sendMail(deps: MailDeps, from: string, to: string, mail: Mail): Promise<void> {
   const env = (name: string) => deps.env(name);
   const brevoKey = env('BREVO_API_KEY');

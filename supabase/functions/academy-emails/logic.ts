@@ -15,14 +15,17 @@ export type Payment = {
   coupon: string | null;
   reference: string;
   reason: string | null;
+  /** New-payment email only: the hourly or daily cap is reached with this one. */
+  more_waiting?: boolean;
 };
 
-export function parseRequest(body: unknown): { paymentId: string; kind: Kind } | null {
+/** `retry` = somebody pressed "send again". Only an admin's counts (see handler.ts). */
+export function parseRequest(body: unknown): { paymentId: string; kind: Kind; retry: boolean } | null {
   if (!body || typeof body !== 'object') return null;
-  const { paymentId, kind } = body as Record<string, unknown>;
+  const { paymentId, kind, retry } = body as Record<string, unknown>;
   if (typeof paymentId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(paymentId)) return null;
   const known = KINDS.find((k) => k === kind);
-  return known ? { paymentId, kind: known } : null;
+  return known ? { paymentId, kind: known, retry: retry === true } : null;
 }
 
 // Characters that are not seen but change how text reads: direction marks and overrides,
@@ -73,8 +76,9 @@ function content(kind: Kind, p: Payment): Body {
   switch (kind) {
     case 'received':
       return {
-        subject: 'وصلنا تحويلك، وبنراجعه دلوقتي',
-        title: 'وصلنا تحويلك',
+        // "Your details", never "your money": nobody has checked the bank yet.
+        subject: 'وصلتنا بيانات تحويلك، وبنراجعها دلوقتي',
+        title: 'وصلتنا بيانات تحويلك',
         paragraphs: [`استلمنا بيانات التحويل لكورس «${course}». هنراجعه ونبعتلك أول ما الكورس يتفتح.`],
         lines,
         button: 'تابع حالة التحويل',
@@ -116,6 +120,7 @@ function content(kind: Kind, p: Payment): Body {
         ],
         button: 'راجع التحويلات',
         path: '/admin/payments',
+        ...(p.more_waiting ? { note: 'وصلنا للحد الأقصى لتنبيهات الإيميل: ممكن تكون فيه تحويلات تانية مستنية على الصفحة من غير ما يوصلك إيميل عنها.' } : {}),
       };
     }
   }

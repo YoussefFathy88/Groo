@@ -1,15 +1,17 @@
 // What academy-emails does with one request. Everything outside (database, mail) is passed in, so
 // Jest can test it. See index.ts for the settings.
 
-import { parseFrom, type Mail } from '../_shared/mail.ts';
+import { describeMailError, parseFrom, type Mail } from '../_shared/mail.ts';
 import { buildEmail, isAddress, parseRequest, siteUrl, type Kind, type Payment } from './logic.ts';
 
 export type SendError = 'not_configured' | 'refused' | 'unconfirmed';
+/** `limited`: held by the database's cap; an admin can still send it. */
+export type Held = SendError | 'limited';
 
 export type Claim =
   | { status: 'claimed'; claim: string; payment: Payment }
   | { status: 'sent' | 'busy' | 'wrong_state' | 'not_found' }
-  | { status: 'failed'; error: SendError };
+  | { status: 'failed'; error: Held };
 
 export type Deps = {
   env(name: string): string;
@@ -20,6 +22,8 @@ export type Deps = {
   failed(paymentId: string, kind: Kind, claim: string, error: SendError): Promise<boolean>;
   send(from: string, to: string, mail: Mail): Promise<void>;
   log(message: string, detail: Record<string, string>): void;
+  /** Keeps the function alive for work that outlasts the answer. */
+  later(work: Promise<unknown>): void;
   sendTimeoutMs?: number;
 };
 
@@ -30,32 +34,37 @@ const STUDENT_KINDS: readonly Kind[] = ['received', 'admin'];
 /** Only an answer that says "no" counts as not sent; silence may still have left. */
 export function classify(error: unknown): { error: SendError; detail: string } {
   const e = (error ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
+  const detail = describeMailError(error);
   const brevo = /^brevo (\d{3})$/.exec(e.message ?? '');
-  if (brevo) return { error: brevo[1].startsWith('4') ? 'refused' : 'unconfirmed', detail: `brevo ${brevo[1]}` };
-  // Never log the message itself: a mail server may repeat the address in it.
-  const detail = [e.code, e.command, e.responseCode].filter(Boolean).join(' ') || 'no answer';
+  if (brevo) return { error: brevo[1].startsWith('4') ? 'refused' : 'unconfirmed', detail };
   const refused = (e.responseCode ?? 0) >= 400 || e.command === 'CONN' || e.code === 'EDNS' || e.code === 'EAUTH';
   return { error: refused ? 'refused' : 'unconfirmed', detail };
 }
 
-function timeLimit<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), ms);
-    work.then(resolve, reject).finally(() => clearTimeout(timer));
+const LATE = Symbol('late');
+
+/** The result, or LATE after `ms`; `work` itself goes on. */
+function within<T>(work: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(LATE), ms);
+    void work.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    });
   });
 }
 
 export async function handle(body: unknown, deps: Deps): Promise<Answer> {
   const input = parseRequest(body);
   if (!input) return { status: 400, body: { error: 'bad_request' } };
-  const { paymentId, kind } = input;
+  const { paymentId, kind, retry } = input;
 
   const role = await deps.allowed(paymentId);
   if (role === 'error') return { status: 500, body: { error: 'server' } };
   if (role === 'refused' || (role === 'student' && !STUDENT_KINDS.includes(kind))) return { status: 403, body: { error: 'not_allowed' } };
 
-  // Only an admin sends a failed one again.
-  const claim = await deps.claim(paymentId, kind, role === 'admin');
+  // A failed (or held) one goes again only when an admin asked for that on purpose.
+  const claim = await deps.claim(paymentId, kind, retry && role === 'admin');
   if (!claim) return { status: 500, body: { error: 'server' } };
   switch (claim.status) {
     case 'not_found':
@@ -92,13 +101,32 @@ export async function handle(body: unknown, deps: Deps): Promise<Answer> {
   if (!site || missing.length) return fail('not_configured', missing.join(' '));
   if (!isAddress(to)) return fail('refused', 'bad recipient');
 
-  try {
-    await timeLimit(deps.send(from, to, buildEmail(kind, claim.payment, site)), deps.sendTimeoutMs ?? 15_000);
-  } catch (e) {
-    const why = classify(e);
+  const markSent = async () => {
+    // Once more if the note cannot be saved; it left either way.
+    if (!(await deps.sent(paymentId, kind)) && !(await deps.sent(paymentId, kind))) deps.log('academy email sent but not marked', { kind });
+  };
+  // null = it left; anything else = why not.
+  const work: Promise<{ why: unknown } | null> = deps.send(from, to, buildEmail(kind, claim.payment, site)).then(
+    () => null,
+    (why: unknown) => ({ why }),
+  );
+  const result = await within(work, deps.sendTimeoutMs ?? 15_000);
+  if (result === LATE) {
+    // The caller is told we do not know. A later yes or no from the provider is still written down.
+    const answer = await fail('unconfirmed', 'timeout');
+    deps.later(
+      work.then(async (late) => {
+        if (!late) return markSent();
+        const why = classify(late.why);
+        if (why.error === 'refused') await fail(why.error, why.detail);
+      }),
+    );
+    return answer;
+  }
+  if (result) {
+    const why = classify(result.why);
     return fail(why.error, why.detail);
   }
-  // It left, whatever happens to the note about it.
-  if (!(await deps.sent(paymentId, kind))) deps.log('academy email sent but not marked', { kind });
+  await markSent();
   return { status: 200, body: { status: 'sent' } };
 }

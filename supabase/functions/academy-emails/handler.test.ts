@@ -1,5 +1,5 @@
 // Runs in the app's Jest (deno is not installed on this PC). Everything outside is faked.
-import { sendMail, type Mail } from '../_shared/mail';
+import { describeMailError, sendMail, type Mail } from '../_shared/mail';
 import { classify, handle, type Claim, type Deps } from './handler';
 import { buildEmail, isAddress, parseRequest, plainTyped, siteUrl, type Payment } from './logic';
 
@@ -14,7 +14,7 @@ const SETTINGS: Record<string, string> = {
 };
 
 function fake(over: Partial<Deps> = {}, settings: Record<string, string> = SETTINGS, claim?: Claim) {
-  const calls = { sent: [] as string[], failed: [] as string[], mails: [] as [string, string, Mail][], retry: [] as boolean[], logs: [] as string[] };
+  const calls = { late: [] as Promise<unknown>[], sent: [] as string[], failed: [] as string[], mails: [] as [string, string, Mail][], retry: [] as boolean[], logs: [] as string[] };
   const deps: Deps = {
     env: (n) => settings[n] ?? '',
     allowed: async () => 'student',
@@ -23,15 +23,18 @@ function fake(over: Partial<Deps> = {}, settings: Record<string, string> = SETTI
     failed: async (_id, kind, c, error) => (calls.failed.push(`${kind} ${c} ${error}`), true),
     send: async (from, to, mail) => void calls.mails.push([from, to, mail]),
     log: (m, d) => calls.logs.push(`${m} ${JSON.stringify(d)}`),
+    later: (work) => void calls.late.push(work),
     ...over,
   };
   return { deps, calls };
 }
-const ask = (kind: string, deps: Deps) => handle({ paymentId: ID, kind }, deps);
+const ask = (kind: string, deps: Deps, retry?: unknown) => handle({ paymentId: ID, kind, retry }, deps);
 
 describe('parseRequest', () => {
-  it('takes only a payment id and a known kind', () => {
-    expect(parseRequest({ paymentId: ID, kind: 'opened', to: 'x@y.z' })).toEqual({ paymentId: ID, kind: 'opened' });
+  it('takes only a payment id, a known kind and a true retry flag', () => {
+    expect(parseRequest({ paymentId: ID, kind: 'opened', to: 'x@y.z' })).toEqual({ paymentId: ID, kind: 'opened', retry: false });
+    expect(parseRequest({ paymentId: ID, kind: 'opened', retry: true })?.retry).toBe(true);
+    for (const retry of ['true', 1, {}]) expect(parseRequest({ paymentId: ID, kind: 'opened', retry })?.retry).toBe(false);
     for (const bad of [null, 'x', {}, { paymentId: ID }, { paymentId: 'x', kind: 'admin' }, { paymentId: ID, kind: 'other' }])
       expect(parseRequest(bad)).toBeNull();
   });
@@ -45,12 +48,13 @@ describe('who may ask', () => {
       expect(calls.retry).toEqual([]);
     }
   });
-  it('lets only an admin try a failed one again', async () => {
+  it('tries a failed one again only when an admin asks for it on purpose', async () => {
     const student = fake();
-    await ask('admin', student.deps);
+    await ask('admin', student.deps, true);
     const admin = fake({ allowed: async () => 'admin' });
     await ask('opened', admin.deps);
-    expect([student.calls.retry, admin.calls.retry]).toEqual([[false], [true]]);
+    await ask('opened', admin.deps, true);
+    expect([student.calls.retry, admin.calls.retry]).toEqual([[false], [false, true]]);
   });
   it('a broken check is a server error, not a refusal', async () => {
     expect((await ask('received', fake({ allowed: async () => 'error' }).deps)).status).toBe(500);
@@ -75,7 +79,7 @@ describe('sending', () => {
   it('sends nothing when the claim says no', async () => {
     const cases: [Claim, number, string | undefined][] = [
       [{ status: 'sent' }, 200, 'sent'], [{ status: 'busy' }, 200, 'sending'], [{ status: 'failed', error: 'refused' }, 200, 'refused'],
-      [{ status: 'wrong_state' }, 409, undefined], [{ status: 'not_found' }, 404, undefined],
+      [{ status: 'failed', error: 'limited' }, 200, 'limited'], [{ status: 'wrong_state' }, 409, undefined], [{ status: 'not_found' }, 404, undefined],
     ];
     for (const [claim, status, said] of cases) {
       const { deps, calls } = fake({}, SETTINGS, claim);
@@ -111,10 +115,34 @@ describe('sending', () => {
     expect((await ask('received', deps)).body).toEqual({ status: 'unconfirmed' });
     expect(calls.failed).toEqual(['received c1 unconfirmed']);
   });
-  it('says sent even when the note about it cannot be saved', async () => {
-    const { deps, calls } = fake({ sent: async () => false });
-    expect((await ask('received', deps)).body).toEqual({ status: 'sent' });
-    expect(calls.failed).toEqual([]);
+  it('records a provider answer that comes after the caller was told "unconfirmed"', async () => {
+    const cases: [Error | null, string[], string[]][] = [
+      [null, ['received'], ['received c1 unconfirmed']],
+      [new Error('brevo 400'), [], ['received c1 unconfirmed', 'received c1 refused']],
+      [new Error('socket hang up'), [], ['received c1 unconfirmed']],
+    ];
+    for (const [late, sent, failed] of cases) {
+      let finish = () => {};
+      const { deps, calls } = fake({
+        send: () => new Promise<void>((resolve, reject) => (finish = () => (late ? reject(late) : resolve()))),
+        sendTimeoutMs: 10,
+      });
+      expect((await ask('received', deps)).body).toEqual({ status: 'unconfirmed' });
+      expect([calls.sent, calls.late.length]).toEqual([[], 1]);
+      finish();
+      await calls.late[0];
+      expect([calls.sent, calls.failed]).toEqual([sent, failed]);
+    }
+  });
+  it('tries the "sent" note twice, then logs, and still says sent', async () => {
+    let tries = 0;
+    const once = fake({ sent: async () => ++tries > 1 });
+    expect((await ask('received', once.deps)).body).toEqual({ status: 'sent' });
+    expect([tries, once.calls.logs]).toEqual([2, []]);
+    tries = 0;
+    const never = fake({ sent: async () => (tries++, false) });
+    expect((await ask('received', never.deps)).body).toEqual({ status: 'sent' });
+    expect([tries, never.calls.failed, never.calls.logs.length]).toEqual([2, [], 1]);
   });
   it('an answer from the database that is not an address is not mailed', async () => {
     const { deps, calls } = fake({}, SETTINGS, { status: 'claimed', claim: 'c1', payment: { ...payment, email: 'a@b.c\r\nBcc: x@y.z' } });
@@ -146,6 +174,15 @@ describe('the words', () => {
     const mail = buildEmail('received', { ...payment, name: 'go to evil.example', reference: 'evil.example/pay' }, 'https://academy.example');
     expect(mail.text + mail.html).not.toContain('evil');
   });
+  it('says "your details", never that the money arrived', () => {
+    const mail = buildEmail('received', payment, 'https://academy.example');
+    expect(mail.subject).toContain('وصلتنا بيانات تحويلك');
+    expect(mail.subject + mail.text + mail.html).not.toContain('وصلنا تحويلك');
+  });
+  it('the last alert before the cap says more may be waiting', () => {
+    expect(buildEmail('admin', payment, 'https://academy.example').text).not.toContain('للحد الأقصى');
+    expect(buildEmail('admin', { ...payment, more_waiting: true }, 'https://academy.example').text).toContain('للحد الأقصى');
+  });
   it('carries no receipt and no signed link', () => {
     const mail = buildEmail('admin', payment, 'https://academy.example');
     expect(mail.html).not.toMatch(/<img|token=|storage/);
@@ -160,7 +197,11 @@ describe('the words', () => {
 
 describe('classify', () => {
   it('never takes the message of a mail error into the log', () => {
-    expect(classify(Object.assign(new Error('for student@test.dev'), { code: 'EENVELOPE' })).detail).toBe('EENVELOPE');
+    const error = Object.assign(new Error('for student@test.dev'), { code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 });
+    expect(classify(error).detail).toBe('EENVELOPE RCPT TO 550');
+    expect(describeMailError(error)).toBe('EENVELOPE RCPT TO 550');
+    expect(describeMailError(new Error('student@test.dev refused'))).toBe('no code');
+    expect(describeMailError(new Error('brevo 429'))).toBe('brevo 429');
   });
 });
 
