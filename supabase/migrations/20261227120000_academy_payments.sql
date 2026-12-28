@@ -1,0 +1,620 @@
+-- Groo Academy payments: price and InstaPay settings, coupons, payments, private receipts.
+-- The money moves outside the site (InstaPay, refunds too); the database only records it and opens
+-- or closes the course. It computes every amount: the browser sends a coupon code, never a price.
+-- Tables are reached only through the academy_* functions. All of them refuse AI clients
+-- (tokens with a client_id claim).
+-- Errors the site handles (P0001): checkout_closed, not_found, already_open, already_pending,
+-- invalid_coupon, price_changed, invalid_reference, invalid_receipt, not_pending, not_approved,
+-- invalid_reason, invalid_value, not_ready. DETAIL says more where it helps.
+-- This repo is public: never put a real payment address, name or student in this file or its tests.
+
+set lock_timeout = '5s';
+
+-- Settings -----------------------------------------------------------------------------------
+alter table public.academy_settings
+  add column price_egp integer not null default 1500 check (price_egp between 1 and 100000),
+  add column instapay_address text check (char_length(instapay_address) between 1 and 100),
+  add column instapay_name text check (char_length(instapay_name) between 1 and 100),
+  add column checkout_open boolean not null default false,
+  -- Never open with nowhere to send the money.
+  add constraint academy_settings_checkout_ready
+    check (not checkout_open or (instapay_address is not null and instapay_name is not null));
+
+-- Coupons ------------------------------------------------------------------------------------
+create table public.academy_coupons (
+  code text primary key check (code ~ '^[A-Z0-9-]{3,30}$'),
+  price_egp integer not null check (price_egp between 1 and 100000),
+  -- Null = no limit. Pending and approved payments use one up.
+  max_uses integer check (max_uses between 1 and 100000),
+  -- Last day it works, Cairo time. Null = no end.
+  ends_on date check (isfinite(ends_on)),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+comment on table public.academy_coupons is
+  'Coupons: a fixed price in EGP. Stopped with active = false, never deleted.';
+
+-- Payments -----------------------------------------------------------------------------------
+create table public.academy_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  course_key text not null
+    check (char_length(course_key) <= 40 and course_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  list_price_egp integer not null check (list_price_egp >= 1),
+  amount_egp integer not null check (amount_egp between 1 and list_price_egp),
+  coupon_code text references public.academy_coupons (code),
+  -- The InstaPay transfer reference as the student typed it.
+  reference text not null check (char_length(reference) between 4 and 64),
+  -- Object name in the academy-receipts bucket: <user id>/<file>.
+  receipt_path text not null unique check (char_length(receipt_path) <= 200),
+  status text not null default 'pending'
+    check (status in ('pending', 'approved', 'rejected', 'refunded')),
+  reason text check (char_length(reason) between 1 and 500),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  decided_by uuid references public.profiles (id) on delete set null,
+  refunded_at timestamptz,
+  refunded_by uuid references public.profiles (id) on delete set null,
+  -- When each email left; null = not sent.
+  received_email_at timestamptz,
+  admin_email_at timestamptz,
+  opened_email_at timestamptz,
+  rejected_email_at timestamptz,
+  check ((status = 'pending') = (decided_at is null)),
+  check ((status = 'rejected') = (reason is not null)),
+  check ((status = 'refunded') = (refunded_at is not null))
+);
+comment on table public.academy_payments is
+  'One row per transfer a student reported. Reached only through the academy_* functions.';
+
+create unique index academy_payments_one_pending_idx
+  on public.academy_payments (user_id, course_key) where status = 'pending';
+create index academy_payments_user_course_idx
+  on public.academy_payments (user_id, course_key, created_at desc);
+create index academy_payments_coupon_idx
+  on public.academy_payments (coupon_code) where status in ('pending', 'approved');
+create index academy_payments_status_idx on public.academy_payments (status, created_at desc);
+
+-- RLS on and no policies: nothing for anon or authenticated, even if a grant slips in later.
+alter table public.academy_coupons enable row level security;
+alter table public.academy_payments enable row level security;
+revoke all on public.academy_coupons, public.academy_payments
+  from public, anon, authenticated, service_role;
+
+-- Receipts -----------------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('academy-receipts', 'academy-receipts', false, 5242880,
+  array['image/jpeg', 'image/png', 'image/webp']);
+
+-- No update or delete policy: a receipt cannot be replaced after it was sent.
+create policy "academy receipts: students add to their own folder"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'academy-receipts'
+    and (select auth.jwt() ->> 'client_id') is null
+    and name ~ ('^' || (select auth.uid())::text || '/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$')
+  );
+
+create policy "academy receipts: only admins read"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'academy-receipts' and (select public.is_admin()));
+
+-- Helpers (schema private: not served by the API) --------------------------------------------
+-- Makes everything that decides about one student and course wait its turn.
+create function private.academy_payment_lock(p_user uuid, p_course_key text)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended('academy_payment:' || p_user || ':' || p_course_key, 0));
+$$;
+
+-- Null when the coupon works today, else why not.
+create function private.academy_coupon_problem(p_code text)
+returns text
+language sql
+volatile
+set search_path = ''
+as $$
+  select coalesce((
+    select case
+      when not c.active then 'inactive'
+      when c.ends_on < (now() at time zone 'Africa/Cairo')::date then 'expired'
+      when c.max_uses <= (select count(*) from public.academy_payments p
+        where p.coupon_code = c.code and p.status in ('pending', 'approved')) then 'used_up'
+      else 'ok'
+    end
+    from public.academy_coupons c where c.code = p_code
+  ), 'unknown');
+$$;
+
+-- What one transfer reference looks like to the duplicate check: Latin digits, no spaces or signs.
+create function private.academy_reference_key(p_reference text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(
+    upper(translate(p_reference, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')),
+    '[^0-9A-Z]', '', 'g');
+$$;
+
+-- What the student may know about a payment.
+create function private.academy_payment_for_student(p public.academy_payments)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'id', p.id, 'status', p.status, 'list_price_egp', p.list_price_egp, 'amount_egp', p.amount_egp,
+    'coupon', p.coupon_code, 'reference', p.reference, 'reason', p.reason,
+    'created_at', p.created_at, 'decided_at', p.decided_at, 'refunded_at', p.refunded_at);
+$$;
+
+revoke execute on function
+  private.academy_payment_lock(uuid, text),
+  private.academy_coupon_problem(text),
+  private.academy_reference_key(text),
+  private.academy_payment_for_student(public.academy_payments)
+from public, anon, authenticated, service_role;
+
+-- Public settings ----------------------------------------------------------------------------
+-- Adds the price and whether checkout is open. The InstaPay details are only in academy_quote.
+create or replace function public.academy_public_settings()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'whatsapp_number', (select s.whatsapp_number from public.academy_settings s),
+    'price_egp', (select s.price_egp from public.academy_settings s),
+    'checkout_open', coalesce((select s.checkout_open from public.academy_settings s), false));
+$$;
+
+-- Student functions --------------------------------------------------------------------------
+create function public.academy_quote(p_course_key text, p_coupon text default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_settings public.academy_settings;
+  v_code text := nullif(upper(btrim(p_coupon)), '');
+  v_amount integer;
+  v_problem text;
+begin
+  if auth.uid() is null or (auth.jwt() ->> 'client_id') is not null then
+    raise exception 'signed-in students only' using errcode = '42501';
+  end if;
+  select s.* into v_settings from public.academy_settings s;
+  if v_settings.checkout_open is not true then
+    raise exception 'checkout_closed' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.academy_courses c
+    where c.course_key = p_course_key and c.published is not null) then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  v_amount := v_settings.price_egp;
+  if v_code is not null then
+    v_problem := private.academy_coupon_problem(v_code);
+    if v_problem <> 'ok' then
+      raise exception 'invalid_coupon' using errcode = 'P0001', detail = v_problem;
+    end if;
+    -- A coupon never costs more than the normal price.
+    select least(c.price_egp, v_amount) into v_amount from public.academy_coupons c where c.code = v_code;
+  end if;
+  return jsonb_build_object(
+    'list_price_egp', v_settings.price_egp, 'amount_egp', v_amount, 'coupon', v_code,
+    'instapay_address', v_settings.instapay_address, 'instapay_name', v_settings.instapay_name);
+end;
+$$;
+comment on function public.academy_quote(text, text) is
+  'Signed-in students: what to pay and where, with an optional coupon.';
+
+create function public.academy_submit_payment(
+  p_course_key text, p_coupon text, p_amount integer, p_reference text, p_receipt_path text)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_settings public.academy_settings;
+  v_code text := nullif(upper(btrim(p_coupon)), '');
+  v_reference text := btrim(p_reference);
+  v_amount integer;
+  v_problem text;
+  v_payment public.academy_payments;
+begin
+  if v_user is null or (auth.jwt() ->> 'client_id') is not null then
+    raise exception 'signed-in students only' using errcode = '42501';
+  end if;
+  if v_reference is null or char_length(v_reference) not between 4 and 64
+     or char_length(private.academy_reference_key(v_reference)) < 4 then
+    raise exception 'invalid_reference' using errcode = 'P0001';
+  end if;
+  -- The student's own folder, and the file is really there.
+  if p_receipt_path is null
+     or p_receipt_path !~ ('^' || v_user::text || '/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$')
+     or not exists (select 1 from storage.objects o
+       where o.bucket_id = 'academy-receipts' and o.name = p_receipt_path) then
+    raise exception 'invalid_receipt' using errcode = 'P0001';
+  end if;
+
+  -- From here on, an approval, a refund or a second tab of the same student waits.
+  perform private.academy_payment_lock(v_user, p_course_key);
+
+  select s.* into v_settings from public.academy_settings s;
+  if v_settings.checkout_open is not true then
+    raise exception 'checkout_closed' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.academy_courses c
+    where c.course_key = p_course_key and c.published is not null) then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.academy_enrollments e
+    where e.user_id = v_user and e.course_key = p_course_key and e.revoked_at is null) then
+    raise exception 'already_open' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.academy_payments p
+    where p.user_id = v_user and p.course_key = p_course_key and p.status = 'pending') then
+    raise exception 'already_pending' using errcode = 'P0001';
+  end if;
+
+  v_amount := v_settings.price_egp;
+  if v_code is not null then
+    -- Lock the coupon first, then count: two students cannot both take the last use.
+    perform 1 from public.academy_coupons c where c.code = v_code for update;
+    v_problem := private.academy_coupon_problem(v_code);
+    if v_problem <> 'ok' then
+      raise exception 'invalid_coupon' using errcode = 'P0001', detail = v_problem;
+    end if;
+    select least(c.price_egp, v_amount) into v_amount from public.academy_coupons c where c.code = v_code;
+  end if;
+  -- The student saw, and sent, this amount.
+  if p_amount is distinct from v_amount then
+    raise exception 'price_changed' using errcode = 'P0001', detail = v_amount::text;
+  end if;
+
+  begin
+    insert into public.academy_payments
+      (user_id, course_key, list_price_egp, amount_egp, coupon_code, reference, receipt_path)
+    values (v_user, p_course_key, v_settings.price_egp, v_amount, v_code, v_reference, p_receipt_path)
+    returning * into v_payment;
+  exception when unique_violation then
+    -- The pending check above holds under the lock, so this is a receipt already sent.
+    raise exception 'invalid_receipt' using errcode = 'P0001', detail = 'already used';
+  end;
+  return private.academy_payment_for_student(v_payment);
+end;
+$$;
+comment on function public.academy_submit_payment(text, text, integer, text, text) is
+  'Signed-in students: reports a transfer. One pending payment per student and course.';
+
+create function public.academy_my_payment(p_course_key text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or (auth.jwt() ->> 'client_id') is not null then
+    raise exception 'signed-in students only' using errcode = '42501';
+  end if;
+  return (
+    select private.academy_payment_for_student(p)
+    from public.academy_payments p
+    where p.user_id = auth.uid() and p.course_key = p_course_key
+    order by p.created_at desc, p.decided_at desc nulls first
+    limit 1
+  );
+end;
+$$;
+comment on function public.academy_my_payment(text) is
+  'Signed-in students: their latest payment for the course, or null.';
+
+-- Admin: payments ----------------------------------------------------------------------------
+create function public.academy_admin_payments(p_status text default null)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(x.row order by x.created_at desc), '[]'::jsonb)
+    from (
+      select p.created_at, to_jsonb(p) || jsonb_build_object(
+        'email', u.email,
+        'name', pr.display_name,
+        -- Another payment carries the same reference. The student's own rejected tries do not count.
+        'duplicate_reference', exists (
+          select 1 from public.academy_payments d
+          where d.id <> p.id
+            and private.academy_reference_key(d.reference) = private.academy_reference_key(p.reference)
+            and (d.user_id <> p.user_id or d.status <> 'rejected'))
+      ) as row
+      from public.academy_payments p
+      join public.profiles pr on pr.id = p.user_id
+      join auth.users u on u.id = p.user_id
+      where p_status is null or p.status = p_status
+      order by p.created_at desc
+      limit 500
+    ) x
+  );
+end;
+$$;
+comment on function public.academy_admin_payments(text) is
+  'Admins only: payments, newest first (at most 500), with email, name and duplicate_reference.';
+
+create function public.academy_admin_approve_payment(p_payment_id uuid)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.academy_payments;
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  -- Twice does nothing, and never reopens a course closed since.
+  if v_payment.status = 'approved' then
+    return 'approved';
+  end if;
+  if v_payment.status <> 'pending' then
+    raise exception 'not_pending' using errcode = 'P0001', detail = v_payment.status;
+  end if;
+  update public.academy_payments
+  set status = 'approved', decided_at = clock_timestamp(), decided_by = auth.uid()
+  where id = p_payment_id;
+  insert into public.academy_enrollments (user_id, course_key)
+  values (v_payment.user_id, v_payment.course_key)
+  on conflict (user_id, course_key) do update set revoked_at = null;
+  return 'approved';
+end;
+$$;
+comment on function public.academy_admin_approve_payment(uuid) is
+  'Admins only: approves a pending payment and opens the course in the same transaction.';
+
+create function public.academy_admin_reject_payment(p_payment_id uuid, p_reason text)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.academy_payments;
+  v_reason text := btrim(p_reason);
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  if v_payment.status = 'rejected' then
+    return 'rejected';
+  end if;
+  if v_payment.status <> 'pending' then
+    raise exception 'not_pending' using errcode = 'P0001', detail = v_payment.status;
+  end if;
+  if v_reason is null or char_length(v_reason) not between 1 and 500 then
+    raise exception 'invalid_reason' using errcode = 'P0001';
+  end if;
+  update public.academy_payments
+  set status = 'rejected', reason = v_reason, decided_at = clock_timestamp(), decided_by = auth.uid()
+  where id = p_payment_id;
+  return 'rejected';
+end;
+$$;
+comment on function public.academy_admin_reject_payment(uuid, text) is
+  'Admins only: rejects a pending payment with a reason the student sees.';
+
+create function public.academy_admin_refund_payment(p_payment_id uuid)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.academy_payments;
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  perform private.academy_payment_lock(v_payment.user_id, v_payment.course_key);
+  select p.* into v_payment from public.academy_payments p where p.id = p_payment_id for update;
+  if v_payment.status = 'refunded' then
+    return 'refunded';
+  end if;
+  if v_payment.status <> 'approved' then
+    raise exception 'not_approved' using errcode = 'P0001', detail = v_payment.status;
+  end if;
+  update public.academy_payments
+  set status = 'refunded', refunded_at = clock_timestamp(), refunded_by = auth.uid()
+  where id = p_payment_id;
+  -- Close the course, unless the student paid again after this payment.
+  update public.academy_enrollments e
+  set revoked_at = now()
+  where e.user_id = v_payment.user_id and e.course_key = v_payment.course_key and e.revoked_at is null
+    and not exists (
+      select 1 from public.academy_payments p
+      where p.user_id = v_payment.user_id and p.course_key = v_payment.course_key
+        and p.status = 'approved' and p.decided_at > v_payment.decided_at);
+  return 'refunded';
+end;
+$$;
+comment on function public.academy_admin_refund_payment(uuid) is
+  'Admins only: records a refund made in InstaPay and closes the course.';
+
+-- Admin: coupons and settings ----------------------------------------------------------------
+create function public.academy_admin_coupons()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(to_jsonb(c) || jsonb_build_object('uses', (
+      select count(*) from public.academy_payments p
+      where p.coupon_code = c.code and p.status in ('pending', 'approved'))
+    ) order by c.created_at desc, c.code), '[]'::jsonb)
+    from public.academy_coupons c
+  );
+end;
+$$;
+comment on function public.academy_admin_coupons() is 'Admins only: all coupons with their uses.';
+
+create function public.academy_admin_save_coupon(
+  p_code text, p_price_egp integer, p_max_uses integer, p_ends_on date, p_active boolean)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text := upper(btrim(p_code));
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  if v_code is null or v_code !~ '^[A-Z0-9-]{3,30}$'
+     or p_price_egp is null or p_price_egp not between 1 and 100000
+     or p_max_uses not between 1 and 100000
+     or not isfinite(p_ends_on)
+     or p_active is null then
+    raise exception 'invalid_value' using errcode = 'P0001';
+  end if;
+  insert into public.academy_coupons (code, price_egp, max_uses, ends_on, active)
+  values (v_code, p_price_egp, p_max_uses, p_ends_on, p_active)
+  on conflict (code) do update
+  set price_egp = excluded.price_egp, max_uses = excluded.max_uses, ends_on = excluded.ends_on,
+    active = excluded.active;
+  return v_code;
+end;
+$$;
+comment on function public.academy_admin_save_coupon(text, integer, integer, date, boolean) is
+  'Admins only: creates a coupon or changes the one with this code (stop it with p_active false).';
+
+create function public.academy_admin_payment_settings()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  return (
+    select jsonb_build_object('price_egp', s.price_egp, 'instapay_address', s.instapay_address,
+      'instapay_name', s.instapay_name, 'checkout_open', s.checkout_open)
+    from public.academy_settings s
+  );
+end;
+$$;
+comment on function public.academy_admin_payment_settings() is
+  'Admins only: price, InstaPay details and whether checkout is open.';
+
+create function public.academy_admin_set_payment_settings(
+  p_price_egp integer, p_instapay_address text, p_instapay_name text, p_checkout_open boolean)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_address text := nullif(btrim(p_instapay_address), '');
+  v_name text := nullif(btrim(p_instapay_name), '');
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  if p_price_egp is null or p_price_egp not between 1 and 100000 or p_checkout_open is null
+     or char_length(v_address) > 100 or char_length(v_name) > 100 then
+    raise exception 'invalid_value' using errcode = 'P0001';
+  end if;
+  if p_checkout_open and (v_address is null or v_name is null) then
+    raise exception 'not_ready' using errcode = 'P0001';
+  end if;
+  update public.academy_settings
+  set price_egp = p_price_egp, instapay_address = v_address, instapay_name = v_name,
+    checkout_open = p_checkout_open
+  where id;
+end;
+$$;
+comment on function public.academy_admin_set_payment_settings(integer, text, text, boolean) is
+  'Admins only: sets price, InstaPay details and opens or closes checkout.';
+
+-- New functions start open to everyone: close first, then open to signed-in users.
+-- Each admin function refuses anybody who is not an admin.
+revoke execute on function
+  public.academy_quote(text, text),
+  public.academy_submit_payment(text, text, integer, text, text),
+  public.academy_my_payment(text),
+  public.academy_admin_payments(text),
+  public.academy_admin_approve_payment(uuid),
+  public.academy_admin_reject_payment(uuid, text),
+  public.academy_admin_refund_payment(uuid),
+  public.academy_admin_coupons(),
+  public.academy_admin_save_coupon(text, integer, integer, date, boolean),
+  public.academy_admin_payment_settings(),
+  public.academy_admin_set_payment_settings(integer, text, text, boolean)
+from public, anon, authenticated, service_role;
+grant execute on function
+  public.academy_quote(text, text),
+  public.academy_submit_payment(text, text, integer, text, text),
+  public.academy_my_payment(text),
+  public.academy_admin_payments(text),
+  public.academy_admin_approve_payment(uuid),
+  public.academy_admin_reject_payment(uuid, text),
+  public.academy_admin_refund_payment(uuid),
+  public.academy_admin_coupons(),
+  public.academy_admin_save_coupon(text, integer, integer, date, boolean),
+  public.academy_admin_payment_settings(),
+  public.academy_admin_set_payment_settings(integer, text, text, boolean)
+to authenticated;
+
+reset lock_timeout;

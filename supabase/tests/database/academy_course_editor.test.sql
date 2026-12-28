@@ -107,7 +107,7 @@ set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok(q, '42501', null, 'anon refused, call ' || n) from calls order by n;
 select is(jsonb_array_length(public.academy_course('ai-content-company') -> 'modules'), 5, 'anon reads the published course');
-select is(public.academy_public_settings(), '{"whatsapp_number": null}'::jsonb, 'anon reads the public settings');
+select is(public.academy_public_settings(), '{"whatsapp_number": null, "price_egp": 1500, "checkout_open": false}'::jsonb, 'anon reads the public settings');
 select is(public.academy_course('nope'), null, 'unknown course: null');
 select is(public.academy_course(null), null, 'null course: null');
 
@@ -358,11 +358,11 @@ select throws_ok(format('select public.academy_admin_set_whatsapp(%L)', v), 'P00
   from unnest(array['', '+201012345678', '01012345678', '201312345678', '20101234567', '2010123456789', E'201012345678\n', '٢٠١٠١٢٣٤٥٦٧٨']) v;
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
-select is(public.academy_public_settings(), '{"whatsapp_number": "201012345678"}'::jsonb, 'visitors get the number, nothing else');
+select is(public.academy_public_settings(), '{"whatsapp_number": "201012345678", "price_egp": 1500, "checkout_open": false}'::jsonb, 'visitors get the number, price and switch, nothing else');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"91111111-1111-1111-1111-111111111111","role":"authenticated"}';
 select is(public.academy_admin_set_whatsapp(null), null, 'null clears it');
-select is(public.academy_public_settings(), '{"whatsapp_number": null}'::jsonb, 'cleared');
+select is(public.academy_public_settings() -> 'whatsapp_number', 'null'::jsonb, 'cleared');
 
 -- ===== Students start only what they can see =====
 reset role;
