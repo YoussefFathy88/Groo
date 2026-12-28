@@ -3,6 +3,9 @@
 Last updated: 2026-12-02 · Branch: `feature/m1-launch` (pushed to `claude/keen-ride-3fn08i` at go-live; later commits pushed through 6160001) · Keep this file under ~80 lines.
 
 ## Where we are
+
+The bilingual Groo and Groo Academy privacy page is drafted locally on `privacy-page` from the current production web build. The welcome and sign-up pages link to it. Publication is pending approval of the policy text and contact email.
+
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).
