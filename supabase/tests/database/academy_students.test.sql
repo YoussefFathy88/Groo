@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(65);
 
 -- 1 admin, 2..7 students. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -20,8 +20,9 @@ create function pg_temp.upload(n int, p_file text, p_age interval default '0') r
   insert into storage.objects (bucket_id, name, created_at)
   values ('academy-receipts', pg_temp.path(n, p_file), now() - p_age);
 $$;
--- A payment written directly, decided "p_ago" before now.
-create function pg_temp.paid(n int, p_file text, p_status text, p_ago interval, p_amount int default 1500,
+-- A payment written directly, decided "p_ago" before now. Its file is uploaded first, as the site
+-- does; a test that wants an older or no file calls pg_temp.bare.
+create function pg_temp.bare(n int, p_file text, p_status text, p_ago interval, p_amount int default 1500,
   p_course text default 'stu-test', p_refunded interval default null) returns uuid language sql as $$
   insert into public.academy_payments (user_id, course_key, list_price_egp, amount_egp, reference,
     receipt_path, status, created_at, decided_at, refunded_at, reason)
@@ -30,6 +31,13 @@ create function pg_temp.paid(n int, p_file text, p_status text, p_ago interval, 
     case when p_status = 'refunded' then now() - coalesce(p_refunded, p_ago) end,
     case when p_status = 'rejected' then 'no' end)
   returning id;
+$$;
+create function pg_temp.paid(n int, p_file text, p_status text, p_ago interval, p_amount int default 1500,
+  p_course text default 'stu-test', p_refunded interval default null) returns uuid language plpgsql as $$
+begin
+  insert into storage.objects (bucket_id, name) values ('academy-receipts', pg_temp.path(n, p_file));
+  return pg_temp.bare(n, p_file, p_status, p_ago, p_amount, p_course, p_refunded);
+end;
 $$;
 -- The admin's view of one student; rule of the newest approved payment.
 create function pg_temp.student(n int) returns jsonb language sql as $$
@@ -96,7 +104,8 @@ create temp table funcs (f text, call text) on commit drop;
 insert into funcs values
   ('public.academy_admin_students(text, text)', $$ select public.academy_admin_students('stu-test') $$),
   ('public.academy_admin_student(text, uuid)', $$ select public.academy_admin_student('stu-test', pg_temp.uid(2)) $$),
-  ('public.academy_admin_old_receipts()', $$ select public.academy_admin_old_receipts() $$);
+  ('public.academy_admin_old_receipts()', $$ select public.academy_admin_old_receipts() $$),
+  ('public.academy_admin_receipts_left(text[])', $$ select public.academy_admin_receipts_left(array['a']) $$);
 grant select on funcs to authenticated, anon;
 select is(has_function_privilege(r, f, 'execute'), r = 'authenticated', r || ' execute: ' || f)
 from funcs, unnest(array['anon', 'authenticated', 'service_role']) r;
@@ -114,9 +123,10 @@ select is((select array_agg(s ->> 'name' order by n) from jsonb_array_elements(
   array['Sara Test', 'Mona Test', 'Hand Test', 'Omar 100%']::text[], 'who has or had it, newest first');
 select is(public.academy_admin_students('stu-test') ->> 'total', '4', 'total');
 select is(pg_temp.row(2) - 'user_id' - 'since' - 'last_activity',
-  '{"name": "Mona Test", "email": "stu-2@test.dev", "open": true, "closed_at": null, "paid_egp": 1200, "refunded_egp": null, "lessons_done": 1}'::jsonb,
+  '{"has_payments": true, "name": "Mona Test", "email": "stu-2@test.dev", "open": true, "closed_at": null, "paid_egp": 1200, "refunded_egp": null, "lessons_done": 1}'::jsonb,
   'a paid student''s row');
 select is(pg_temp.row(5) ->> 'paid_egp', null, 'opened by hand: nothing paid');
+select is(pg_temp.row(5) ->> 'has_payments', 'false', 'and no history');
 select is(pg_temp.row(4) ->> 'open', 'false', 'closed by hand');
 select is(pg_temp.row(3) ->> 'refunded_egp', '1500', 'the earlier refund is known');
 select ok((pg_temp.row(2) ->> 'last_activity')::timestamptz = now(), 'last activity: newest of progress and opens');
@@ -165,15 +175,12 @@ select is((select count(*)::int from public.academy_lesson_opens where user_id =
 -- ===== Old receipts =====
 -- 2: decided 72 h ago (keep). 3 old.jpg: refunded 199 days ago (go). 3 new.jpg: refunded now (keep).
 -- 4: 5 days (keep). 6: pending, 100 days old (never). Plus files nobody sent.
-select pg_temp.upload(2, 'two.jpg', '100 days');
-select pg_temp.upload(3, 'old.jpg', '200 days');
-select pg_temp.upload(3, 'new.jpg', '100 days');
-select pg_temp.upload(4, 'four.jpg', '100 days');
-select pg_temp.upload(6, 'six.jpg', '100 days');
+update storage.objects set created_at = now() - interval '100 days' where name like 'b_000000-%';
+update storage.objects set created_at = now() - interval '200 days' where name = pg_temp.path(3, 'old.jpg');
 select pg_temp.upload(7, 'unsent.jpg', '25 hours');
 select pg_temp.upload(7, 'fresh.jpg', '23 hours 30 minutes');
 select pg_temp.paid(4, 'ninety.jpg', 'rejected', '89 days');
-select pg_temp.upload(4, 'ninety.jpg', '100 days');
+update storage.objects set created_at = now() - interval '100 days' where name = pg_temp.path(4, 'ninety.jpg');
 
 set local role authenticated;
 select pg_temp.claims(1);
@@ -209,12 +216,26 @@ select is((select p ->> 'receipt_deleted' from jsonb_array_elements(public.acade
 select is((select p ->> 'receipt_deleted' from jsonb_array_elements(public.academy_admin_payments()) p
   where p ->> 'receipt_path' = pg_temp.path(6, 'six.jpg')), 'false', 'the waiting one is there');
 
--- ===== An upload left for a day cannot become a payment =====
+-- ===== The files of one round, and uploads a payment may still use =====
+select is(public.academy_admin_receipts_left(array[pg_temp.path(3, 'old.jpg'), pg_temp.path(6, 'six.jpg'), 'no/such.jpg']),
+  jsonb_build_array(pg_temp.path(6, 'six.jpg')), 'only what still exists');
+
 reset role;
-select throws_ok($$ select pg_temp.paid(7, 'fresh.jpg', 'pending', '0') $$, 'P0001', 'invalid_receipt',
+select throws_ok($$ select pg_temp.bare(7, 'fresh.jpg', 'pending', '0') $$, 'P0001', 'invalid_receipt',
   'an upload older than 23 hours is refused');
+select throws_ok($$ select pg_temp.bare(7, 'unsent.jpg', 'pending', '0') $$, 'P0001', 'invalid_receipt',
+  'a file the cleanup removed is refused');
 select pg_temp.upload(7, 'now.jpg');
-select lives_ok($$ select pg_temp.paid(7, 'now.jpg', 'pending', '0') $$, 'a new one is accepted');
+select lives_ok($$ select pg_temp.bare(7, 'now.jpg', 'pending', '0') $$, 'a new one is accepted');
+
+-- ===== Rejected payments and a course opened by hand: there is still a history =====
+select pg_temp.paid(5, 'no.jpg', 'rejected', '3 days');
+set local role authenticated;
+select pg_temp.claims(1);
+select is(pg_temp.row(5) ->> 'has_payments', 'true', 'rejected only, opened by hand: history');
+select is(jsonb_array_length(pg_temp.student(5) -> 'payments'), 1, 'and it is shown');
+select is(public.academy_admin_refund_payment(
+  (pg_temp.student(3) -> 'payments' -> 0 ->> 'id')::uuid), 'already_refunded', 'a second refund says so');
 
 select * from finish();
 rollback;

@@ -72,6 +72,9 @@ begin
           'open', s.revoked_at is null,
           'closed_at', s.revoked_at,
           'paid_egp', s.paid_egp,
+          -- Any payment at all, rejected ones too: there is a history to show.
+          'has_payments', exists (select 1 from public.academy_payments p
+            where p.user_id = s.user_id and p.course_key = p_course_key),
           'refunded_egp', (select p.amount_egp from public.academy_payments p
             where p.user_id = s.user_id and p.course_key = p_course_key and p.status = 'refunded'
             order by p.refunded_at desc limit 1),
@@ -200,18 +203,18 @@ create policy "academy receipts: admins delete old ones"
     and private.academy_receipt_deletable(name)
   );
 
--- So that a file being cleaned up can never become a pending payment's receipt: an upload that was
--- left for almost a day is refused, and the site uploads it again.
+-- So that a pending payment never loses its receipt to the cleanup: a payment needs a file uploaded
+-- less than 23 hours ago (the cleanup starts at 24). Old or already gone = the site uploads again.
 create function private.academy_receipt_fresh()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if exists (select 1 from storage.objects o
+  if not exists (select 1 from storage.objects o
     where o.bucket_id = 'academy-receipts' and o.name = new.receipt_path
-      and o.created_at < now() - interval '23 hours') then
-    raise exception 'invalid_receipt' using errcode = 'P0001', detail = 'old upload';
+      and o.created_at >= now() - interval '23 hours') then
+    raise exception 'invalid_receipt' using errcode = 'P0001', detail = 'old or missing upload';
   end if;
   return new;
 end;
@@ -253,6 +256,27 @@ $$;
 comment on function public.academy_admin_old_receipts() is
   'Admins only: receipt files that may be deleted. The files are deleted through the Storage API.';
 
+-- Which of these files are still there: how a cleanup is counted.
+create function public.academy_admin_receipts_left(p_paths text[])
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if public.is_admin() is not true then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(o.name), '[]'::jsonb) from storage.objects o
+    where o.bucket_id = 'academy-receipts' and o.name = any(p_paths)
+  );
+end;
+$$;
+comment on function public.academy_admin_receipts_left(text[]) is
+  'Admins only: which of these receipt files still exist.';
+
 -- The admin's payment rows now say when the picture is gone.
 create or replace function private.academy_admin_payment_row(p public.academy_payments)
 returns jsonb
@@ -282,12 +306,14 @@ $$;
 revoke execute on function
   public.academy_admin_students(text, text),
   public.academy_admin_student(text, uuid),
-  public.academy_admin_old_receipts()
+  public.academy_admin_old_receipts(),
+  public.academy_admin_receipts_left(text[])
 from public, anon, authenticated, service_role;
 grant execute on function
   public.academy_admin_students(text, text),
   public.academy_admin_student(text, uuid),
-  public.academy_admin_old_receipts()
+  public.academy_admin_old_receipts(),
+  public.academy_admin_receipts_left(text[])
 to authenticated;
 
 reset lock_timeout;

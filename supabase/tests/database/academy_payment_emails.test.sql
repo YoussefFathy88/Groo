@@ -35,6 +35,11 @@ insert into private.admins (user_id) values (pg_temp.uid(1));
 -- The local database may hold other payments; all of this is rolled back.
 delete from public.academy_payments;
 
+-- A payment needs its uploaded file.
+insert into storage.objects (bucket_id, name)
+select 'academy-receipts', 'x/' || n || '.png' from generate_series(1, 4) n
+union all select 'academy-receipts', 'cap/' || n || '.png' from generate_series(101, 180) n;
+
 -- 1: A pending. 2: B approved. 3: B rejected, long ago.
 insert into public.academy_payments
   (id, user_id, course_key, list_price_egp, amount_egp, reference, receipt_path, status, reason, created_at, decided_at)

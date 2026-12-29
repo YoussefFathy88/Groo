@@ -332,7 +332,7 @@ reset role;
 select ok((select revoked_at is not null from public.academy_enrollments
   where user_id = pg_temp.uid(2) and course_key = 'pay-test'), 'the course is closed');
 set local role authenticated;
-select is(public.academy_admin_refund_payment(pg_temp.pid(2, 'two.png')), 'refunded', 'refund twice');
+select is(public.academy_admin_refund_payment(pg_temp.pid(2, 'two.png')), 'already_refunded', 'refund twice');
 select throws_ok($$ select public.academy_admin_approve_payment(pg_temp.pid(2, 'two.png')) $$, 'P0001', 'not_pending',
   'approve after refund is refused');
 select pg_temp.claims(3);

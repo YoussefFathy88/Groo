@@ -488,8 +488,9 @@ begin
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
+  -- Only the call that wrote it hears 'refunded': whoever comes second must check for a double transfer.
   if v_payment.status = 'refunded' then
-    return 'refunded';
+    return 'already_refunded';
   end if;
   if v_payment.status <> 'approved' then
     raise exception 'not_approved' using errcode = 'P0001', detail = v_payment.status;
@@ -509,7 +510,7 @@ begin
 end;
 $$;
 comment on function public.academy_admin_refund_payment(uuid) is
-  'Admins only: records a refund made in InstaPay and closes the course.';
+  'Admins only: records a refund made in InstaPay and closes the course. refunded or already_refunded.';
 
 -- Admin: coupons and settings ----------------------------------------------------------------
 create function public.academy_admin_coupons()
