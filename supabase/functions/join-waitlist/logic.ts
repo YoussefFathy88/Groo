@@ -1,4 +1,4 @@
-// Pure helpers for join-waitlist (no imports, so the same file runs in Deno and in the app's Jest).
+// Pure helpers for join-waitlist (no runtime dependencies, so the same files run in Deno and in the app's Jest).
 
 export type Locale = 'ar' | 'en';
 
@@ -102,12 +102,7 @@ export function confirmLink(siteUrl: string, token: string): string | null {
   return `${base}/waitlist/confirm?token=${encodeURIComponent(token)}`;
 }
 
-/** "Groo <hello@groo.app>" or "hello@groo.app" → name + email (for Brevo's API). */
-export function parseFrom(from: string): { name?: string; email: string } | null {
-  const m = from.trim().match(/^(?:"?([^"<]*?)"?\s*)?<([^\s<>@]+@[^\s<>@]+)>$/);
-  if (m) return m[1] ? { name: m[1].trim(), email: m[2] } : { email: m[2] };
-  return /^[^\s<>@]+@[^\s<>@]+$/.test(from.trim()) ? { email: from.trim() } : null;
-}
+export { parseFrom } from '../_shared/mail.ts';
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
