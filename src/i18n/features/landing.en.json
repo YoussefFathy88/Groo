@@ -41,9 +41,6 @@
       },
       "checking": "Making sure you are human..."
     },
-    "footer": {
-      "privacy": "We only use your email to sign you in and to tell you about the apps. No spam, never sold."
-    },
     "confirm": {
       "metaTitle": "Groo: confirm your email",
       "askTitle": "One last tap",

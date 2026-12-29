@@ -1,6 +1,7 @@
 {
   "app": {
     "name": "Groo",
+    "privacy": "Privacy Policy",
     "slogan": "Small steps, real growth."
   },
   "nav": {

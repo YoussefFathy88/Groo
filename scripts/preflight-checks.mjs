@@ -24,32 +24,24 @@ export const DIST_FORBIDDEN = [
   '3x00000000000000000000',
 ];
 
-/** Parse a .env file body into an object (KEY=value lines, # comments, optional quotes). */
-export function parseEnv(text) {
-  const out = {};
-  for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq < 1) continue;
-    let value = line.slice(eq + 1).trim();
-    if (/^(".*"|'.*')$/.test(value)) value = value.slice(1, -1);
-    out[line.slice(0, eq).trim()] = value;
-  }
+/**
+ * The env the live build gets. `fileEnv` is what Expo itself reads from the .env files (@expo/env, so every
+ * syntax Expo accepts is seen here too); shell EXPO_PUBLIC_* wins over the files.
+ */
+export function effectiveEnv(fileEnv, shellEnv = {}) {
+  const out = { ...fileEnv };
+  for (const [k, v] of Object.entries(shellEnv)) if (k.startsWith('EXPO_PUBLIC_')) out[k] = v;
   return out;
 }
 
 /**
- * The env Expo uses for `expo export` (NODE_ENV=production):
- * .env < .env.production < .env.local < .env.production.local; shell EXPO_PUBLIC_* wins over all.
- * files: { '.env': text, ... } (missing = undefined).
+ * Env for the export step. With the button off on purpose the client ID is set to an explicit empty
+ * value: Expo never replaces a variable that is already set with one from a .env file.
  */
-export function effectiveEnv(files, shellEnv = {}) {
-  const out = {};
-  for (const name of ['.env', '.env.production', '.env.local', '.env.production.local'])
-    if (files[name] != null) Object.assign(out, parseEnv(files[name]));
-  for (const [k, v] of Object.entries(shellEnv)) if (k.startsWith('EXPO_PUBLIC_')) out[k] = v;
-  return out;
+export function exportEnv(shellEnv, { noGoogle = false } = {}) {
+  const env = { ...shellEnv, NODE_ENV: 'production' };
+  if (noGoogle) env.EXPO_PUBLIC_GOOGLE_CLIENT_ID = '';
+  return env;
 }
 
 /** Names of forbidden local/dev env files and shell EXPO_PUBLIC_* vars. */
@@ -77,9 +69,22 @@ function jwtRole(v) {
   }
 }
 
-/** Returns a list of problems (empty = fine). */
-export function checkEnv(env, { hasEnvLocal = false } = {}) {
+const GOOGLE_ID_RE = /^\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com$/;
+const GOOGLE_IN_TEXT_RE = /[A-Za-z0-9_-]+\.apps\.googleusercontent\.com/g;
+
+/**
+ * Returns a list of problems (empty = fine).
+ * noGoogle: this build is meant to have no Google button (PREFLIGHT_NO_GOOGLE=1).
+ */
+export function checkEnv(env, { hasEnvLocal = false, noGoogle = false } = {}) {
   const problems = [];
+  const google = env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+  if (noGoogle) {
+    if (google) problems.push('PREFLIGHT_NO_GOOGLE is set but EXPO_PUBLIC_GOOGLE_CLIENT_ID has a value: remove one of them');
+  } else if (!google)
+    problems.push('EXPO_PUBLIC_GOOGLE_CLIENT_ID is missing (to build without the Google button: PREFLIGHT_NO_GOOGLE=1)');
+  else if (!GOOGLE_ID_RE.test(google))
+    problems.push('EXPO_PUBLIC_GOOGLE_CLIENT_ID is not a Google web client ID (numbers-letters.apps.googleusercontent.com)');
   if (hasEnvLocal) problems.push('.env.local exists (it points the build at the local DB): delete it');
   if (env.EXPO_PUBLIC_SUPABASE_URL !== LIVE_SUPABASE_URL)
     problems.push(`EXPO_PUBLIC_SUPABASE_URL must be ${LIVE_SUPABASE_URL}`);
@@ -110,6 +115,15 @@ export function scanFiles(files) {
     if (SECRET_KEY_RE.test(f.text)) found.push(`${f.path}: sb_secret_ key`);
   }
   return found;
+}
+
+/** The built files must hold exactly the intended Google client ID, or none when `expected` is empty. */
+export function checkGoogleInDist(files, expected) {
+  const seen = new Set();
+  for (const f of files) for (const [id] of f.text.matchAll(GOOGLE_IN_TEXT_RE)) seen.add(id);
+  const problems = [...seen].filter((id) => id !== expected).map((id) => `unexpected Google client ID in the build: ${id}`);
+  if (expected && !seen.has(expected)) problems.push('the Google client ID is not in the build');
+  return problems;
 }
 
 /** Positive check: the live Supabase host must appear in a JS file of the bundle. */

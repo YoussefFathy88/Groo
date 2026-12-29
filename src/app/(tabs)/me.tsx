@@ -54,6 +54,11 @@ export default function Me() {
   };
 
   const saveName = () => {
+    // A Google name can be longer than what can be typed here: leaving it unchanged is fine.
+    if (draft === savedName && savedName) {
+      setEditing(false);
+      return;
+    }
     const check = validateDisplayName(draft);
     if (!check.ok) {
       setNameError(check.reason === 'empty' ? t('profile.nameEmpty') : t('profile.nameTooLong'));
@@ -150,9 +155,9 @@ export default function Me() {
             accessibilityRole="button"
             accessibilityLabel={savedName ? `${savedName}, ${t('profile.edit')}` : t('profile.edit')}
             onPress={startEdit}
-            className="min-h-12 flex-row items-center justify-center gap-2 rounded-2xl px-3 active:opacity-70"
+            className="min-h-12 max-w-full flex-row items-center justify-center gap-2 rounded-2xl px-3 active:opacity-70"
           >
-            <Text className={`font-extrabold text-2xl ${savedName ? 'text-ink' : 'text-muted'}`}>
+            <Text className={`min-w-0 shrink text-center font-extrabold text-2xl ${savedName ? 'text-ink' : 'text-muted'}`}>
               {savedName || t('profile.namePlaceholder')}
             </Text>
             <Icon name="pen" color="#6B7570" size={20} />

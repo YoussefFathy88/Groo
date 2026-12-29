@@ -16,8 +16,10 @@ import {
   NoticeBox,
   PasswordInput,
 } from '@/components/AuthParts';
+import { GoogleButton } from '@/components/GoogleButton';
 import { Logo } from '@/components/Logo';
 import { authErrorKey, isValidEmail, passwordErrorKey, passwordProblem } from '@/lib/auth';
+import { endGoogleAttempt } from '@/lib/googleSignIn';
 import { supabase } from '@/lib/supabase';
 
 /** Where the reset email's link lands: the set-new-password page. */
@@ -42,6 +44,8 @@ export default function SignIn() {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [resetTo, setResetTo] = useState<string | null>(null);
 
+  const [googleUsable, setGoogleUsable] = useState(false);
+
   const address = email.trim().toLowerCase();
   const emailInvalid = tried !== null && !isValidEmail(email);
   const passwordKey = tried === 'signIn' ? passwordProblem(password, 'signIn') : null;
@@ -52,6 +56,7 @@ export default function SignIn() {
     setErrorKey(null);
     if (!isValidEmail(email) || passwordProblem(password, 'signIn')) return;
     setBusy('signIn');
+    await endGoogleAttempt();
     const { error } = await supabase.auth.signInWithPassword({ email: address, password });
     setBusy(null);
     // Success: the session listener in the root layout moves on to the app.
@@ -145,6 +150,7 @@ export default function SignIn() {
               </Text>
               <Text className="max-w-[320px] text-center font-semibold text-base text-[#4A554F]">{t('signIn.sub')}</Text>
             </View>
+            <GoogleButton onUsable={setGoogleUsable} />
             {emailField(onSignIn)}
             <FieldLabel id="password-label" text={t('signIn.passwordLabel')} />
             <PasswordInput
@@ -156,7 +162,14 @@ export default function SignIn() {
               invalid={passwordKey !== null}
             />
             {passwordKey && <Text className="font-bold text-sm text-[#8A5A00]">{t(passwordKey)}</Text>}
-            <NoticeBox text={errorKey && t(errorKey)} />
+            <NoticeBox
+              text={
+                errorKey &&
+                (errorKey === 'signIn.errors.wrongPassword' && googleUsable
+                  ? `${t(errorKey)} ${t('google.hint')}`
+                  : t(errorKey))
+              }
+            />
             <View className="flex-row">
               <BigButton label={t(busy === 'signIn' ? 'signIn.signingIn' : 'signIn.signIn')} onPress={onSignIn} busy={busy === 'signIn'} />
             </View>

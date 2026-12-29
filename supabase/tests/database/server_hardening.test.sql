@@ -59,8 +59,12 @@ select throws_ok($$ insert into public.push_subscriptions (user_id, endpoint, p2
   '23514', null, 'internal addresses are refused');
 
 -- ===== A and B in one group (app sessions) ===============================================
+insert into auth.sessions (id, user_id) values
+  ('6aaaaaa0-0000-4000-8000-000000000001', '61111111-1111-1111-1111-111111111111'),
+  ('6aaaaaa0-0000-4000-8000-000000000002', '62222222-2222-2222-2222-222222222222');
+
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"6aaaaaa0-0000-4000-8000-000000000001"}';
 insert into scratch.ids select 'code', g.invite_code from public.create_group('Squad') g;
 update public.profiles set reminder_time = '07:00' where id = '61111111-1111-1111-1111-111111111111';
 select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/shared', 'p-a', 'a-a');
@@ -72,7 +76,7 @@ select throws_ok($$ select public.register_push_subscription('https://evil.com/?
 select throws_ok($$ select public.register_push_subscription(null, 'p', 'a') $$,
   '22023', null, 'register refuses a missing endpoint');
 
-set local request.jwt.claims = '{"sub":"62222222-2222-2222-2222-222222222222","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"62222222-2222-2222-2222-222222222222","role":"authenticated","session_id":"6aaaaaa0-0000-4000-8000-000000000002"}';
 select public.join_group((select v from scratch.ids where k = 'code'));
 
 -- Reminder privacy: B sees A's name, never A's reminder settings.
@@ -91,7 +95,7 @@ select isnt(public.register_push_subscription('https://fcm.googleapis.com/fcm/se
   null, 'B registers the shared browser');
 select is((select count(*)::int from public.push_subscriptions), 1, 'B now has the shared browser');
 
-set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"6aaaaaa0-0000-4000-8000-000000000001"}';
 select is((select count(*)::int from public.push_subscriptions), 0, 'A no longer gets pushes on the shared browser');
 select is(public.get_my_reminder_time(), '07:00'::time, 'owner reads own reminder time');
 select public.register_push_subscription('https://fcm.googleapis.com/fcm/send/a' || n, 'p', 'a')
@@ -106,7 +110,7 @@ select is((select user_id from public.push_subscriptions where endpoint = 'https
 set local role authenticated;
 
 -- ===== A through an OAuth app (client_id claim) ==========================================
-set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","client_id":"test-client"}';
+set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"6aaaaaa0-0000-4000-8000-000000000001","client_id":"test-client"}';
 
 -- Devices: closed.
 select is((select count(*)::int from public.push_subscriptions), 0, 'AI client: sees no devices');
@@ -138,7 +142,7 @@ select lives_ok($$ update public.tasks set title = 'Call mama today', due_date =
 delete from public.tasks;
 
 -- ===== Back in the app: nothing the AI client was refused happened ========================
-set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"61111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"6aaaaaa0-0000-4000-8000-000000000001"}';
 select is((select count(*)::int from public.push_subscriptions), 5, 'devices untouched by the AI client');
 select is((select display_name || '/' || timezone from public.profiles where id = '61111111-1111-1111-1111-111111111111'),
   'Amal/UTC', 'profile untouched by the AI client');

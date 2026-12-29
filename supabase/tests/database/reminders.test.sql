@@ -13,8 +13,12 @@ insert into auth.users (id, email) values
   ('56666666-6666-6666-6666-666666666666', 'rem-badtz@test.dev');
 
 -- ===== Settings + subscriptions as a signed-in user =====================================
+insert into auth.sessions (id, user_id) values
+  ('5aaaaaa0-0000-4000-8000-000000000001', '51111111-1111-1111-1111-111111111111'),
+  ('5aaaaaa0-0000-4000-8000-000000000002', '52222222-2222-2222-2222-222222222222');
+
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"5aaaaaa0-0000-4000-8000-000000000001"}';
 
 select is(public.get_my_reminder_time(), null, 'reminder is off by default');
 
@@ -67,12 +71,12 @@ select throws_ok($$ select public.mark_reminded(array['51111111-1111-1111-1111-1
 select throws_ok($$ select private.invoke_send_reminders() $$, '42501', null, 'users cannot trigger the send');
 
 -- B sees nothing of A and cannot remove A's devices.
-set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"52222222-2222-2222-2222-222222222222","role":"authenticated","session_id":"5aaaaaa0-0000-4000-8000-000000000002"}';
 select is((select count(*)::int from public.push_subscriptions), 0, 'B cannot see A''s subscriptions');
 delete from public.push_subscriptions;
 update public.profiles set reminder_time = '09:00' where id = '51111111-1111-1111-1111-111111111111';
 
-set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated","session_id":"5aaaaaa0-0000-4000-8000-000000000001"}';
 select is((select count(*)::int from public.push_subscriptions), 5, 'B cannot remove A''s subscriptions');
 select is(public.get_my_reminder_time(), null, 'B cannot set A''s reminder');
 delete from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/a5';

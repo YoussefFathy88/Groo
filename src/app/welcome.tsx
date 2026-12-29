@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/icons';
 import { Logo } from '@/components/Logo';
+import { PrivacyLink } from '@/components/PrivacyLink';
 import { setAppLanguage, type Language } from '@/i18n';
 import { Turnstile } from '@/components/Turnstile';
 import { isValidWaitlistEmail, normalizeEmail, waitlistErrorKey } from '@/lib/waitlist';
@@ -254,9 +255,7 @@ export default function Welcome() {
 
           <Waitlist lang={lang} />
 
-          <Text className="text-center font-semibold text-sm text-muted">
-            {t('landing.footer.privacy')}
-          </Text>
+          <PrivacyLink />
         </View>
       </ScrollView>
     </SafeAreaView>

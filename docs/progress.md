@@ -3,6 +3,14 @@
 Last updated: 2026-12-02 · Branch: `feature/m1-launch` (pushed to `claude/keen-ride-3fn08i` at go-live; later commits pushed through c47c237) · Keep this file under ~80 lines.
 
 ## Where we are
+Auth identity linking (2026-12-26) is built locally on `feature/google-auth-identity-link`, based on `academy-base`.
+Linking clears prior credentials, sessions, connector grants, pending email changes, and reminder devices.
+Registering a reminder device requires an active session. All 779 local pgTAP assertions pass.
+Architect review and the shared Google sign-in integration check are pending.
+"Continue with Google" is built on sign-in and sign-up (web). Off until `EXPO_PUBLIC_GOOGLE_CLIENT_ID` is set; a live build without it needs `PREFLIGHT_NO_GOOGLE=1`. A real Google sign-in is not tested yet. Do not push before the planned go-live: a push may change the live database and settings.
+
+The bilingual Groo and Groo Academy privacy page is drafted locally on `privacy-page` from the current production web build. The welcome and sign-up pages link to it. The policy text is approved and the shared support address is in place. Publication requires a separate approval.
+
 Plan: `docs/launch-plan.md` (first launch, phases A-F, written 2026-11-26). Working mode: plan with Joee first, then
 build with recommended defaults. Every feature passes the gate Developer → Tester → Reviewer → back to Developer
 (Joee, 2026-11-29; board `done` line ends `gate: dev ✓ test ✓ review ✓`).

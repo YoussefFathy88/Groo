@@ -16,9 +16,12 @@ import {
 } from '@/components/AuthParts';
 import { Avatar } from '@/components/Avatar';
 import { AvatarPickerSheet } from '@/components/AvatarPickerSheet';
+import { GoogleButton } from '@/components/GoogleButton';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
+import { PrivacyLink } from '@/components/PrivacyLink';
 import { signUpErrorKey, signUpProblems } from '@/lib/auth';
+import { endGoogleAttempt } from '@/lib/googleSignIn';
 import { validateDisplayName } from '@/lib/profile';
 import { queryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +36,7 @@ function FieldError({ text }: { text: string | null }) {
   );
 }
 
-/** Create account: name + avatar + email + password (twice). Signed in right after (no confirmation email, G3). */
+/** Create account: Google, or name + avatar + email + password (twice). Signed in right after (no confirmation email, G3). */
 export default function SignUp() {
   const { t } = useTranslation();
   const wide = useWindowDimensions().width >= 900;
@@ -57,6 +60,7 @@ export default function SignUp() {
     const check = validateDisplayName(name);
     const displayName = check.ok ? check.name : '';
     setBusy(true);
+    await endGoogleAttempt();
     // The new-user trigger copies full_name into profiles.display_name, so the name is there
     // before Today first loads. Email confirmations are off (G3), so this returns a session.
     const { data, error } = await supabase.auth.signUp({
@@ -94,6 +98,8 @@ export default function SignUp() {
             </Text>
             <Text className="max-w-[320px] text-center font-semibold text-base text-[#4A554F]">{t('signUp.sub')}</Text>
           </View>
+
+          <GoogleButton />
 
           <View className="items-center gap-1">
             <Pressable
@@ -173,6 +179,7 @@ export default function SignUp() {
             <Text className="font-semibold text-base text-muted">{t('signUp.haveAccount')}</Text>
             <LinkButton label={t('signIn.signIn')} onPress={() => router.dismissTo('/sign-in')} />
           </View>
+          <PrivacyLink />
         </View>
       </ScrollView>
       <AvatarPickerSheet
