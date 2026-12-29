@@ -238,23 +238,23 @@ as $$
   select to_jsonb(p) || jsonb_build_object(
     'email', u.email,
     'name', pr.display_name,
-    -- Another payment carries the same reference. The student's own rejected tries do not count.
-    'duplicate_reference', exists (
-      select 1 from public.academy_payments d
-      where d.id <> p.id
-        and private.academy_reference_key(d.reference) = private.academy_reference_key(p.reference)
-        and (d.user_id <> p.user_id or d.status <> 'rejected')),
+    'same_transfer', d.others,
+    'duplicate_reference', d.others <> '[]'::jsonb,
+    -- The student's page showed another InstaPay address than today's: the money may be there.
+    'old_address', case when p.shown_address is distinct from (select s.instapay_address from public.academy_settings s)
+      then p.shown_address end,
     'emails', coalesce((
       select jsonb_object_agg(k, private.academy_email_state(p, k))
       from unnest(private.academy_email_kinds(p)) as k), '{}'::jsonb))
   from public.profiles pr
   join auth.users u on u.id = pr.id
+  cross join lateral (select private.academy_same_transfer(p) as others offset 0) d
   where pr.id = p.user_id;
 $$;
 revoke execute on function private.academy_admin_payment_row(public.academy_payments)
   from public, anon, authenticated, service_role;
 
-create or replace function public.academy_admin_payments(p_status text default null)
+create or replace function public.academy_admin_payments(p_status text default null, p_search text default null)
 returns jsonb
 language plpgsql
 stable
@@ -266,13 +266,9 @@ begin
     raise exception 'admins only' using errcode = '42501';
   end if;
   return (
-    select coalesce(jsonb_agg(private.academy_admin_payment_row(x.p) order by (x.p).created_at desc), '[]'::jsonb)
-    from (
-      select p from public.academy_payments p
-      where p_status is null or p.status = p_status
-      order by p.created_at desc
-      limit 500
-    ) x
+    select coalesce(jsonb_agg(private.academy_admin_payment_row(x)
+      order by case when p_status = 'pending' then x.created_at end, x.created_at desc), '[]'::jsonb)
+    from private.academy_payments_to_show(p_status, p_search) x
   );
 end;
 $$;

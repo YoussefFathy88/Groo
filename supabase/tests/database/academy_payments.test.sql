@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(257);
+select plan(293);
 
 -- 1 admin, 2 student A, 3 student B, 4 revoked student, 5 student C. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -67,9 +67,9 @@ from (values ('public.academy_coupons'), ('public.academy_payments')) x(t),
 create temp table funcs (f text) on commit drop;
 insert into funcs values
   ('public.academy_quote(text, text)'),
-  ('public.academy_submit_payment(text, text, integer, text, text)'),
+  ('public.academy_submit_payment(text, text, integer, text, text, text)'),
   ('public.academy_my_payment(text)'),
-  ('public.academy_admin_payments(text)'),
+  ('public.academy_admin_payments(text, text)'),
   ('public.academy_admin_approve_payment(uuid)'),
   ('public.academy_admin_reject_payment(uuid, text)'),
   ('public.academy_admin_refund_payment(uuid)'),
@@ -85,7 +85,8 @@ select is((select count(*)::int from funcs, pg_proc p, aclexplode(coalesce(p.pro
   where p.oid = funcs.f::regprocedure and a.grantee = 0), 0, 'nothing is open to PUBLIC');
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot call ' || f)
 from (values ('private.academy_payment_lock(uuid, text)'), ('private.academy_coupon_problem(text)'),
-    ('private.academy_reference_key(text)'), ('private.academy_payment_for_student(public.academy_payments)')) x(f),
+    ('private.academy_reference_key(text)'), ('private.academy_reference_digits(text)'),
+    ('private.academy_same_transfer(public.academy_payments)'), ('private.academy_payments_to_show(text, text)'), ('private.academy_payment_for_student(public.academy_payments)')) x(f),
   (values ('anon'), ('authenticated'), ('service_role')) y(r);
 
 select results_eq($$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'academy-receipts' $$,
@@ -420,6 +421,97 @@ select throws_ok(format('insert into storage.objects (bucket_id, name) values (%
 set local role authenticated;
 select pg_temp.claims(1);
 select is((select count(*)::int from storage.objects where bucket_id = 'academy-receipts'), 28, 'the admin reads all');
+
+-- ===== One transfer, two payments =====
+reset role;
+insert into auth.users (id, email)
+select pg_temp.uid(n), 'pay-' || n || '@test.dev' from generate_series(6, 9) n;
+update public.profiles set display_name = 'Zed 100% Sure_Name' where id = pg_temp.uid(6);
+-- One row each, written straight into the table: hours ago = how old it is.
+create function pg_temp.seed(n int, p_reference text, p_status text, p_hours int) returns void language sql as $$
+  insert into storage.objects (bucket_id, name) values ('academy-receipts', 'seed/' || n || '/' || md5(p_reference));
+  insert into public.academy_payments (user_id, course_key, list_price_egp, amount_egp, reference, receipt_path,
+    status, reason, created_at, decided_at)
+  values (pg_temp.uid(n), 'pay-test', 1500, 1500, p_reference, 'seed/' || n || '/' || md5(p_reference), p_status,
+    case when p_status = 'rejected' then 'x' end, now() - make_interval(hours => p_hours),
+    case when p_status <> 'pending' then now() end);
+$$;
+-- What the admin list says about the payment with this reference.
+create function pg_temp.others(p_reference text) returns jsonb language sql as $$
+  select e -> 'same_transfer' from jsonb_array_elements(public.academy_admin_payments(null, p_reference)) e
+  where e ->> 'reference' = p_reference limit 1;
+$$;
+select pg_temp.seed(6, '973197319731', 'approved', 30);
+select pg_temp.seed(7, 'IPN 973197319731', 'pending', 20);
+select pg_temp.seed(8, 'Ref ۹۸۷۶۵۴', 'pending', 10);
+select pg_temp.seed(6, '987654', 'rejected', 9);
+select pg_temp.seed(6, 'AB-55555', 'approved', 8);
+select pg_temp.seed(7, '0055555009', 'rejected', 7);
+select pg_temp.seed(8, '700000700000', 'rejected', 40);
+select pg_temp.seed(8, 'x 700000700000', 'rejected', 39);
+set local role authenticated;
+select pg_temp.claims(1);
+select is((pg_temp.others('IPN 973197319731') -> 0) - 'created_at',
+  '{"name": "Zed 100% Sure_Name", "email": "pay-6@test.dev", "status": "approved", "amount_egp": 1500}'::jsonb,
+  'a word in front of the number does not hide the same transfer');
+select is(pg_temp.others('973197319731') -> 0 ->> 'email', 'pay-7@test.dev', 'seen from both sides');
+select is(pg_temp.others('987654') -> 0 ->> 'email', 'pay-8@test.dev', 'Persian digits with a word');
+select is(pg_temp.others('Ref ۹۸۷۶۵۴') -> 0 ->> 'status', 'rejected', 'another student''s rejected try counts');
+select is(pg_temp.others('AB-55555'), '[]'::jsonb, '5 digits inside another number are not enough');
+select is(pg_temp.others('700000700000'), '[]'::jsonb, 'the own rejected tries do not count');
+reset role;
+select pg_temp.seed(9, '12-' || n || ' 973197319731', 'rejected', 50 + n) from generate_series(1, 3) n;
+set local role authenticated;
+select is((select jsonb_agg(o ->> 'status') from jsonb_array_elements(pg_temp.others('IPN 973197319731')) o),
+  '["approved", "rejected", "rejected"]'::jsonb, 'at most 3, the approved one first');
+select is((select e -> 'duplicate_reference' from jsonb_array_elements(public.academy_admin_payments(null, '973197319731')) e
+  where e ->> 'reference' = '973197319731'), 'true'::jsonb, 'flagged');
+
+-- ===== Order and search =====
+select is((select jsonb_agg(e ->> 'reference') from jsonb_array_elements(public.academy_admin_payments('pending', '@test.dev')) e
+  where e ->> 'reference' in ('IPN 973197319731', 'Ref ۹۸۷۶۵۴')), '["IPN 973197319731", "Ref ۹۸۷۶۵۴"]'::jsonb,
+  'waiting: oldest first');
+select is((select jsonb_agg(e ->> 'reference') from jsonb_array_elements(public.academy_admin_payments('approved', 'pay-6')) e),
+  '["AB-55555", "973197319731"]'::jsonb, 'others: newest first, found by email');
+select is(jsonb_array_length(public.academy_admin_payments('approved', '  100% sure_ ')), 2, 'by name, any case, signs as written');
+select is(jsonb_array_length(public.academy_admin_payments(null, q)), n, 'search: ' || q)
+from (values ('٩٧٣١٩٧٣١٩٧٣١', 5), ('ipn 9731', 1), ('%', 3), ('_', 3), ('100%Sure', 0), ('9731%', 0), ('no such', 0)) x(q, n);
+reset role;
+create temp table one_id on commit drop as select id from public.academy_payments where reference = '987654';
+grant select on one_id to authenticated;
+set local role authenticated;
+select is(public.academy_admin_payments(null, (select id::text from one_id)) -> 0 ->> 'reference', '987654', 'by id');
+select throws_ok($$ select pg_temp.claims(2), public.academy_admin_payments(null, 'pay') $$, '42501', 'admins only',
+  'a student cannot search');
+-- Beyond the 500 shown.
+reset role;
+select pg_temp.seed(9, 'OLD-' || n, 'rejected', 100 + n) from generate_series(1, 501) n;
+set local role authenticated;
+select pg_temp.claims(1);
+select is((select count(*)::int from jsonb_array_elements(public.academy_admin_payments('rejected')) e
+  where e ->> 'reference' = 'OLD-501'), 0, 'the oldest is not among the 500 newest');
+select is(public.academy_admin_payments('rejected', 'OLD-501') -> 0 ->> 'reference', 'OLD-501', 'the search finds it');
+
+-- ===== The InstaPay address the student saw =====
+reset role;
+insert into storage.objects (bucket_id, name) values ('academy-receipts', pg_temp.path(9, 'shown.jpg')),
+  ('academy-receipts', pg_temp.path(5, 'same.jpg'));
+set local role authenticated;
+select pg_temp.claims(9);
+select is(public.academy_submit_payment('pay-test', null, 1500, '811111111111', pg_temp.path(9, 'shown.jpg'),
+  ' before@instapay ') ->> 'status', 'pending', 'an address that changed meanwhile does not refuse the student');
+select ok(not public.academy_my_payment('pay-test') ? 'shown_address', 'the student answer has no address');
+reset role;
+insert into auth.users (id, email) values (pg_temp.uid(0), 'pay-0@test.dev');
+insert into storage.objects (bucket_id, name) values ('academy-receipts', pg_temp.path(0, 'same.jpg'));
+set local role authenticated;
+select pg_temp.claims(0);
+select is(public.academy_submit_payment('pay-test', null, 1500, '822222222222', pg_temp.path(0, 'same.jpg'),
+  'test@instapay') ->> 'status', 'pending', 'with the current address');
+select pg_temp.claims(1);
+select is(public.academy_admin_payments(null, '811111111111') -> 0 ->> 'old_address', 'before@instapay',
+  'the admin reads the old address');
+select is(public.academy_admin_payments(null, '822222222222') -> 0 ->> 'old_address', null, 'nothing when it is today''s');
 
 select * from finish();
 rollback;

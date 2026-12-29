@@ -287,12 +287,11 @@ as $$
   select to_jsonb(p) || jsonb_build_object(
     'email', u.email,
     'name', pr.display_name,
-    -- Another payment carries the same reference. The student's own rejected tries do not count.
-    'duplicate_reference', exists (
-      select 1 from public.academy_payments d
-      where d.id <> p.id
-        and private.academy_reference_key(d.reference) = private.academy_reference_key(p.reference)
-        and (d.user_id <> p.user_id or d.status <> 'rejected')),
+    'same_transfer', d.others,
+    'duplicate_reference', d.others <> '[]'::jsonb,
+    -- The student's page showed another InstaPay address than today's: the money may be there.
+    'old_address', case when p.shown_address is distinct from (select s.instapay_address from public.academy_settings s)
+      then p.shown_address end,
     'emails', coalesce((
       select jsonb_object_agg(k, private.academy_email_state(p, k))
       from unnest(private.academy_email_kinds(p)) as k), '{}'::jsonb),
@@ -300,6 +299,7 @@ as $$
       where o.bucket_id = 'academy-receipts' and o.name = p.receipt_path))
   from public.profiles pr
   join auth.users u on u.id = pr.id
+  cross join lateral (select private.academy_same_transfer(p) as others offset 0) d
   where pr.id = p.user_id;
 $$;
 
