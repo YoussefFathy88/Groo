@@ -4,7 +4,7 @@ Live site: https://groo.groo.workers.dev (Worker `groo`). Details: `docs/gate.md
 
 1. **Wake the DB.** Supabase project `rtbwhrcumpewcvkgixca`: restore it if paused (free plan pauses after ~7 idle days).
 2. **Migrations.** Run `npx supabase test db` locally. They go live only by pushing to the GitHub production branch, with Joee's OK (never `db push`).
-   `20261226120000_auth_account_lock.sql` restricts email changes through Supabase Auth and fills blank password hashes.
+   `20261227101000_auth_account_lock.sql` restricts email changes through Supabase Auth and fills blank password hashes.
 3. **Auth (dashboard).** Confirm email OFF, min password length 8, Site URL `https://groo.groo.workers.dev`, redirect URLs incl. `https://groo.groo.workers.dev/reset-password` and `/oauth/consent`; JWT signing keys asymmetric (do NOT revoke the legacy JWT secret or disable legacy API keys afterwards: functions prefer the `default` secret key (`SUPABASE_SECRET_KEYS`) and fall back to the legacy service_role key; keep legacy keys enabled until the real checks pass). Dashboard → Settings → API Keys: confirm a secret key named `default` exists (create it if not), so functions keep working after legacy keys end (end of 2026); OAuth server + dynamic client registration.
 4. **Make the VAPID pair** (before any secret): `node scripts/gen-vapid-cli.mjs <file in a private folder outside any repo>`. The private half goes only into the secrets file (step 5); the public half goes into the secrets file and into `.env` (step 8).
 5. **Function secrets** (put `NAME=value` lines in a private file outside the repo, then `npx supabase secrets set --project-ref rtbwhrcumpewcvkgixca --env-file <that file>`; no secret values on the command line; exact names the functions read):
