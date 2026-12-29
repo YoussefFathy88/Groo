@@ -17,8 +17,8 @@ insert into auth.identities (user_id, provider, provider_id, identity_data) valu
   ('11900000-0000-4000-8000-000000000002', 'email', '11900000-0000-4000-8000-000000000002', '{"email":"linked@example.test"}'),
   ('11900000-0000-4000-8000-000000000003', 'email', '11900000-0000-4000-8000-000000000003', '{"email":"other@example.test"}');
 
-select is((select encrypted_password from auth.users where id = '11900000-0000-4000-8000-000000000001'),
-  null::varchar, 'first identity leaves the password field alone');
+select matches((select encrypted_password::text from auth.users where id = '11900000-0000-4000-8000-000000000001'),
+  '^\$2[aby]\$10\$', 'an account without a password holds an unknown one');
 select results_eq(
   $$select provider_id from auth.identities where user_id = '11900000-0000-4000-8000-000000000001'$$,
   $$values ('google-new'::text)$$, 'first Google identity is retained');
@@ -83,8 +83,8 @@ select results_eq(
 insert into auth.identities (user_id, provider, provider_id, identity_data) values
   ('11900000-0000-4000-8000-000000000002', 'google', 'google-linked', '{"sub":"google-linked","email":"linked@example.test"}');
 
-select is((select encrypted_password from auth.users where id = '11900000-0000-4000-8000-000000000002'),
-  ''::varchar, 'linking clears the prior password');
+select matches((select encrypted_password::text from auth.users where id = '11900000-0000-4000-8000-000000000002'),
+  '^\$2[aby]\$10\$', 'linking replaces the prior password with an unknown one');
 select is_empty($$select 1 from auth.sessions where user_id = '11900000-0000-4000-8000-000000000002'$$, 'linking removes prior sessions');
 select is_empty($$select 1 from auth.refresh_tokens where session_id = '11910000-0000-4000-8000-000000000002'$$, 'session removal cascades to refresh tokens');
 select is_empty($$select 1 from auth.one_time_tokens where user_id = '11900000-0000-4000-8000-000000000002'$$, 'linking removes outstanding one-time tokens');
