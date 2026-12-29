@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(316);
+select plan(329);
 
 -- 1 admin, 2 student A, 3 student B, 4 revoked student, 5 student C. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -94,6 +94,9 @@ select results_eq($$ select public, file_size_limit, allowed_mime_types from sto
 select policies_are('storage', 'objects', array['academy receipts: students add to their own folder',
   'academy receipts: only admins read', 'academy receipts: admins delete old ones']);
 
+select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot call ' || f)
+from (values ('private.academy_receipt_limit()'), ('private.academy_receipt_limit_guard()')) x(f),
+  (values ('anon'), ('authenticated'), ('service_role')) y(r);
 select is(has_function_privilege(r, 'private.academy_may_upload_receipt()', 'execute'), r = 'authenticated',
   r || ' execute: the upload helper')
 from (values ('anon'), ('authenticated'), ('service_role')) y(r);
@@ -429,10 +432,10 @@ select pg_temp.uid(n), 'pay-' || n || '@test.dev' from generate_series(6, 9) n;
 update public.profiles set display_name = 'Zed 100% Sure_Name' where id = pg_temp.uid(6);
 -- One row each, written straight into the table: hours ago = how old it is.
 create function pg_temp.seed(n int, p_reference text, p_status text, p_hours int) returns void language sql as $$
-  insert into storage.objects (bucket_id, name) values ('academy-receipts', 'seed/' || n || '/' || md5(p_reference));
+  insert into storage.objects (bucket_id, name) values ('academy-receipts', 'seed-' || n || '-' || md5(p_reference) || '/r');
   insert into public.academy_payments (user_id, course_key, list_price_egp, amount_egp, reference, receipt_path,
     status, reason, created_at, decided_at)
-  values (pg_temp.uid(n), 'pay-test', 1500, 1500, p_reference, 'seed/' || n || '/' || md5(p_reference), p_status,
+  values (pg_temp.uid(n), 'pay-test', 1500, 1500, p_reference, 'seed-' || n || '-' || md5(p_reference) || '/r', p_status,
     case when p_status = 'rejected' then 'x' end, now() - make_interval(hours => p_hours),
     case when p_status <> 'pending' then now() end);
 $$;
@@ -571,6 +574,26 @@ select pg_temp.seed(6, E'NB\u20117531\u00a0/\u2013+9(8)', 'approved', 1);
 set local role authenticated;
 select is(jsonb_array_length(public.academy_admin_payments(null, q)), 1, 'found: ' || q)
 from (values (E'NB\u20117531\u00a0/\u2013+9(8)'), (E'nb\u20117531'), ('NB7531'), (E'٧٥٣١\u201398'), ('(753)1+')) x(q);
+
+-- ===== The hard limit: 10 files in a folder, whoever adds them =====
+reset role;
+-- service_role skips RLS, as a signed upload link does.
+set local role service_role;
+select lives_ok($$ insert into storage.objects (bucket_id, name)
+  select 'academy-receipts', 'full/' || n || '.jpg' from generate_series(1, 10) n $$, '10 files are stored');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('academy-receipts', 'full/11.jpg') $$,
+  '42501', 'too many receipt files', 'the 11th is refused, also without RLS');
+select throws_ok($$ insert into storage.objects (bucket_id, name)
+  select 'academy-receipts', 'batch/' || n || '.jpg' from generate_series(1, 11) n $$,
+  '42501', 'too many receipt files', 'also inside one statement');
+select lives_ok($$ insert into storage.objects (bucket_id, name) values ('academy-receipts', 'full/1.jpg')
+  on conflict do nothing $$, 'a full folder still takes an upsert of its own file');
+select lives_ok($$ insert into storage.objects (bucket_id, name) values ('academy-receipts', 'next/1.jpg') $$,
+  'another folder is not affected');
+reset role;
+select lives_ok($$ insert into storage.buckets (id, name) values ('other-bucket', 'other-bucket') $$, 'another bucket');
+select lives_ok($$ insert into storage.objects (bucket_id, name)
+  select 'other-bucket', 'full/' || n || '.jpg' from generate_series(1, 11) n $$, 'another bucket has no limit');
 
 select * from finish();
 rollback;

@@ -137,8 +137,18 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('academy-receipts', 'academy-receipts', false, 5242880,
   array['image/jpeg', 'image/png', 'image/webp']);
 
--- For the upload policy: checkout is open and the caller has fewer than 10 files. Signed-in users
--- may run it (the policy runs as them); the API does not serve schema private.
+-- The most receipt files one folder (one student) can hold.
+create function private.academy_receipt_limit()
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$ select 10 $$;
+revoke execute on function private.academy_receipt_limit() from public, anon, authenticated, service_role;
+
+-- For the upload policy: checkout is open and the caller's folder is not full. This is the early
+-- refusal only; the trigger below is the hard limit. Signed-in users may run it (the policy runs as
+-- them); the API does not serve schema private.
 create function private.academy_may_upload_receipt()
 returns boolean
 language sql
@@ -149,10 +159,45 @@ as $$
   select exists (select 1 from public.academy_settings s where s.checkout_open)
     and (select count(*) from storage.objects o
       where o.bucket_id = 'academy-receipts'
-        and starts_with(o.name, auth.uid()::text || '/')) < 10;
+        and starts_with(o.name, auth.uid()::text || '/')) < private.academy_receipt_limit();
 $$;
 revoke execute on function private.academy_may_upload_receipt() from public, anon, service_role;
 grant execute on function private.academy_may_upload_receipt() to authenticated;
+
+-- The hard limit. The policy above is checked before the file is stored, so uploads sent together all
+-- pass it, and signed upload links skip it. Here the inserts of one folder take turns.
+create function private.academy_receipt_limit_guard()
+returns trigger
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_folder text := split_part(new.name, '/', 1);
+begin
+  perform pg_advisory_xact_lock(hashtextextended('academy_receipts:' || v_folder, 0));
+  -- An upsert of a file that is already there adds nothing.
+  if exists (select 1 from storage.objects o
+      where o.bucket_id = new.bucket_id and o.name = new.name) then
+    return new;
+  end if;
+  if (select count(*) from storage.objects o
+      where o.bucket_id = new.bucket_id
+        and starts_with(o.name, v_folder || '/')) >= private.academy_receipt_limit() then
+    raise exception 'too many receipt files' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.academy_receipt_limit_guard()
+  from public, anon, authenticated, service_role;
+
+create trigger academy_receipt_limit
+  before insert on storage.objects
+  for each row
+  when (new.bucket_id = 'academy-receipts')
+  execute function private.academy_receipt_limit_guard();
 
 -- No update or delete policy: a receipt cannot be replaced after it was sent.
 create policy "academy receipts: students add to their own folder"

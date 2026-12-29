@@ -38,7 +38,7 @@ delete from public.academy_payments;
 -- A payment needs its uploaded file.
 insert into storage.objects (bucket_id, name)
 select 'academy-receipts', 'x/' || n || '.png' from generate_series(1, 4) n
-union all select 'academy-receipts', 'cap/' || n || '.png' from generate_series(101, 180) n;
+union all select 'academy-receipts', 'cap' || n || '/r.png' from generate_series(101, 180) n;
 
 -- 1: A pending. 2: B approved. 3: B rejected, long ago.
 insert into public.academy_payments
@@ -179,7 +179,7 @@ insert into auth.users (id, email)
 select ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'cap-' || n || '@test.dev' from generate_series(101, 180) n;
 insert into public.academy_payments (id, user_id, course_key, list_price_egp, amount_egp, reference, receipt_path)
 select ('e0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
-  'mail-test', 1500, 1500, 'CAP-' || n, 'cap/' || n || '.png'
+  'mail-test', 1500, 1500, 'CAP-' || n, 'cap' || n || '/r.png'
 from generate_series(101, 180) n;
 delete from public.academy_payment_emails;
 create function pg_temp.cap(n int, p_kind text, p_retry boolean default false) returns jsonb language sql as $$
