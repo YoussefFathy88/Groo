@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(241);
+select plan(257);
 
 -- 1 admin, 2 student A, 3 student B, 4 revoked student, 5 student C. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -74,9 +74,9 @@ insert into funcs values
   ('public.academy_admin_reject_payment(uuid, text)'),
   ('public.academy_admin_refund_payment(uuid)'),
   ('public.academy_admin_coupons()'),
-  ('public.academy_admin_save_coupon(text, integer, integer, date, boolean)'),
+  ('public.academy_admin_save_coupon(text, integer, integer, date, boolean, jsonb)'),
   ('public.academy_admin_payment_settings()'),
-  ('public.academy_admin_set_payment_settings(integer, text, text, boolean)');
+  ('public.academy_admin_set_payment_settings(integer, text, text, boolean, jsonb)');
 select is(has_function_privilege(r, f, 'execute'), r = 'authenticated', r || ' execute: ' || f)
 from funcs, (values ('anon'), ('authenticated'), ('service_role')) y(r);
 select ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = f::regprocedure),
@@ -122,9 +122,9 @@ insert into admin_calls values
   ($$ select public.academy_admin_reject_payment(gen_random_uuid(), 'no') $$),
   ($$ select public.academy_admin_refund_payment(gen_random_uuid()) $$),
   ($$ select public.academy_admin_coupons() $$),
-  ($$ select public.academy_admin_save_coupon('HACK', 1, null, null, true) $$),
+  ($$ select public.academy_admin_save_coupon('HACK', 1, null, null, true, null) $$),
   ($$ select public.academy_admin_payment_settings() $$),
-  ($$ select public.academy_admin_set_payment_settings(1, 'x', 'x', true) $$);
+  ($$ select public.academy_admin_set_payment_settings(1, 'x', 'x', true, null) $$);
 grant select on admin_calls to authenticated;
 select pg_temp.claims(2);
 select throws_ok(c, '42501', 'admins only', 'student: ' || c) from admin_calls;
@@ -135,29 +135,63 @@ select throws_ok(c, '42501', 'admins only', 'AI client of the admin: ' || c) fro
 
 -- ===== Admin: settings and coupons =====
 select pg_temp.claims(1);
-select throws_ok($$ select public.academy_admin_set_payment_settings(1500, '  ', 'Test Name', true) $$, 'P0001', 'not_ready',
+select throws_ok($$ select public.academy_admin_set_payment_settings(1500, '  ', 'Test Name', true, null) $$, 'P0001', 'not_ready',
   'cannot open without an address');
-select throws_ok($$ select public.academy_admin_set_payment_settings(1500, 'test@instapay', null, true) $$, 'P0001', 'not_ready',
+select throws_ok($$ select public.academy_admin_set_payment_settings(1500, 'test@instapay', null, true, null) $$, 'P0001', 'not_ready',
   'cannot open without a name');
-select throws_ok($$ select public.academy_admin_set_payment_settings(0, null, null, false) $$, 'P0001', 'invalid_value', 'price 0');
-select throws_ok($$ select public.academy_admin_set_payment_settings(null, null, null, false) $$, 'P0001', 'invalid_value', 'no price');
-select throws_ok($$ select public.academy_admin_set_payment_settings(1500, null, null, null) $$, 'P0001', 'invalid_value', 'null switch');
-select throws_ok($$ select public.academy_admin_set_payment_settings(1500, repeat('a', 101), 'n', true) $$, 'P0001', 'invalid_value',
+select throws_ok($$ select public.academy_admin_set_payment_settings(0, null, null, false, null) $$, 'P0001', 'invalid_value', 'price 0');
+select throws_ok($$ select public.academy_admin_set_payment_settings(null, null, null, false, null) $$, 'P0001', 'invalid_value', 'no price');
+select throws_ok($$ select public.academy_admin_set_payment_settings(1500, null, null, null, null) $$, 'P0001', 'invalid_value', 'null switch');
+select throws_ok($$ select public.academy_admin_set_payment_settings(1500, repeat('a', 101), 'n', true, null) $$, 'P0001', 'invalid_value',
   'address too long');
-select lives_ok($$ select public.academy_admin_set_payment_settings(1500, ' test@instapay ', 'Test Name', true) $$, 'open checkout');
+select is(public.academy_admin_set_payment_settings(1500, ' test@instapay ', 'Test Name', true,
+  public.academy_admin_payment_settings()), 'saved', 'open checkout');
 select is(public.academy_admin_payment_settings(),
   '{"price_egp": 1500, "instapay_address": "test@instapay", "instapay_name": "Test Name", "checkout_open": true}'::jsonb,
   'settings saved, trimmed');
 
-select is(public.academy_admin_save_coupon(' early ', 1000, null, null, true), 'EARLY', 'code is uppercased');
-select is(public.academy_admin_save_coupon('LAST', 900, 1, (now() at time zone 'Africa/Cairo')::date, true), 'LAST', 'ends today');
-select is(public.academy_admin_save_coupon('OLD', 900, null, (now() at time zone 'Africa/Cairo')::date - 1, true), 'OLD', 'ended');
-select is(public.academy_admin_save_coupon('OFF', 900, null, null, false), 'OFF', 'stopped');
-select is(public.academy_admin_save_coupon('HIGH', 2000, null, null, true), 'HIGH', 'above the price');
-select throws_ok(format('select public.academy_admin_save_coupon(%s)', args), 'P0001', 'invalid_value', 'bad coupon: ' || args)
+select is(public.academy_admin_save_coupon(' early ', 1000, null, null, true, null), 'saved', 'a new coupon');
+select is(public.academy_admin_save_coupon('LAST', 900, 1, (now() at time zone 'Africa/Cairo')::date, true, null), 'saved', 'ends today');
+select is(public.academy_admin_save_coupon('OLD', 900, null, (now() at time zone 'Africa/Cairo')::date - 1, true, null), 'saved', 'ended');
+select is(public.academy_admin_save_coupon('OFF', 900, null, null, false, null), 'saved', 'stopped');
+select is(public.academy_admin_save_coupon('HIGH', 2000, null, null, true, null), 'saved', 'above the price');
+select throws_ok(format('select public.academy_admin_save_coupon(%s, null)', args), 'P0001', 'invalid_value', 'bad coupon: ' || args)
 from (values ($$ 'AB', 900, null, null, true $$), ($$ 'BAD CODE', 900, null, null, true $$), ($$ null, 900, null, null, true $$),
   ($$ 'ZERO', 0, null, null, true $$), ($$ 'NOPRICE', null, null, null, true $$), ($$ 'USES', 900, 0, null, true $$),
   ($$ 'FOREVER', 900, null, 'infinity', true $$), ($$ 'NOFLAG', 900, null, null, null $$)) x(args);
+
+-- Saving over something else: nothing is written.
+create temp table loaded on commit drop as select public.academy_admin_payment_settings() as settings;
+select is(public.academy_admin_set_payment_settings(1600, 'new@instapay', 'Test Name', true, (select settings from loaded)),
+  'saved', 'settings: saved over what was loaded');
+select is(public.academy_admin_set_payment_settings(1700, 'test@instapay', 'Test Name', true, (select settings from loaded)),
+  'changed', 'settings: stale values are refused');
+select is(public.academy_admin_set_payment_settings(1700, 'test@instapay', 'Test Name', false, null),
+  'changed', 'settings: nothing loaded is refused');
+select is(public.academy_admin_set_payment_settings(1700, 'test@instapay', 'Test Name', true,
+  public.academy_admin_payment_settings() - 'checkout_open'), 'changed', 'settings: a missing field is refused');
+select is(public.academy_admin_payment_settings()->>'instapay_address', 'new@instapay', 'the old address did not come back');
+select is(public.academy_admin_set_payment_settings(1600, ' new@instapay ', 'Test Name', true, (select settings from loaded)),
+  'saved', 'settings: a repeated request that is already there');
+select is(public.academy_admin_set_payment_settings(1500, 'test@instapay', 'Test Name', true,
+  public.academy_admin_payment_settings()), 'saved', 'settings: back');
+
+select is(public.academy_admin_save_coupon('CAS', 800, null, null, true, null), 'saved', 'coupon: created');
+select is(public.academy_admin_save_coupon(' cas ', 1, null, null, true, null), 'exists', 'coupon: the code exists');
+select is(public.academy_admin_save_coupon('CAS', 700, 5, '2030-01-31', true,
+  '{"price_egp": 800, "max_uses": null, "ends_on": null, "active": true}'), 'saved', 'coupon: saved over what was loaded (nulls)');
+select is(public.academy_admin_save_coupon('CAS', 600, 5, '2030-01-31', true,
+  '{"price_egp": 800, "max_uses": null, "ends_on": null, "active": true}'), 'changed', 'coupon: stale values are refused');
+select is(public.academy_admin_save_coupon('CAS', 700, null, null, false,
+  '{"price_egp": 700, "max_uses": 5, "ends_on": "2030-01-31", "active": true}'), 'saved', 'coupon: back to nulls, with a date loaded');
+select is(public.academy_admin_save_coupon('CAS', 700, null, null, true, '{"price_egp": 700}'), 'changed',
+  'coupon: missing fields are refused');
+select is(public.academy_admin_save_coupon('GONE', 700, null, null, true,
+  '{"price_egp": 700, "max_uses": null, "ends_on": null, "active": true}'), 'changed', 'coupon: loaded but not there');
+select results_eq($$ select c->>'price_egp', c->>'active' from jsonb_array_elements(public.academy_admin_coupons()) c
+  where c->>'code' = 'CAS' $$, $$ values ('700', 'false') $$, 'coupon: only the accepted writes are there');
+select is((select count(*)::int from jsonb_array_elements(public.academy_admin_coupons()) c where c->>'code' = 'GONE'), 0,
+  'coupon: a change never creates one');
 
 -- ===== Quote =====
 set local role anon;

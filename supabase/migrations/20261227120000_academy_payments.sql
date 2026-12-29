@@ -534,8 +534,10 @@ end;
 $$;
 comment on function public.academy_admin_coupons() is 'Admins only: all coupons with their uses.';
 
+-- Both saves check and write in one step: p_loaded is what the page showed. Something else there now
+-- = nothing is written, so a late or repeated request can never put an old value back.
 create function public.academy_admin_save_coupon(
-  p_code text, p_price_egp integer, p_max_uses integer, p_ends_on date, p_active boolean)
+  p_code text, p_price_egp integer, p_max_uses integer, p_ends_on date, p_active boolean, p_loaded jsonb)
 returns text
 language plpgsql
 volatile
@@ -544,6 +546,8 @@ set search_path = ''
 as $$
 declare
   v_code text := upper(btrim(p_code));
+  v_coupon public.academy_coupons;
+  v_now jsonb;
 begin
   if public.is_admin() is not true then
     raise exception 'admins only' using errcode = '42501';
@@ -555,16 +559,35 @@ begin
      or p_active is null then
     raise exception 'invalid_value' using errcode = 'P0001';
   end if;
-  insert into public.academy_coupons (code, price_egp, max_uses, ends_on, active)
-  values (v_code, p_price_egp, p_max_uses, p_ends_on, p_active)
-  on conflict (code) do update
-  set price_egp = excluded.price_egp, max_uses = excluded.max_uses, ends_on = excluded.ends_on,
-    active = excluded.active;
-  return v_code;
+  -- A new coupon: the code must not be there.
+  if p_loaded is null or p_loaded = 'null'::jsonb then
+    insert into public.academy_coupons (code, price_egp, max_uses, ends_on, active)
+    values (v_code, p_price_egp, p_max_uses, p_ends_on, p_active)
+    on conflict (code) do nothing;
+    return case when found then 'saved' else 'exists' end;
+  end if;
+  select c.* into v_coupon from public.academy_coupons c where c.code = v_code for update;
+  if not found then
+    return 'changed';
+  end if;
+  v_now := jsonb_build_object('price_egp', v_coupon.price_egp, 'max_uses', v_coupon.max_uses,
+    'ends_on', v_coupon.ends_on, 'active', v_coupon.active);
+  -- Already as wanted: an earlier try arrived.
+  if v_now = jsonb_build_object('price_egp', p_price_egp, 'max_uses', p_max_uses,
+    'ends_on', p_ends_on, 'active', p_active) then
+    return 'saved';
+  end if;
+  if v_now is distinct from p_loaded then
+    return 'changed';
+  end if;
+  update public.academy_coupons
+  set price_egp = p_price_egp, max_uses = p_max_uses, ends_on = p_ends_on, active = p_active
+  where code = v_code;
+  return 'saved';
 end;
 $$;
-comment on function public.academy_admin_save_coupon(text, integer, integer, date, boolean) is
-  'Admins only: creates a coupon or changes the one with this code (stop it with p_active false).';
+comment on function public.academy_admin_save_coupon(text, integer, integer, date, boolean, jsonb) is
+  'Admins only: creates a coupon (p_loaded null) or changes it if it is still as loaded. saved, changed or exists.';
 
 create function public.academy_admin_payment_settings()
 returns jsonb
@@ -588,8 +611,8 @@ comment on function public.academy_admin_payment_settings() is
   'Admins only: price, InstaPay details and whether checkout is open.';
 
 create function public.academy_admin_set_payment_settings(
-  p_price_egp integer, p_instapay_address text, p_instapay_name text, p_checkout_open boolean)
-returns void
+  p_price_egp integer, p_instapay_address text, p_instapay_name text, p_checkout_open boolean, p_loaded jsonb)
+returns text
 language plpgsql
 volatile
 security definer
@@ -598,6 +621,8 @@ as $$
 declare
   v_address text := nullif(btrim(p_instapay_address), '');
   v_name text := nullif(btrim(p_instapay_name), '');
+  v_settings public.academy_settings;
+  v_now jsonb;
 begin
   if public.is_admin() is not true then
     raise exception 'admins only' using errcode = '42501';
@@ -609,14 +634,26 @@ begin
   if p_checkout_open and (v_address is null or v_name is null) then
     raise exception 'not_ready' using errcode = 'P0001';
   end if;
+  select s.* into v_settings from public.academy_settings s where s.id for update;
+  v_now := jsonb_build_object('price_egp', v_settings.price_egp, 'instapay_address', v_settings.instapay_address,
+    'instapay_name', v_settings.instapay_name, 'checkout_open', v_settings.checkout_open);
+  -- Already as wanted: an earlier try arrived.
+  if v_now = jsonb_build_object('price_egp', p_price_egp, 'instapay_address', v_address,
+    'instapay_name', v_name, 'checkout_open', p_checkout_open) then
+    return 'saved';
+  end if;
+  if v_now is distinct from p_loaded then
+    return 'changed';
+  end if;
   update public.academy_settings
   set price_egp = p_price_egp, instapay_address = v_address, instapay_name = v_name,
     checkout_open = p_checkout_open
   where id;
+  return 'saved';
 end;
 $$;
-comment on function public.academy_admin_set_payment_settings(integer, text, text, boolean) is
-  'Admins only: sets price, InstaPay details and opens or closes checkout.';
+comment on function public.academy_admin_set_payment_settings(integer, text, text, boolean, jsonb) is
+  'Admins only: sets price, InstaPay details and open or closed, if they are still as loaded. saved or changed.';
 
 -- New functions start open to everyone: close first, then open to signed-in users.
 -- Each admin function refuses anybody who is not an admin.
@@ -629,9 +666,9 @@ revoke execute on function
   public.academy_admin_reject_payment(uuid, text),
   public.academy_admin_refund_payment(uuid),
   public.academy_admin_coupons(),
-  public.academy_admin_save_coupon(text, integer, integer, date, boolean),
+  public.academy_admin_save_coupon(text, integer, integer, date, boolean, jsonb),
   public.academy_admin_payment_settings(),
-  public.academy_admin_set_payment_settings(integer, text, text, boolean)
+  public.academy_admin_set_payment_settings(integer, text, text, boolean, jsonb)
 from public, anon, authenticated, service_role;
 grant execute on function
   public.academy_quote(text, text),
@@ -642,9 +679,9 @@ grant execute on function
   public.academy_admin_reject_payment(uuid, text),
   public.academy_admin_refund_payment(uuid),
   public.academy_admin_coupons(),
-  public.academy_admin_save_coupon(text, integer, integer, date, boolean),
+  public.academy_admin_save_coupon(text, integer, integer, date, boolean, jsonb),
   public.academy_admin_payment_settings(),
-  public.academy_admin_set_payment_settings(integer, text, text, boolean)
+  public.academy_admin_set_payment_settings(integer, text, text, boolean, jsonb)
 to authenticated;
 
 reset lock_timeout;
