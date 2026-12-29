@@ -55,6 +55,23 @@ set search_path = ''
 as $$
   select regexp_replace(private.academy_reference_key(p_reference), '[^0-9]', '', 'g');
 $$;
+-- The separate numbers of it, 6 digits or more, split at letters and spaces: "Ref 1234567890 1500"
+-- still holds 1234567890.
+create function private.academy_reference_groups(p_reference text)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct n), '{}')
+  from (
+    select regexp_replace(part, '[^0-9]', '', 'g') as n
+    from regexp_split_to_table(
+      translate(p_reference, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789'),
+      '[[:alpha:][:space:]\u00a0\u2007\u202f]+') as part
+  ) x
+  where length(n) >= 6;
+$$;
 
 create table public.academy_payments (
   id uuid primary key default gen_random_uuid(),
@@ -70,6 +87,7 @@ create table public.academy_payments (
   -- Kept ready for the duplicate check and the search.
   reference_key text not null generated always as (private.academy_reference_key(reference)) stored,
   reference_digits text not null generated always as (private.academy_reference_digits(reference)) stored,
+  reference_groups text[] not null generated always as (private.academy_reference_groups(reference)) stored,
   -- The InstaPay address the student's page showed. Sent by the browser: only ever shown to the admin.
   shown_address text check (char_length(shown_address) between 1 and 100),
   -- Object name in the academy-receipts bucket: <user id>/<file>.
@@ -104,6 +122,8 @@ create index academy_payments_coupon_idx
 create index academy_payments_reference_key_idx on public.academy_payments (reference_key);
 create index academy_payments_reference_digits_idx on public.academy_payments (reference_digits);
 create index academy_payments_reference_length_idx on public.academy_payments ((length(reference_digits)));
+create index academy_payments_reference_groups_idx on public.academy_payments using gin (reference_groups)
+  with (fastupdate = off); -- few writes, and the duplicate check must never read a waiting list
 create index academy_payments_status_idx on public.academy_payments (status, created_at desc);
 
 -- RLS on and no policies: nothing for anon or authenticated, even if a grant slips in later.
@@ -180,8 +200,20 @@ as $$
   ), 'unknown');
 $$;
 
--- Other payments that look like the same transfer: the same reference, or one's digits (6 or more)
--- inside the other's. The student's own rejected tries do not count. At most 3, approved first.
+-- A new reference and an approval take turns (held to the end of the transaction): an approval never
+-- misses a payment that is being sent at the same moment.
+create function private.academy_reference_lock()
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended('academy_references', 0));
+$$;
+
+-- Other payments that look like the same transfer: the same reference, or a number of one (all its
+-- digits, or one of its groups, 6 or more) inside the other's digits. The student's own rejected tries
+-- do not count. ids and total: all of them. others: at most 3 to show, approved first.
 create function private.academy_same_transfer(p public.academy_payments)
 returns jsonb
 language plpgsql
@@ -196,42 +228,52 @@ declare
   v_key text := p.reference_key;
   v_digits text := p.reference_digits;
   v_length integer := length(p.reference_digits);
-  -- Every run of 6 or more digits inside this reference: another one equal to such a run is inside it.
+  -- This payment's numbers: all its digits, and each group.
+  v_numbers text[] := array(
+    select distinct n from unnest(p.reference_groups || p.reference_digits) n where length(n) >= 6);
+  v_shortest integer := (select min(length(n)) from unnest(v_numbers) n);
+  -- Every run of 6 or more digits inside this reference: another number equal to such a run is inside it.
   -- Looked up by index, so the list does not compare every payment with every other.
   v_runs text[] := array(
     select distinct substr(v_digits, i, n)
     from generate_series(6, v_length) n, generate_series(1, v_length - n + 1) i);
 begin
   return (
-    select coalesce(jsonb_agg(jsonb_build_object('name', pr.display_name, 'email', u.email, 'status', x.status,
-        'created_at', x.created_at, 'amount_egp', x.amount_egp)
-      order by x.status = 'approved' desc, x.created_at desc), '[]'::jsonb)
-    from (
-      select d.user_id, d.status, d.created_at, d.amount_egp
-      from public.academy_payments d
-      -- Three separate lookups, each by its index.
-      where d.id in (
-          select k.id from public.academy_payments k where k.reference_key = v_key
-          union all
-          select r.id from public.academy_payments r where r.reference_digits = any(v_runs)
-          union all
-          -- This one inside a longer one.
-          select l.id from public.academy_payments l
-          where v_length >= 6 and length(l.reference_digits) between v_length + 1 and 64 and strpos(l.reference_digits, v_digits) > 0)
-        and d.id <> v_id
+    with found as materialized (
+      select d.id, d.user_id, d.status, d.created_at, d.amount_egp
+      -- Separate lookups, each by its index; union keeps a payment once.
+      from (
+        select k.id, k.user_id, k.status, k.created_at, k.amount_egp from public.academy_payments k where k.reference_key = v_key
+        union
+        select r.id, r.user_id, r.status, r.created_at, r.amount_egp from public.academy_payments r where r.reference_digits = any(v_runs)
+        union
+        select g.id, g.user_id, g.status, g.created_at, g.amount_egp from public.academy_payments g where g.reference_groups && v_runs
+        union
+        -- One of these numbers inside a longer one.
+        select l.id, l.user_id, l.status, l.created_at, l.amount_egp from public.academy_payments l
+        where length(l.reference_digits) between v_shortest + 1 and 64
+          and exists (select 1 from unnest(v_numbers) n where strpos(l.reference_digits, n) > 0)
+      ) d
+      where d.id <> v_id
         and (d.user_id <> v_user or d.status <> 'rejected')
-      order by d.status = 'approved' desc, d.created_at desc
-      limit 3
-    ) x
-    join public.profiles pr on pr.id = x.user_id
-    join auth.users u on u.id = x.user_id
+    )
+    select jsonb_build_object(
+      'total', (select count(*) from found),
+      'ids', coalesce((select jsonb_agg(f.id) from found f), '[]'::jsonb),
+      'others', coalesce((
+        select jsonb_agg(jsonb_build_object('id', x.id, 'name', pr.display_name, 'email', u.email,
+            'status', x.status, 'created_at', x.created_at, 'amount_egp', x.amount_egp)
+          order by x.status = 'approved' desc, x.created_at desc)
+        from (select * from found f order by f.status = 'approved' desc, f.created_at desc limit 3) x
+        join public.profiles pr on pr.id = x.user_id
+        join auth.users u on u.id = x.user_id), '[]'::jsonb))
   );
 end;
 $$;
 
 -- Which payments the admin list shows, at most 500: waiting ones oldest first (the oldest is never the
--- one cut off), everything else newest first. A search looks in name, email, reference and id, and takes
--- every sign as written.
+-- one cut off), everything else newest first. A search looks in name, email and id, takes every sign as
+-- written, and in the reference, where both sides lose their spaces and signs.
 create function private.academy_payments_to_show(p_status text, p_search text)
 returns setof public.academy_payments
 language sql
@@ -248,8 +290,8 @@ as $$
       or p.id::text = lower(s.q)
       or strpos(lower(pr.display_name), lower(s.q)) > 0
       or strpos(lower(u.email), lower(s.q)) > 0
-      -- Only something that reads as a reference is compared with references.
-      or (s.q ~ '^[0-9٠-٩۰-۹A-Za-z #/.:-]+$' and length(private.academy_reference_key(s.q)) >= 3
+      -- Compared as the duplicate check sees it, whatever signs checkout accepted.
+      or (length(private.academy_reference_key(s.q)) >= 3
         and strpos(p.reference_key, private.academy_reference_key(s.q)) > 0))
   order by case when p_status = 'pending' then p.created_at end, p.created_at desc
   limit 500;
@@ -273,6 +315,8 @@ revoke execute on function
   private.academy_coupon_problem(text),
   private.academy_reference_key(text),
   private.academy_reference_digits(text),
+  private.academy_reference_groups(text),
+  private.academy_reference_lock(),
   private.academy_same_transfer(public.academy_payments),
   private.academy_payments_to_show(text, text),
   private.academy_payment_for_student(public.academy_payments)
@@ -403,6 +447,7 @@ begin
     raise exception 'price_changed' using errcode = 'P0001', detail = v_amount::text;
   end if;
 
+  perform private.academy_reference_lock();
   begin
     insert into public.academy_payments
       (user_id, course_key, list_price_egp, amount_egp, coupon_code, reference, receipt_path, shown_address)
@@ -455,23 +500,25 @@ begin
     raise exception 'admins only' using errcode = '42501';
   end if;
   return (
-    select coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object(
+    select coalesce(jsonb_agg((to_jsonb(p) - 'reference_groups') || jsonb_build_object(
         'email', u.email,
         'name', pr.display_name,
-        'same_transfer', d.others,
-        'duplicate_reference', d.others <> '[]'::jsonb)
+        'same_transfer', d.found -> 'others',
+        'same_transfer_ids', d.found -> 'ids',
+        'same_transfer_total', d.found -> 'total',
+        'duplicate_reference', d.found -> 'ids' <> '[]'::jsonb)
       order by case when p_status = 'pending' then p.created_at end, p.created_at desc), '[]'::jsonb)
     from private.academy_payments_to_show(p_status, p_search) p
     join public.profiles pr on pr.id = p.user_id
     join auth.users u on u.id = p.user_id
-    cross join lateral (select private.academy_same_transfer(p) as others offset 0) d
+    cross join lateral (select private.academy_same_transfer(p) as found offset 0) d
   );
 end;
 $$;
 comment on function public.academy_admin_payments(text, text) is
   'Admins only: at most 500 payments (waiting: oldest first, else newest first), searchable, with email, name and the other payments that look like the same transfer.';
 
-create function public.academy_admin_approve_payment(p_payment_id uuid)
+create function public.academy_admin_approve_payment(p_payment_id uuid, p_seen uuid[] default '{}')
 returns text
 language plpgsql
 volatile
@@ -500,6 +547,13 @@ begin
   if v_payment.status <> 'pending' then
     raise exception 'not_pending' using errcode = 'P0001', detail = v_payment.status;
   end if;
+  -- A match the admin was not shown (p_seen: the ones shown and ticked): nothing is approved.
+  perform private.academy_reference_lock();
+  if exists (select 1
+    from jsonb_array_elements_text(private.academy_same_transfer(v_payment) -> 'ids') m
+    where m::uuid <> all (coalesce(p_seen, '{}'::uuid[]))) then
+    return 'new_match';
+  end if;
   update public.academy_payments
   set status = 'approved', decided_at = clock_timestamp(), decided_by = auth.uid()
   where id = p_payment_id;
@@ -509,8 +563,8 @@ begin
   return 'approved';
 end;
 $$;
-comment on function public.academy_admin_approve_payment(uuid) is
-  'Admins only: approves a pending payment and opens the course in the same transaction.';
+comment on function public.academy_admin_approve_payment(uuid, uuid[]) is
+  'Admins only: approves a pending payment and opens the course in the same transaction. new_match, and nothing written, when another payment looks like the same transfer and is not in p_seen.';
 
 create function public.academy_admin_reject_payment(p_payment_id uuid, p_reason text)
 returns text
@@ -750,7 +804,7 @@ revoke execute on function
   public.academy_submit_payment(text, text, integer, text, text, text),
   public.academy_my_payment(text),
   public.academy_admin_payments(text, text),
-  public.academy_admin_approve_payment(uuid),
+  public.academy_admin_approve_payment(uuid, uuid[]),
   public.academy_admin_reject_payment(uuid, text),
   public.academy_admin_refund_payment(uuid),
   public.academy_admin_coupons(),
@@ -763,7 +817,7 @@ grant execute on function
   public.academy_submit_payment(text, text, integer, text, text, text),
   public.academy_my_payment(text),
   public.academy_admin_payments(text, text),
-  public.academy_admin_approve_payment(uuid),
+  public.academy_admin_approve_payment(uuid, uuid[]),
   public.academy_admin_reject_payment(uuid, text),
   public.academy_admin_refund_payment(uuid),
   public.academy_admin_coupons(),

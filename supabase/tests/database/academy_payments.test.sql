@@ -2,7 +2,7 @@
 -- Run with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(293);
+select plan(316);
 
 -- 1 admin, 2 student A, 3 student B, 4 revoked student, 5 student C. Everything here is made up.
 create function pg_temp.uid(n int) returns uuid language sql as $$
@@ -70,7 +70,7 @@ insert into funcs values
   ('public.academy_submit_payment(text, text, integer, text, text, text)'),
   ('public.academy_my_payment(text)'),
   ('public.academy_admin_payments(text, text)'),
-  ('public.academy_admin_approve_payment(uuid)'),
+  ('public.academy_admin_approve_payment(uuid, uuid[])'),
   ('public.academy_admin_reject_payment(uuid, text)'),
   ('public.academy_admin_refund_payment(uuid)'),
   ('public.academy_admin_coupons()'),
@@ -86,7 +86,7 @@ select is((select count(*)::int from funcs, pg_proc p, aclexplode(coalesce(p.pro
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot call ' || f)
 from (values ('private.academy_payment_lock(uuid, text)'), ('private.academy_coupon_problem(text)'),
     ('private.academy_reference_key(text)'), ('private.academy_reference_digits(text)'),
-    ('private.academy_same_transfer(public.academy_payments)'), ('private.academy_payments_to_show(text, text)'), ('private.academy_payment_for_student(public.academy_payments)')) x(f),
+    ('private.academy_same_transfer(public.academy_payments)'), ('private.academy_reference_groups(text)'), ('private.academy_reference_lock()'), ('private.academy_payments_to_show(text, text)'), ('private.academy_payment_for_student(public.academy_payments)')) x(f),
   (values ('anon'), ('authenticated'), ('service_role')) y(r);
 
 select results_eq($$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'academy-receipts' $$,
@@ -451,7 +451,7 @@ select pg_temp.seed(8, '700000700000', 'rejected', 40);
 select pg_temp.seed(8, 'x 700000700000', 'rejected', 39);
 set local role authenticated;
 select pg_temp.claims(1);
-select is((pg_temp.others('IPN 973197319731') -> 0) - 'created_at',
+select is((pg_temp.others('IPN 973197319731') -> 0) - 'created_at' - 'id',
   '{"name": "Zed 100% Sure_Name", "email": "pay-6@test.dev", "status": "approved", "amount_egp": 1500}'::jsonb,
   'a word in front of the number does not hide the same transfer');
 select is(pg_temp.others('973197319731') -> 0 ->> 'email', 'pay-7@test.dev', 'seen from both sides');
@@ -475,7 +475,7 @@ select is((select jsonb_agg(e ->> 'reference') from jsonb_array_elements(public.
   '["AB-55555", "973197319731"]'::jsonb, 'others: newest first, found by email');
 select is(jsonb_array_length(public.academy_admin_payments('approved', '  100% sure_ ')), 2, 'by name, any case, signs as written');
 select is(jsonb_array_length(public.academy_admin_payments(null, q)), n, 'search: ' || q)
-from (values ('٩٧٣١٩٧٣١٩٧٣١', 5), ('ipn 9731', 1), ('%', 3), ('_', 3), ('100%Sure', 0), ('9731%', 0), ('no such', 0)) x(q, n);
+from (values ('٩٧٣١٩٧٣١٩٧٣١', 5), ('ipn 9731', 1), ('%', 3), ('_', 3), ('100%Sure', 0), ('9731%', 5), ('no such', 0)) x(q, n);
 reset role;
 create temp table one_id on commit drop as select id from public.academy_payments where reference = '987654';
 grant select on one_id to authenticated;
@@ -512,6 +512,65 @@ select pg_temp.claims(1);
 select is(public.academy_admin_payments(null, '811111111111') -> 0 ->> 'old_address', 'before@instapay',
   'the admin reads the old address');
 select is(public.academy_admin_payments(null, '822222222222') -> 0 ->> 'old_address', null, 'nothing when it is today''s');
+
+-- ===== Separate numbers in one reference =====
+create function pg_temp.seen(p_id uuid) returns uuid[] language sql as $$
+  select coalesce(array_agg(i::uuid), '{}') from jsonb_array_elements(public.academy_admin_payments()) e,
+    jsonb_array_elements_text(e -> 'same_transfer_ids') i where e ->> 'id' = p_id::text;
+$$;
+reset role;
+select pg_temp.seed(6, 'Ref 5551234567 1500', 'approved', 3);
+select pg_temp.seed(7, '29 Dec 5551234567', 'approved', 2);
+select pg_temp.seed(6, '7777 8888 9999', 'approved', 3);
+select pg_temp.seed(7, '777788889999', 'approved', 2);
+select pg_temp.seed(8, E'رقم\u00a0٦٦٦١٢٣\u00a0x 42', 'approved', 2);
+select pg_temp.seed(9, 'IPN666123', 'approved', 1);
+select pg_temp.seed(6, 'a 12345 b 99', 'approved', 3);
+select pg_temp.seed(7, 'z 12345 y 77', 'approved', 2);
+set local role authenticated;
+select is(pg_temp.others('Ref 5551234567 1500') -> 0 ->> 'email', 'pay-7@test.dev', 'a group matches a group');
+select is(pg_temp.others('29 Dec 5551234567') -> 0 ->> 'email', 'pay-6@test.dev', 'from both sides');
+select is(pg_temp.others('7777 8888 9999') -> 0 ->> 'email', 'pay-7@test.dev', 'a number with spaces is still one');
+select is(pg_temp.others(E'رقم\u00a0٦٦٦١٢٣\u00a0x 42') -> 0 ->> 'email', 'pay-9@test.dev',
+  'Arabic words and unbreakable spaces split too');
+select is(pg_temp.others('a 12345 b 99'), '[]'::jsonb, 'groups under 6 digits do not count');
+
+-- All of them are counted and named by id, 3 are shown.
+reset role;
+select pg_temp.seed(9, 'q' || n || ' 444555666', 'rejected', 5 + n) from generate_series(1, 4) n;
+select pg_temp.seed(6, '444555666', 'pending', 1);
+set local role authenticated;
+select results_eq($$ select jsonb_array_length(e -> 'same_transfer'), (e ->> 'same_transfer_total')::int,
+    jsonb_array_length(e -> 'same_transfer_ids'), e ? 'reference_groups'
+  from jsonb_array_elements(public.academy_admin_payments(null, '444555666')) e where e ->> 'reference' = '444555666' $$,
+  $$ values (3, 4, 4, false) $$, 'the total and every id, 3 shown');
+create temp table late on commit drop as select p.id, pg_temp.seen(p.id) as ids
+  from (select (e ->> 'id')::uuid as id from jsonb_array_elements(public.academy_admin_payments(null, '444555666')) e
+    where e ->> 'reference' = '444555666') p;
+reset role;
+grant select on late to authenticated;
+-- A fifth one arrives after the admin opened the box.
+select pg_temp.seed(1, 'late 444555666', 'pending', 0);
+set local role authenticated;
+select is(public.academy_admin_approve_payment((select id from late), (select ids from late)), 'new_match',
+  'a match that arrived later is not approved over');
+select is(public.academy_admin_approve_payment((select id from late)), 'new_match', 'no list at all: refused');
+select is(public.academy_admin_approve_payment((select id from late), null), 'new_match', 'a null list is empty');
+select is(public.academy_admin_approve_payment((select id from late), array[gen_random_uuid()]), 'new_match',
+  'another list: refused');
+reset role;
+select results_eq($$ select p.status, p.decided_at from public.academy_payments p where p.id = (select id from late) $$,
+  $$ values ('pending', null::timestamptz) $$, 'and nothing was written');
+set local role authenticated;
+select is(public.academy_admin_approve_payment((select id from late), pg_temp.seen((select id from late))), 'approved',
+  'once it was shown');
+
+-- ===== Search by any reference checkout takes =====
+reset role;
+select pg_temp.seed(6, E'NB\u20117531\u00a0/\u2013+9(8)', 'approved', 1);
+set local role authenticated;
+select is(jsonb_array_length(public.academy_admin_payments(null, q)), 1, 'found: ' || q)
+from (values (E'NB\u20117531\u00a0/\u2013+9(8)'), (E'nb\u20117531'), ('NB7531'), (E'٧٥٣١\u201398'), ('(753)1+')) x(q);
 
 select * from finish();
 rollback;

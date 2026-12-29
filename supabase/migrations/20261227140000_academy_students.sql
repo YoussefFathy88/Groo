@@ -284,11 +284,13 @@ language sql
 stable
 set search_path = ''
 as $$
-  select to_jsonb(p) || jsonb_build_object(
+  select (to_jsonb(p) - 'reference_groups') || jsonb_build_object(
     'email', u.email,
     'name', pr.display_name,
-    'same_transfer', d.others,
-    'duplicate_reference', d.others <> '[]'::jsonb,
+    'same_transfer', d.found -> 'others',
+    'same_transfer_ids', d.found -> 'ids',
+    'same_transfer_total', d.found -> 'total',
+    'duplicate_reference', d.found -> 'ids' <> '[]'::jsonb,
     -- The student's page showed another InstaPay address than today's: the money may be there.
     'old_address', case when p.shown_address is distinct from (select s.instapay_address from public.academy_settings s)
       then p.shown_address end,
@@ -299,7 +301,7 @@ as $$
       where o.bucket_id = 'academy-receipts' and o.name = p.receipt_path))
   from public.profiles pr
   join auth.users u on u.id = pr.id
-  cross join lateral (select private.academy_same_transfer(p) as others offset 0) d
+  cross join lateral (select private.academy_same_transfer(p) as found offset 0) d
   where pr.id = p.user_id;
 $$;
 
