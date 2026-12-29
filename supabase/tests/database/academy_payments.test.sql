@@ -91,7 +91,7 @@ from (values ('private.academy_payment_lock(uuid, text)'), ('private.academy_cou
 select results_eq($$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'academy-receipts' $$,
   $$ values (false, 5242880::bigint, array['image/jpeg', 'image/png', 'image/webp']) $$, 'private bucket, 5 MB, images only');
 select policies_are('storage', 'objects', array['academy receipts: students add to their own folder',
-  'academy receipts: only admins read']);
+  'academy receipts: only admins read', 'academy receipts: admins delete old ones']);
 
 select is(has_function_privilege(r, 'private.academy_may_upload_receipt()', 'execute'), r = 'authenticated',
   r || ' execute: the upload helper')
